@@ -21,12 +21,13 @@ func init() {
 
 // siteCard is the subset used for terminal display. JSON output keeps the original response.
 type siteCardQualitySignal struct {
-	LengthCharacters *int `json:"lengthCharacters"`
-	DeepPlay         *struct {
+	DeepPlay *struct {
 		Rate *int `json:"rate"`
 	} `json:"deepPlay"`
 }
 
+// display shows the retention rate once the server publishes one. Card
+// length is listed per part on the card view, never as one total.
 func (s *siteCardQualitySignal) display() string {
 	if s == nil {
 		return ""
@@ -34,10 +35,24 @@ func (s *siteCardQualitySignal) display() string {
 	if p := s.DeepPlay; p != nil && p.Rate != nil {
 		return fmt.Sprintf("%d%% retention rate", *p.Rate)
 	}
-	if s.LengthCharacters == nil {
-		return ""
-	}
-	n := *s.LengthCharacters
+	return ""
+}
+
+// siteCardQuality is the subset of /cards/{id}/quality the card view prints.
+type siteCardQuality struct {
+	Length *struct {
+		Setting   *int `json:"setting"`
+		Worldbook struct {
+			Entries    int `json:"entries"`
+			Characters int `json:"characters"`
+		} `json:"worldbook"`
+		Presentation struct {
+			DisplayRules int `json:"displayRules"`
+		} `json:"presentation"`
+	} `json:"length"`
+}
+
+func charsText(n int) string {
 	if n == 0 {
 		return "under 1,000 chars"
 	}
@@ -46,6 +61,33 @@ func (s *siteCardQualitySignal) display() string {
 		value = value[:at] + "," + value[at:]
 	}
 	return value + " chars"
+}
+
+// lines lists the setting length, Lorebook and display rules that exist.
+func (q *siteCardQuality) lines() [][2]string {
+	if q == nil || q.Length == nil {
+		return nil
+	}
+	l := q.Length
+	var out [][2]string
+	if l.Setting != nil {
+		out = append(out, [2]string{"setting:", charsText(*l.Setting)})
+	}
+	if l.Worldbook.Entries > 0 {
+		entries := "entries"
+		if l.Worldbook.Entries == 1 {
+			entries = "entry"
+		}
+		out = append(out, [2]string{"lorebook:", fmt.Sprintf("%d %s / %s", l.Worldbook.Entries, entries, charsText(l.Worldbook.Characters))})
+	}
+	if n := l.Presentation.DisplayRules; n > 0 {
+		rules := "rules"
+		if n == 1 {
+			rules = "rule"
+		}
+		out = append(out, [2]string{"display rules:", fmt.Sprintf("%d %s", n, rules)})
+	}
+	return out
 }
 
 type siteCard struct {
@@ -78,9 +120,9 @@ func (a *App) searchCommand() *cobra.Command {
 		Short: "Browse or search the community board (no sign-in needed)",
 		Long: `Browse or search the community board (no sign-in needed).
 
-Card statistics show the rounded length of the approved version or its
-retention rate as a whole percentage. JSON output includes the server's
-qualitySignal when available.`,
+Card statistics show the retention rate as a whole percentage once enough
+players qualify. JSON output includes the server's qualitySignal when
+available.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			q := url.Values{"limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset)}}
@@ -144,7 +186,8 @@ func (a *App) cardView() *cobra.Command {
 	return &cobra.Command{
 		Use:   "view <id>",
 		Short: "Show a community card",
-		Long: `Show a community card and its public card statistics when available.
+		Long: `Show a community card and its public card statistics when available:
+the retention rate, setting length, Lorebook entries and display rules.
 JSON output includes the server's qualitySignal without changing its fields.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -168,6 +211,15 @@ JSON output includes the server's qualitySignal without changing its fields.`,
 			if err := json.Unmarshal(raw, &card); err == nil {
 				if value := card.QualitySignal.display(); value != "" {
 					a.Out.Line("%-10s %s", "card stats:", value)
+				}
+				// Statistics are optional: a card without them, or a request that fails, still shows the card.
+				if card.QualitySignal != nil && card.ID != "" {
+					var quality siteCardQuality
+					if err := a.Client().SiteGet(cmd.Context(), "/cards/"+url.PathEscape(card.ID)+"/quality", nil, &quality, true); err == nil {
+						for _, line := range quality.lines() {
+							a.Out.Line("%-10s %s", line[0], line[1])
+						}
+					}
 				}
 			}
 			if op, ok := m["opening"]; ok {

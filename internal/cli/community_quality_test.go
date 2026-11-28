@@ -18,6 +18,8 @@ func TestCommunityCardQualitySignal(t *testing.T) {
 			_, _ = w.Write([]byte(`{"items":[` + length + `,` + deep + `,{"id":"100003","name":"Older"}]}`))
 		case "/v1/cards/100002":
 			_, _ = w.Write([]byte(deep))
+		case "/v1/cards/100002/quality":
+			_, _ = w.Write([]byte(`{"length":{"total":23000,"setting":3000,"worldbook":{"entries":18,"characters":19000},"openings":{"count":3,"characters":1000},"presentation":{"openingPage":true,"displayRules":2,"panel":false}},"deepPlay":{"rate":82,"medianTurns":6.5},"rating":null,"comments":4}`))
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 			http.NotFound(w, r)
@@ -34,13 +36,26 @@ func TestCommunityCardQualitySignal(t *testing.T) {
 	}
 
 	board := run("search")
-	for _, want := range []string{"under 1,000 chars", "82% retention rate", "Older"} {
+	for _, want := range []string{"82% retention rate", "Older"} {
 		if !strings.Contains(board, want) {
 			t.Errorf("board missing %q: %s", want, board)
 		}
 	}
-	if got := run("card", "view", "100002"); !strings.Contains(got, "82% retention rate") {
-		t.Errorf("details missing retention rate: %s", got)
+	// The board no longer prints a length total.
+	if strings.Contains(board, "chars") {
+		t.Errorf("board shows card length: %s", board)
+	}
+	got := run("card", "view", "100002")
+	for _, want := range []string{"82% retention rate", "3,000 chars", "18 entries / 19,000 chars", "2 rules"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("details missing %q: %s", want, got)
+		}
+	}
+	// No opening count and no length total on the card view either.
+	for _, unwanted := range []string{"23,000", "1,000 chars"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("details show %q: %s", unwanted, got)
+		}
 	}
 	var decoded map[string]any
 	if raw := run("card", "view", "100002", "--json"); json.Unmarshal([]byte(raw), &decoded) != nil || decoded["qualitySignal"] == nil {

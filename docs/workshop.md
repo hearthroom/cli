@@ -23,6 +23,13 @@ extensions appear in the Workshop. Existing users can keep using an extension
 after consent is withdrawn. Private universal extensions are created and added
 from the site. The CLI works with extensions tied to a particular card.
 
+For author DLC, the source card's language sets the limit for each Lorebook
+entry. Chinese allows 15,000 Unicode code points, Japanese and Korean allow
+22,500, and English allows 45,000. Run `hearthroom workshop get <workshopId> --json`
+to read the applicable limit in `card.entryContentMax`. If update or publish
+returns `entry_content_limit`, check `detail.max` and shorten or split the entry.
+An enabled entry longer than 5,000 characters must use triggered recall.
+
 ## Create, edit and publish
 
 Use the Provider's role UUID for `<roleId>`, and the returned Workshop UUID for

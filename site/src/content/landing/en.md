@@ -71,4 +71,4 @@ Read /llms-full.txt for the complete manual and guides in one file, or any page 
 - Manual: /manual/
 - Guides: /guides/install/ · /guides/card-folder/ · /guides/trial-cards/ · /guides/agents/
 - Source and releases: https://github.com/hearthroom/cli
-- Community: https://sukisuki.ai · https://discord.gg/C7m85YPHmK
+- Community: https://sukisuki.ai · https://discord.gg/sukisuki

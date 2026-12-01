@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/hearthroom/cli/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/hearthroom/cli"></a>
   <a href="https://github.com/hearthroom/cli/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/hearthroom/cli/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://discord.gg/C7m85YPHmK"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
+  <a href="https://discord.gg/sukisuki"><img alt="Discord" src="https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/github/license/hearthroom/cli"></a>
 </p>
 

@@ -31,11 +31,11 @@ returns `entry_content_limit`, check `detail.max` and shorten or split the entry
 An enabled entry longer than 5,000 characters must use triggered recall.
 
 An original author can set `"defaultAttach": true` in a DLC draft. Publishing
-the draft attaches it to new conversations with eligible users. Previously
-created conversations keep their saved extensions. Users can turn off a
-default DLC in the conversation. If its rating is higher than the source
-configuration, use Hearthroom's adult confirmation before enabling it.
-Always-included content can increase per-turn credits.
+the draft adds it to eligible new conversations. Eligible existing saves apply
+it starting with their next message. A one-time notice lets players turn off the
+additions in an existing save. Each conversation keeps the player's off choices.
+Higher ratings require Hearthroom adult confirmation. Always-included content
+can increase per-turn credits.
 
 The original author can test published defaults on a private card or saved
 source draft. A trial launched from the DLC editor uses the saved DLC draft.
@@ -45,7 +45,7 @@ One agent configuration's default DLC can total up to 3,000 Lorebook entries
 and 1 MiB of sealed JSON. A publication over either limit returns
 `default_attach_limit` with `detail.actual`, `detail.max` and `detail.unit`.
 Omitting `defaultAttach` keeps the draft's saved value. Set it to `false` and
-publish to stop attaching this DLC to future conversations.
+publish to stop adding this DLC by default.
 
 ## Create, edit and publish
 

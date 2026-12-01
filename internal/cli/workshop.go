@@ -118,7 +118,7 @@ var workshopEditableFields = map[string]bool{
 	"rating": true, "ratingAnswers": true, "worldbook": true, "rules": true,
 	"opening": true, "updateNote": true,
 	"contexts": true, "tools": true,
-	"lorePacks": true, "scriptCanSwitchPacks": true,
+	"lorePacks": true, "scriptCanSwitchPacks": true, "defaultAttach": true,
 }
 
 // A get response can be edited and sent back. Only editable extension fields

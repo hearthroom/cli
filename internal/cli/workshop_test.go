@@ -39,7 +39,7 @@ func TestWorkshopLifecycleUsesProviderContracts(t *testing.T) {
 			if r.URL.Query().Get("workshopId") != "my-extension" {
 				t.Fatal(r.URL.String())
 			}
-			_, _ = w.Write([]byte(`{"workshopId":"my-extension","revision":3,"kind":"dlc","card":{"roleId":"source-role"},"name":"Harbor scenario","worldbook":[{"id":"harbor","packId":"5168c881-178b-4a2f-8a83-cc158709143e"}],"lorePacks":[{"id":"5168c881-178b-4a2f-8a83-cc158709143e","name":"Harbor","defaultEnabled":true}],"scriptCanSwitchPacks":true,"rules":{"rules":[]},"opening":{"mode":"greeting","welcome":"Welcome."}}`))
+			_, _ = w.Write([]byte(`{"workshopId":"my-extension","revision":3,"kind":"dlc","card":{"roleId":"source-role"},"name":"Harbor scenario","worldbook":[{"id":"harbor","packId":"5168c881-178b-4a2f-8a83-cc158709143e"}],"lorePacks":[{"id":"5168c881-178b-4a2f-8a83-cc158709143e","name":"Harbor","defaultEnabled":true}],"scriptCanSwitchPacks":true,"defaultAttach":true,"rules":{"rules":[]},"opening":{"mode":"greeting","welcome":"Welcome."}}`))
 		case "/open/v1/workshop/draft/save":
 			if body["workshopId"] != "my-extension" || body["expectedRevision"] != float64(3) || body["idempotencyKey"] != "save-intent" {
 				t.Fatalf("save=%v", body)
@@ -54,7 +54,7 @@ func TestWorkshopLifecycleUsesProviderContracts(t *testing.T) {
 				t.Fatal("opening lost")
 			}
 			packs, ok := body["lorePacks"].([]any)
-			if !ok || len(packs) != 1 || body["scriptCanSwitchPacks"] != true {
+			if !ok || len(packs) != 1 || body["scriptCanSwitchPacks"] != true || body["defaultAttach"] != true {
 				t.Fatal("author pack settings lost")
 			}
 			pack := packs[0].(map[string]any)

@@ -30,6 +30,19 @@ to read the applicable limit in `card.entryContentMax`. If update or publish
 returns `entry_content_limit`, check `detail.max` and shorten or split the entry.
 An enabled entry longer than 5,000 characters must use triggered recall.
 
+An original author can set `"defaultAttach": true` in a DLC draft. Publishing
+the draft attaches it to new conversations with eligible users. Previously
+created conversations keep their saved extensions. Users can turn off a
+default DLC in the conversation. If its rating is higher than the source
+configuration, use Hearthroom's adult confirmation before enabling it.
+Always-included content can increase per-turn credits.
+
+One agent configuration's default DLC can total up to 3,000 Lorebook entries
+and 1 MiB of sealed JSON. A publication over either limit returns
+`default_attach_limit` with `detail.actual`, `detail.max` and `detail.unit`.
+Omitting `defaultAttach` keeps the draft's saved value. Set it to `false` and
+publish to stop attaching this DLC to future conversations.
+
 ## Create, edit and publish
 
 Use the Provider's role UUID for `<roleId>`, and the returned Workshop UUID for
@@ -61,7 +74,7 @@ match the command. Read-only `kind`, `card`, `published` and
 `changedSincePublish` metadata is ignored. Unknown fields are rejected.
 
 Editable fields are `name`, `summary`, `readme`, `coverUrl`, `rating`,
-`ratingAnswers`, `worldbook`, `rules`, `opening`, `updateNote`, `lorePacks`, and `scriptCanSwitchPacks`. A minimal
+`ratingAnswers`, `worldbook`, `rules`, `opening`, `updateNote`, `lorePacks`, `scriptCanSwitchPacks`, and `defaultAttach`. A minimal
 player extension payload can be:
 
 ```json

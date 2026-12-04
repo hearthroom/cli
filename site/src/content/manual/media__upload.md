@@ -7,8 +7,8 @@ parent: "media"
 
 # hearthroom media upload
 
-Omit --role to upload reusable files and images embedded in card text, CSS,
-Lorebook entries, or opening pages to your media library.
+Omit --role to upload reusable files and images for display rules (regex),
+card text, CSS, Lorebook entries, or opening pages to your media library.
 
 Use --role for an image you will save as the card's portrait/background,
 landscape background, or share image. On providers that clean up unattached card

@@ -28,8 +28,8 @@ func (a *App) mediaCommand() *cobra.Command {
 	up := &cobra.Command{
 		Use:   "upload <file>...",
 		Short: "Upload files to your media library or images to a card",
-		Long: `Omit --role to upload reusable files and images embedded in card text, CSS,
-Lorebook entries, or opening pages to your media library.
+		Long: `Omit --role to upload reusable files and images for display rules (regex),
+card text, CSS, Lorebook entries, or opening pages to your media library.
 
 Use --role for an image you will save as the card's portrait/background,
 landscape background, or share image. On providers that clean up unattached card

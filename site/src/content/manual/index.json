@@ -356,7 +356,7 @@
   {
     "slug": "media",
     "command": "hearthroom media",
-    "short": "Upload, list and generate files in your media library",
+    "short": "Manage your media library, upload card images and generate images",
     "parent": "hearthroom",
     "children": [
       "media/generate",
@@ -400,7 +400,7 @@
   {
     "slug": "media/upload",
     "command": "hearthroom media upload",
-    "short": "Upload files to your media library",
+    "short": "Upload files to your media library or images to a card",
     "parent": "media"
   },
   {

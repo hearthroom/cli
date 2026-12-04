@@ -40,4 +40,4 @@ hearthroom media mv <from> <to> [flags]
 
 ## See also
 
-- [`hearthroom media`](/manual/media/) — Upload, list and generate files in your media library
+- [`hearthroom media`](/manual/media/) — Manage your media library, upload card images and generate images

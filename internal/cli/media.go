@@ -21,14 +21,20 @@ func init() {
 func (a *App) mediaCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "media",
-		Short: "Upload, list and generate files in your media library",
+		Short: "Manage your media library, upload card images and generate images",
 	}
 
 	var relPath, roleID string
 	up := &cobra.Command{
 		Use:   "upload <file>...",
-		Short: "Upload files to your media library",
-		Args:  cobra.MinimumNArgs(1),
+		Short: "Upload files to your media library or images to a card",
+		Long: `Omit --role to upload reusable files and images embedded in card text, CSS,
+Lorebook entries, or opening pages to your media library.
+
+Use --role for an image you will save as the card's portrait/background,
+landscape background, or share image. On providers that clean up unattached card
+images, save it in one of those fields within 24 hours of upload completion.`,
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.RequireAuth(); err != nil {
 				return err
@@ -83,7 +89,7 @@ func (a *App) mediaCommand() *cobra.Command {
 		},
 	}
 	up.Flags().StringVar(&relPath, "path", "", "author-side relative path (single file), e.g. my-card/bg.png")
-	up.Flags().StringVar(&roleID, "role", "", "store images on a card (up to four concurrent uploads per account)")
+	up.Flags().StringVar(&roleID, "role", "", "use card-only storage; unattached images can be removed after 24 hours (up to four concurrent uploads per account)")
 
 	var q, kind, scope string
 	var page, size int

@@ -1,13 +1,13 @@
 ---
 slug: "media"
 command: "hearthroom media"
-short: "Upload, list and generate files in your media library"
+short: "Manage your media library, upload card images and generate images"
 parent: "hearthroom"
 ---
 
 # hearthroom media
 
-Upload, list and generate files in your media library
+Manage your media library, upload card images and generate images
 
 ## Commands
 
@@ -16,7 +16,7 @@ Upload, list and generate files in your media library
 - [`hearthroom media models`](/manual/media/models/) — List image models for media generate, with price and sizes
 - [`hearthroom media mv`](/manual/media/mv/) — Rename or move a folder or file in your media library
 - [`hearthroom media rm`](/manual/media/rm/) — Delete files from your media library by id (see `media ls`)
-- [`hearthroom media upload`](/manual/media/upload/) — Upload files to your media library
+- [`hearthroom media upload`](/manual/media/upload/) — Upload files to your media library or images to a card
 
 ## Global options
 

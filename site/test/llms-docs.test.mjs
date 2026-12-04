@@ -24,7 +24,8 @@ describe("Markdown twins and llms files", () => {
     }
     const index = llmsIndex(pages);
     expect(index).toContain("## Official domains");
-    expect(index).toContain("api.harperharbor.com");
+    expect(index).toContain("api.arkolink.com");
+    expect(index).not.toContain("api.harperharbor.com");
     for (const p of pages) expect(index).toContain(`https://cli.hearthroom.club${p.md}`);
     expect(index.startsWith("# Hearthroom CLI\n\n> ")).toBe(true);
   });

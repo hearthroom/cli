@@ -159,7 +159,11 @@ func (a *App) init(cmd *cobra.Command) error {
 		return err
 	}
 	a.Cfg = cfg
-	a.API = config.NormalizeBase(firstNonEmpty(a.flagAPI, os.Getenv("HEARTHROOM_API"), cfg.API, config.DefaultAPI))
+	base := firstNonEmpty(a.flagAPI, os.Getenv("HEARTHROOM_API"), cfg.API)
+	if base == "" {
+		base = defaultAPIForCommand(cmd, store)
+	}
+	a.API = config.NormalizeBase(base)
 	a.Site = config.NormalizeBase(firstNonEmpty(a.flagSite, os.Getenv("HEARTHROOM_SITE"), cfg.Site, config.DefaultSite))
 	if !strings.HasPrefix(a.API, "http://") && !strings.HasPrefix(a.API, "https://") {
 		return fmt.Errorf("--api must be an http(s) URL, got %q", a.API)
@@ -169,6 +173,21 @@ func (a *App) init(cmd *cobra.Command) error {
 		a.startUpdateCheck(cmd.Context())
 	}
 	return nil
+}
+
+func defaultAPIForCommand(cmd *cobra.Command, store *config.Store) string {
+	if resume, _ := cmd.Flags().GetBool("resume"); resume {
+		if pending, ok, _ := store.LoadPendingLogin(); ok && pending.API == config.LegacyAPI {
+			return config.LegacyAPI
+		}
+	}
+	// Opaque credentials can only be used at the issuer they were stored for.
+	if os.Getenv(auth.EnvToken) == "" {
+		if creds, err := store.LoadCredentials(); err == nil && creds[config.DefaultAPI].AccessToken == "" && creds[config.LegacyAPI].AccessToken != "" {
+			return config.LegacyAPI
+		}
+	}
+	return config.DefaultAPI
 }
 
 // Client returns the API client, built lazily.

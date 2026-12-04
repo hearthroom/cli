@@ -30,7 +30,7 @@ use "lorebook entry" to list, read, add, update, or delete one remote entry at a
 ## Global options
 
 ```
-      --api string          provider API base (default from config or https://api.harperharbor.com)
+      --api string          provider API base (default from config or https://api.arkolink.com)
       --config-dir string   config directory (default $HEARTHROOM_CONFIG_DIR or the user config dir)
       --json                machine-readable JSON output
       --site string         community site (default from config or https://sukisuki.ai)

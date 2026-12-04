@@ -24,7 +24,8 @@ const (
 	DefaultSite = "https://sukisuki.ai"
 	// DefaultAPI is the API base of the provider the community site lists as
 	// its default ("harbor"). Override with --api or HEARTHROOM_API.
-	DefaultAPI = "https://api.harperharbor.com"
+	DefaultAPI = "https://api.arkolink.com"
+	LegacyAPI  = "https://api.harperharbor.com"
 
 	configFile       = "config.json"
 	credentialsFile  = "credentials.json"

@@ -16,7 +16,47 @@ import (
 	"github.com/hearthroom/cli/internal/auth"
 	"github.com/hearthroom/cli/internal/config"
 	"github.com/hearthroom/cli/internal/output"
+	"github.com/spf13/cobra"
 )
+
+func TestAPIOriginCutoverKeepsExistingGrants(t *testing.T) {
+	t.Setenv("HEARTHROOM_API", "")
+	t.Setenv(auth.EnvToken, "")
+	const arkolink = "https://api.arkolink.com"
+	const legacy = "https://api.harperharbor.com"
+	store := &config.Store{Dir: t.TempDir()}
+	app, _, _ := testApp()
+	app.flagConfigDir = store.Dir
+	version := &cobra.Command{Use: "version"}
+	check := func(cmd *cobra.Command, want string) {
+		t.Helper()
+		if err := app.init(cmd); err != nil || app.API != want {
+			t.Fatalf("API = %q, want %q, error %v", app.API, want, err)
+		}
+	}
+	check(version, arkolink)
+	if firstParty := auth.KnownClients[arkolink]; firstParty == "" || firstParty != auth.KnownClients[legacy] {
+		t.Fatal("new installs must use the existing Hearthroom tenant's client")
+	}
+	credentials := map[string]config.Credential{legacy: {AccessToken: "fixture-legacy"}}
+	if err := store.SaveCredentials(credentials); err != nil {
+		t.Fatal(err)
+	}
+	check(version, legacy)
+	credentials[arkolink] = config.Credential{AccessToken: "fixture-arkolink"}
+	if err := store.SaveCredentials(credentials); err != nil {
+		t.Fatal(err)
+	}
+	check(version, arkolink)
+	if err := store.SavePendingLogin(config.PendingLogin{API: legacy, DeviceCode: "fixture-pending", ExpiresAt: time.Now().Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	resume := &cobra.Command{Use: "login"}
+	resume.Flags().Bool("resume", true, "")
+	check(resume, legacy)
+	app.flagAPI = "https://api.custom.test/"
+	check(resume, "https://api.custom.test")
+}
 
 // codeProvider is a fake provider that offers sign-in with a code and
 // approves on the first poll, plus /open/v1/me for the signed-in account.

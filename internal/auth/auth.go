@@ -85,8 +85,11 @@ func RedirectURIs() []string {
 // The entry is a public client (no secret): it signs in with a one-time code
 // the person approves on the provider's own page, or with PKCE redirecting
 // only to the fixed loopback ports, so publishing it here is safe.
+const hearthroomClientID = "hh_client_Z40oH2vHYZrjNEvfrUm2DGEHyD-5WhubUj_cuxAXZCU"
+
 var KnownClients = map[string]string{
-	"https://api.harperharbor.com": "hh_client_Z40oH2vHYZrjNEvfrUm2DGEHyD-5WhubUj_cuxAXZCU",
+	config.DefaultAPI: hearthroomClientID,
+	config.LegacyAPI:  hearthroomClientID,
 }
 
 // EnsureClient returns the client to use for the API base: a stored one that

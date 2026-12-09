@@ -1,0 +1,29 @@
+---
+slug: "auth"
+command: "hearthroom auth"
+short: "Sign in to the connected card provider"
+parent: "hearthroom"
+---
+
+# hearthroom auth
+
+Sign in to the connected card provider
+
+## Commands
+
+- [`hearthroom auth login`](/manual/auth/login/) — Sign in with a one-time code (works over SSH)
+- [`hearthroom auth logout`](/manual/auth/logout/) — Forget the stored sign-in for this provider
+- [`hearthroom auth status`](/manual/auth/status/) — Show who you are signed in as
+
+## Global options
+
+```
+      --api string          provider API base (default from config or https://api.arkolink.com)
+      --config-dir string   config directory (default $HEARTHROOM_CONFIG_DIR or the user config dir)
+      --json                machine-readable JSON output
+      --site string         community site (default from config or https://sukisuki.ai)
+```
+
+## See also
+
+- [`hearthroom`](/manual/hearthroom/) — Write, push, validate and import character cards for Hearthroom

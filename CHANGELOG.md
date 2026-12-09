@@ -1,0 +1,39 @@
+# Changelog
+
+## 0.13.4 (unreleased)
+
+- Opening pages larger than 512 KiB and up to 100 MB: `card push` sends them on their own after the display rules (only when the page changed), and `card pull` reads them in full instead of writing an empty `opening.html`. When the provider can no longer supply the page, pull keeps the local file and warns. Removing `opening.html` from a folder that pushed or pulled the page now removes it from the card on providers that support clearing (older ones leave it, as before); an empty file clears it as before. Pull no longer deletes `opening.html` when the card's display rules could not be read. Pages up to 512 KiB travel as they did, and the size limit still follows the platform contract.
+- `card check` and `card push` stop on an `opening.html` over the platform's opening page limit (100,000,000 UTF-8 bytes) after `assets/…` references are rewritten; push stops before writing card content (and, for a page without `assets/` references, before any upload). The message gives the size, the limit (separate from `card.css`'s) and the fix: upload images and scripts with `hearthroom media upload` or put them under `assets/`, and reference them by URL. When the provider itself refuses the opening page, push shows the same explanation after its response, and `--json` keeps the provider's code and detail.
+
+## 0.13.3 (unreleased)
+
+- `review originality`, `review author`, `review author-cards`, `review card` and `review author-note` give the card-review key the evidence a human reviewer sees: overlap with other authors' cards with the matching passages, the author's history and pace, the author's other cards with how much of this setting each shares, a card's live version, and a private note per author (`--set` or `--file`, plain text). Every review command except `report` uses `HEARTHROOM_REVIEW_KEY`.
+
+## Unreleased
+
+- `search` no longer prints a card's total length; its card stats column shows the retention rate once enough players qualify. `card view` lists the setting length, Lorebook entries and display rules instead of a total, and no opening count.
+- `card preview` keeps a display rule's `targets`, so a rule limited to AI, user or system messages stays off the others, as on the play page.
+- `play --help` describes `--model` the way the provider applies it: the flag sets the model for that turn only; without it a turn uses the card's saved model for the account, else the provider default. The earlier sentence said an omitted `--model` kept the previous model.
+- `card preview` runs a rule's `<script src="assets/…">` (classic or module) instead of skipping it: the preview inlines the file after every inline script, in rule order, as the play page runs it. On the play page it still loads asynchronously from the media library. `--check` lists these files in findings.json as `externalScriptsInlined`.
+- `card preview` uses the newest cached sandbox shell when the site cannot be reached, and prints the date of that copy; an HTTP answer that is not the shell is still an error. `--check` writes the shell's source (fetched, cache, offline-cache, local) to findings.json, and `--json` prints it as `shellSource`.
+- `lorebook build` and `lorebook check` stop on a second frontmatter block in one file (naming the file and line) instead of merging it into the first entry's content. Subfolders under `worldbook/` are read; files and folders starting with `_` are skipped. Quotes around `name`, `id` and `category` are dropped, and an entry built earlier with a quoted name keeps its Lorebook entry.
+- Card variables: `variables.json` (starting values, in the MagVarUpdate `[value, "rule"]` form or as plain values), `variables.md` (rules for the model) and `panel.hbs` (panel skin) are pushed as the card's variables and written by `card pull`. A trial card without `variables.json` has none; an owned card keeps its variables until the file is emptied. `card check` and `card push` check the limits before uploading. `card import` turns SillyTavern `[InitVar]` Lorebook entries (JSON or JSON5) and an AI Fengyue variable panel into these files.
+- `card push` accepts `cardFormat: fengyue`, which `card import` writes for AI Fengyue cards.
+- `rules.json` `openingMode`: `greeting` (the opening message starts the chat; a tapped opening choice fills the input) or `page` (the player starts from `opening.html` and the choices; a tapped choice is sent, and `welcome.md` may be empty). `card import` writes `page` for AI Fengyue cards; `card pull` writes it when it differs from the default for the card's format. What a tapped choice does no longer depends on `cardFormat`.
+- `opening.html`: an opening page shown above the opening of every new chat (never sent to the model), pushed with `rules.json` and written by `card pull`. `card import` writes it from an AI Fengyue card's detailed introduction, and `cardFormat` accepts `fengyue`. A card with opening choices or an opening page may push an empty `welcome.md`.
+- `card import` reads AI Fengyue exports (the JSON from the editor's export button), whatever key names that export used: prompt, prefix and suffix text, summary, opening choices, Lorebook, regex rules and built-in CSS land in the folder, and every Fengyue feature without a destination is listed in the report.
+- Display rules keep their message targets (AI, user, system) through `card pull` and `card push`.
+- `media generate --image <library URL or path>` sends reference images so a character keeps the same face, hair and outfit across images; `media models` lists how many each model takes (REFS). References cost nothing extra.
+
+## 0.10.2 (2026-10-22)
+
+- Disabled Lorebook entries are preserved on push, including their enabled state, matching options and groups.
+- Deleting locally removed Lorebook entries from an owned card requires --prune; push lists planned deletions when the flag is absent.
+
+## 0.10.1 (2026-10-21)
+
+- Large Lorebooks follow the provider's operation limit and save progress after each batch; rerunning an interrupted push reuses its card and Lorebook.
+- Long entries without author group settings are split without losing whitespace or punctuation; the CLI reports each grouped entry before writing.
+- `card push --create` requests a private card. Private and unlisted access are explained separately in the manual.
+- Trial pushes check the provider's entry limit before uploading; larger cards can use `--create`.
+- Unknown batch outcomes are reconciled with the provider before new entries are sent again.

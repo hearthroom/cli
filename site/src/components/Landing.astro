@@ -1,0 +1,37 @@
+---
+import Base from "../layouts/Base.astro";
+import Install from "./Install.astro";
+import HeroTerminal from "./HeroTerminal.astro";
+import { t, type Locale, localePath } from "../i18n";
+interface Props { locale: Locale; version: string }
+const { locale, version } = Astro.props;
+const s = t(locale);
+---
+<Base title="Hearthroom CLI" description={`${s.hero.title}. ${s.hero.lead}`} locale={locale} markdown="/index.md" path={localePath(locale, "/")} section="home">
+  <div class="band band-dark">
+  <section class="hero">
+    <h1>{s.hero.title}</h1>
+    <p class="lead">{s.hero.lead}</p>
+    <Install locale={locale} version={version} agent />
+  </section>
+
+  <HeroTerminal locale={locale} />
+  </div>
+
+  <div class="band band-light">
+  <section class="why">
+    <h2>{s.headline}</h2>
+    <div class="props">
+      {s.props.map((p) => <div class="prop"><h3>{p.title}</h3><p>{p.text}</p><a href={p.href} rel={p.href.startsWith("http") ? "noopener" : undefined}>{p.link} →</a></div>)}
+    </div>
+  </section>
+
+  <section class="again">
+    <div class="again-card">
+      <h2>{s.again.title}</h2>
+      <p>{s.again.text}</p>
+      <Install locale={locale} version={version} id="install-again" />
+    </div>
+  </section>
+  </div>
+</Base>

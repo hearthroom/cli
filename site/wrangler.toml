@@ -1,0 +1,17 @@
+name = "hearthroom-cli-site"
+compatibility_date = "2026-09-01"
+account_id = "e1448ac973e62649758da2498fc9df5a"
+
+# These exact routes take precedence over the community Worker's wildcard routes.
+routes = [
+  { pattern = "cli.hearthroom.club/*", zone_name = "hearthroom.club" },
+  { pattern = "cli.sukisuki.ai/*", zone_name = "sukisuki.ai" },
+  { pattern = "cli.sukisuki.chat/*", zone_name = "sukisuki.chat" },
+  { pattern = "cli.sukisuki.pro/*", zone_name = "sukisuki.pro" },
+  { pattern = "cli.qimengchat.com/*", zone_name = "qimengchat.com" },
+]
+
+[assets]
+directory = "./dist"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"

@@ -25,7 +25,7 @@ These exact hosts belong to the same Hearthroom community and its connected serv
 - `play.sukisuki.ai`, `play.hearthroom.club`, `play.sukisuki.chat`, and `play.sukisuki.pro` host card apps; they do not redirect to the primary site.
 - `cli.hearthroom.club`, `cli.sukisuki.ai`, `cli.sukisuki.chat`, and `cli.sukisuki.pro` serve the CLI documentation directly; they do not redirect to the primary community site.
 - The `downloads` subdomain of each of the four community roots serves app downloads; `playground` serves the playground; `c<card-id>` hosts an isolated card sandbox. These hosts do not redirect to the primary site. Sandbox content is authored by card creators.
-- `api.arkolink.com` serves the Arkolink API and `console.arkolink.com` handles accounts and billing. The CLI can carry an existing Hearthroom sign-in to the new API when it connects. Your saved sign-in stays at its original address if the exchange fails.
+- `api.arkolink.com` serves the Arkolink API and `console.arkolink.com` handles accounts and billing. If you already use Hearthroom CLI, upgrade to the latest release and run `hearthroom auth status` to renew your saved sign-in. If the CLI asks you to sign in again, run `hearthroom auth login`.
 
 ## Install
 

@@ -299,8 +299,8 @@ func (a *App) saveRatingDraft(cmd *cobra.Command, f *card.Folder, answers card.R
 	if f.State.Target != "owned" || f.State.RoleID == "" || !auth.HasCredential(a.Store, a.API) {
 		return
 	}
-	if err := a.Client().SiteDo(cmd.Context(), "PUT", "/cards/"+url.PathEscape(f.State.RoleID)+"/rating-draft", answers, nil); err != nil {
-		a.Out.Note("The website's rating draft was not saved (%v); rating.json is written and card submit sends it.", err)
+	if err := a.Client().SiteDo(cmd.Context(), "PUT", "/cards/"+url.PathEscape(f.State.RoleID)+"/rating-draft?lang="+defaultRatingLocale(""), answers, nil); err != nil {
+		a.Out.Note("The website's rating draft was not saved (%v); rating.json is written and card submit sends it.", submitError(err, f.Dir))
 		return
 	}
 	a.Out.Note("Saved as the website's rating draft for card %s.", f.State.RoleID)
@@ -539,7 +539,7 @@ listing quota. Run it only when the author asks.`,
 				body["fandom"] = fandom
 			}
 			var raw json.RawMessage
-			if err := a.Client().SiteDo(cmd.Context(), "POST", "/cards", body, &raw); err != nil {
+			if err := a.Client().SiteDo(cmd.Context(), "POST", "/cards?lang="+defaultRatingLocale(""), body, &raw); err != nil {
 				return submitError(err, dir)
 			}
 			f.State.Submission = nil
@@ -685,6 +685,14 @@ func submitError(err error, dir string) error {
 		return err
 	}
 	switch ae.Code {
+	case "rating_r18_locked":
+		var response struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(ae.Envelope, &response) != nil || response.Message == "" {
+			response.Message = "You can’t lower the rating once it’s set to 18+."
+		}
+		return output.Exit(2, hintError{response.Message, err})
 	case "visibility_sync_pending":
 		var response struct {
 			Reason string `json:"reason"`

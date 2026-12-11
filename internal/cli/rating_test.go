@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -45,6 +46,23 @@ func TestSubmitExplainsConfirmedFailureInTerminalLanguage(t *testing.T) {
 				t.Fatalf("uncertain result lost its original error: %v", got)
 			}
 		})
+	}
+}
+
+func TestSubmitReportsLockedR18Rating(t *testing.T) {
+	t.Setenv("LC_ALL", "zh_TW.UTF-8")
+	for _, tc := range []struct{ reason, message string }{
+		{"reviewer", "分級已由審核調整，無法調低"},
+		{"author", "設為 R18 後無法調低"},
+	} {
+		remote := &api.Error{
+			Status: http.StatusConflict, Code: "rating_r18_locked",
+			Envelope: json.RawMessage(`{"error":"rating_r18_locked","reason":"` + tc.reason + `","message":` + strconv.Quote(tc.message) + `}`),
+		}
+		err := submitError(remote, ".")
+		if err.Error() != tc.message || !errors.Is(err, remote) {
+			t.Fatalf("got %q, want %q with original API error", err, tc.message)
+		}
 	}
 }
 

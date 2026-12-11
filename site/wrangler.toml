@@ -9,6 +9,7 @@ routes = [
   { pattern = "cli.sukisuki.chat/*", zone_name = "sukisuki.chat" },
   { pattern = "cli.sukisuki.pro/*", zone_name = "sukisuki.pro" },
   { pattern = "cli.qimengchat.com/*", zone_name = "qimengchat.com" },
+  { pattern = "cli.qimengchat1.com/*", zone_name = "qimengchat1.com" },
 ]
 
 [assets]

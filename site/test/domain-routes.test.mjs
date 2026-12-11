@@ -6,7 +6,7 @@ const verifier = readFileSync(new URL('../scripts/verify-hosts.mjs', import.meta
 
 describe('CLI official hosts', () => {
   it('deploys and reads back every official host route', () => {
-    for (const root of ['hearthroom.club', 'sukisuki.ai', 'sukisuki.chat', 'sukisuki.pro', 'qimengchat.com']) {
+    for (const root of ['hearthroom.club', 'sukisuki.ai', 'sukisuki.chat', 'sukisuki.pro', 'qimengchat.com', 'qimengchat1.com']) {
       expect(routes).toContain(`pattern = "cli.${root}/*", zone_name = "${root}"`);
       expect(verifier).toContain(`cli.${root}`);
     }

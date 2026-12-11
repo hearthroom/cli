@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 
-export const HOSTS = ['cli.hearthroom.club', 'cli.sukisuki.ai', 'cli.sukisuki.chat', 'cli.sukisuki.pro', 'cli.qimengchat.com'];
+export const HOSTS = ['cli.hearthroom.club', 'cli.sukisuki.ai', 'cli.sukisuki.chat', 'cli.sukisuki.pro', 'cli.qimengchat.com', 'cli.qimengchat1.com'];
 
 export async function verifyHosts(hosts = HOSTS, fetcher = fetch, buildContent) {
   let expected;

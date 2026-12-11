@@ -1,56 +1,91 @@
-name: Site
-
-# Deploys cli.hearthroom.club (and its sukisuki aliases) when the site or the
-# CLI's command tree changes. Needs CLOUDFLARE_API_TOKEN (Workers Scripts and
-# Workers Routes edit on the four zones) and CLOUDFLARE_ACCOUNT_ID as
-# repository secrets. Local deploys keep working through site/scripts/deploy.sh.
+name: Read-only qimengchat1 route preflight
 on:
-  push:
-    branches: [main]
-    paths: ["site/**", "cmd/gendocs/**", "internal/cli/**", "docs/card-folder.md", ".github/workflows/site.yml"]
   workflow_dispatch:
+    inputs:
+      zone_id:
+        description: Zone ID previously verified by the Cloudflare account operator
+        required: true
+        type: string
 
-permissions:
-  contents: read
-
-concurrency:
-  group: site-deploy
-  cancel-in-progress: false
+permissions: {}
 
 jobs:
-  deploy:
+  inspect:
+    if: github.repository == 'hearthroom/cli' && github.ref == 'refs/heads/suki/qimengchat1-ci-preflight'
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-      - name: generate the manual from the command tree
+      - name: Verify token identity and list target routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ROUTE_ZONE_ID: ${{ inputs.zone_id }}
         run: |
-          version=$(git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)
-          echo "CLI_VERSION=$version" >> "$GITHUB_ENV"
-          go run ./cmd/gendocs -out site/src/content/manual -version "$version"
-          cp docs/card-folder.md site/src/content/guides/card-folder.md
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: npm ci
-        working-directory: site
-      - run: npx astro build
-        working-directory: site
-      - run: npx vitest run
-        working-directory: site
-      - name: deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: site
-          command: deploy
-      - name: read back
-        run: node site/scripts/verify-hosts.mjs
+          python3 - <<'PY'
+          import hashlib
+          import http.client
+          import json
+          import os
+          import re
+
+          DIGEST_DOMAIN = "hearthroom-ci-route/qimengchat1.com:"
+
+
+          def request(path, api_token):
+              connection = http.client.HTTPSConnection("api.cloudflare.com", timeout=12)
+              try:
+                  connection.request("GET", "/client/v4" + path, headers={"Authorization": "Bearer " + api_token})
+                  response = connection.getresponse()
+                  return response.status, json.loads(response.read())
+              finally:
+                  connection.close()
+
+
+          def verify_token(account, api_token):
+              paths = [
+                  ("account", f"/accounts/{account}/tokens/verify"),
+                  ("user", "/user/tokens/verify"),
+              ]
+              statuses = []
+              for kind, path in paths:
+                  status, envelope = request(path, api_token)
+                  statuses.append(status)
+                  if status != 200 or envelope.get("success") is not True:
+                      continue
+                  result = envelope.get("result") or {}
+                  identifier = result.get("id", "")
+                  if result.get("status") == "active" and re.fullmatch(r"[0-9a-f]{32}", identifier):
+                      digest = hashlib.sha256((DIGEST_DOMAIN + identifier).encode()).hexdigest()
+                      print(f"CI_TOKEN_KIND={kind}")
+                      print(f"CI_TOKEN_ID_DIGEST={digest}")
+                      return True
+              print("CI_TOKEN_VERIFY_HTTP=" + ",".join(map(str, statuses)))
+              return False
+
+
+          def run():
+              api_token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+              account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+              zone = os.environ.get("CF_ROUTE_ZONE_ID", "")
+              if not api_token or not all(re.fullmatch(r"[0-9a-f]{32}", item) for item in (account, zone)):
+                  print("CI_INPUT_VALID=false")
+                  return False
+              identity = verify_token(account, api_token)
+              status, envelope = request(f"/zones/{zone}/workers/routes", api_token)
+              result = envelope.get("result")
+              read_ok = status == 200 and envelope.get("success") is True and isinstance(result, list)
+              print(f"CI_ROUTES_HTTP={status}")
+              print(f"CI_ROUTES_READ_OK={str(read_ok).lower()}")
+              if read_ok:
+                  print(f"CI_ROUTES_COUNT={len(result)}")
+              return identity and read_ok
+
+
+          if __name__ == "__main__":
+              try:
+                  success = run()
+              except Exception as error:
+                  print("CI_PROBE_ERROR=" + type(error).__name__)
+                  success = False
+              raise SystemExit(0 if success else 1)
+          PY

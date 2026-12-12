@@ -48,6 +48,39 @@ it printed. Keep the same account, file and options so Arkolink can match the
 original request.
 
 
+## Conditional prompt entries
+
+Add `suki_when` to an authored entry in `prompts[]` to include it only on
+matching turns. The entry must also be enabled in the selected `prompt_order`.
+
+```json
+{
+  "identifier": "short-history-guide",
+  "role": "system",
+  "content": "Introduce the setting through one concrete detail.",
+  "suki_when": {
+    "min_turn": 1,
+    "max_turn": 2,
+    "max_history_chars": 3000,
+    "model_families": ["gemini"]
+  }
+}
+```
+
+All supplied conditions must match. Turn and history bounds are inclusive
+integers. Turn 1 is the first user message, and swiping a reply keeps the same
+turn number. History counts Unicode characters in prior messages loaded for
+the request, including any opening message. The current user message is
+excluded from that count. Use lowercase model families such as `gemini` or
+an exact lowercase catalog family name. Omit `model_families` for all families.
+An empty list matches none.
+
+A missing `suki_when` or `{}` gives an enabled entry its usual behavior.
+`preset check` rejects malformed conditions and warns about unknown keys.
+The CLI keeps the condition in both export formats and sends it with create
+and revision requests.
+
+
 ## Choose a preset for a card
 
 Use the card's UUID, the same ID accepted by `hearthroom play --role`.

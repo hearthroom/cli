@@ -112,7 +112,7 @@ func Check(raw []byte, profile *int64) (Report, error) {
 	if selection == nil {
 		report.ToolReply, _ = root["suki_tool_reply"].(bool)
 	}
-	prompts, err := promptIndex(root["prompts"])
+	prompts, err := promptIndex(root["prompts"], &report)
 	if err != nil {
 		return report, err
 	}
@@ -170,7 +170,7 @@ func checkSuki(root object) error {
 	return nil
 }
 
-func promptIndex(value any) (map[string]object, error) {
+func promptIndex(value any, report *Report) (map[string]object, error) {
 	list, ok := value.([]any)
 	if !ok {
 		return nil, errors.New("prompts must be an array")
@@ -195,6 +195,11 @@ func promptIndex(value any) (map[string]object, error) {
 				if !ok || n < 0 {
 					return nil, fmt.Errorf("prompts[%d].%s must be a nonnegative integer", i, key)
 				}
+			}
+		}
+		if condition, exists := row["suki_when"]; exists {
+			if err := checkEntryCondition(i, id, condition, report); err != nil {
+				return nil, err
 			}
 		}
 		out[id] = row

@@ -54,8 +54,39 @@ func TestPresetCheckOffline(t *testing.T) {
 	}
 }
 
+func TestPresetCheckEntryConditions(t *testing.T) {
+	for _, tc := range []struct {
+		condition, want string
+		invalid         bool
+	}{
+		{`{}`, `"warnings": []`, false},
+		{`{"min_turn":1,"max_turn":2,"min_history_chars":0,"max_history_chars":3000,"model_families":["gemini"]}`, `"warnings": []`, false},
+		{`{"model_families":[]}`, `"warnings": []`, false},
+		{`{"max_trun":2}`, "suki_when.max_trun", false},
+		{`null`, "suki_when", true},
+		{`{"min_turn":"1"}`, "suki_when.min_turn", true},
+		{`{"max_turn":0}`, "suki_when.max_turn", true},
+		{`{"min_turn":2,"max_turn":1}`, "suki_when", true},
+		{`{"min_history_chars":1.5}`, "suki_when.min_history_chars", true},
+		{`{"min_history_chars":2,"max_history_chars":1}`, "suki_when", true},
+		{`{"model_families":[null]}`, "suki_when.model_families", true},
+		{`{"model_families":["Gemini"]}`, "suki_when.model_families", true},
+	} {
+		t.Run(tc.condition, func(t *testing.T) {
+			fixture := strings.Replace(presetSample, `"identifier":"ending","role":`, `"identifier":"ending","suki_when":`+tc.condition+`,"role":`, 1)
+			stdout, _, err := runCLI(t, "preset", "check", writePresetFixture(t, fixture), "--config-dir", t.TempDir(), "--api", "http://127.0.0.1:1", "--json")
+			if (err != nil) != tc.invalid || !strings.Contains(stdout, tc.want) || !json.Valid([]byte(stdout)) {
+				t.Fatalf("output %s, error %v", stdout, err)
+			}
+		})
+	}
+}
+
 func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 	t.Setenv(auth.EnvToken, "fixture")
+	const condition = `{"min_turn":1,"max_turn":2,"model_families":["gemini"],"future_key":{"keep":true}}`
+	source := strings.Replace(presetSample, `"identifier":"ending","role":`, `"identifier":"ending","suki_when":`+condition+`,"role":`, 1)
+	editable := strings.Replace(presetNativeSample, presetSample, source, 1)
 	out := t.TempDir()
 	var mu sync.Mutex
 	calls := make(map[string]int)
@@ -86,7 +117,7 @@ func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 			}
 			defer f.Close()
 			raw, _ := io.ReadAll(f)
-			if string(raw) != presetSample || r.FormValue("profileId") != "1" {
+			if string(raw) != source || r.FormValue("profileId") != "1" {
 				t.Error("preview file or profile changed")
 			}
 			w.WriteHeader(201)
@@ -112,11 +143,14 @@ func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 			}
 			io.WriteString(w, `{"title":"Original title","headRevisionId":"`+previewFixtureID+`","version":3,"recommendedModels":["series:Fixture"],"purpose":"general"}`)
 		case "GET /presets/" + presetFixtureID + "/export":
-			io.WriteString(w, presetSample)
+			io.WriteString(w, source)
 		case "GET /presets/" + presetFixtureID + "/content":
-			io.WriteString(w, `{"revision":{"revisionId":"`+previewFixtureID+`","version":1,"document":`+presetNativeSample+`}}`)
+			io.WriteString(w, `{"revision":{"revisionId":"`+previewFixtureID+`","version":1,"document":`+editable+`}}`)
 		case "POST /presets/" + presetFixtureID + "/revisions":
 			_ = json.NewDecoder(r.Body).Decode(&payload)
+			if string(payload["document"]) != editable {
+				t.Error("revise changed the edited document")
+			}
 			if string(payload["title"]) != `"Original title"` || string(payload["recommendedModels"]) != `["series:Fixture"]` || string(payload["expectedVersion"]) != "3" {
 				t.Error("revise lost metadata or expected version")
 			}
@@ -132,7 +166,7 @@ func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 		stdout, _, err := runCLI(t, append([]string{"--api", server.URL, "--config-dir", out, "--json", "preset"}, args...)...)
 		return stdout, err
 	}
-	if _, err := run("push", writePresetFixture(t, presetSample), "--create", "--title", "Fixture"); err != nil {
+	if _, err := run("push", writePresetFixture(t, source), "--create", "--title", "Fixture"); err != nil {
 		t.Fatal(err)
 	}
 	if stdout, err := run("list"); err != nil || !strings.Contains(stdout, "Further") {
@@ -144,9 +178,9 @@ func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		expected := presetSample
+		expected := source
 		if format == "hearthroom" {
-			expected = presetNativeSample
+			expected = editable
 			if !strings.Contains(stdout, `"version": 3`) {
 				t.Fatalf("edit export did not identify the asset version after publication: %s", stdout)
 			}

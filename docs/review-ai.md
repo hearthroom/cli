@@ -4,14 +4,13 @@
 and record suggestions for them. It calls the community site's
 `/v1/review-ai/*` API.
 
-Every command except `report` authenticates with a fixed reviewer key
+The shadow-review commands use a fixed reviewer key
 taken from the `HEARTHROOM_REVIEW_KEY` environment variable, sent as the
 `X-Review-Agent-Key` header; no sign-in is needed and nothing expires. `report`
 is for signed-in managers (`hearthroom auth login`) and never sends the key.
 The server decides who may use each command; anyone else gets an error.
 
-A suggestion is advisory only. It is stored next to the submission and does not
-approve, reject or change the card.
+A suggestion is advisory. A qualifying suggestion may trigger the site's automatic approval policy.
 
 Every command prints the server's JSON response on stdout. When the server
 answers with an error (`{"error": "<code>", "field": "<name>"}`), the command
@@ -19,7 +18,35 @@ exits non-zero and prints the method, path, status, code and field on stderr.
 With the global `--json` flag, that error is printed as a JSON object on stdout
 instead, as for every other command.
 
-## Commands
+## New card decisions (authorized reviewers)
+
+Use `hearthroom review new` with the same signed-in reviewer account you use
+in the review dashboard. Run `hearthroom auth login` first. The community
+server checks reviewer status and age eligibility. These commands use the
+signed-in account, even if the shadow-review key is set.
+
+```sh
+hearthroom review new queue
+hearthroom review new claim <submissionId>
+hearthroom review new show <submissionId>
+hearthroom review new approve <submissionId> --generation <generation>
+hearthroom review new reject <submissionId> --generation <generation> --reason <code> --note '<author explanation>'
+hearthroom review new handover <submissionId> --generation <generation> --reason '<reason for reviewers>'
+```
+
+Claim one submission and use the returned `generation` for its decision. Use
+`show` to read the submitted version while you hold the claim. A rejection can
+repeat `--reason` to send multiple codes from the review dashboard. The
+explanation provided with `--note` is shown to the author.
+
+Handover releases your claim and moves the submission to the manual review
+queue. The author still sees a pending review. The handover reason is visible
+to reviewers. If the request times out, retry the same handover with the same
+generation and reason. If a claim changed, read the queue again before acting.
+An approval response may report a pending submission until publication
+finishes.
+
+## Shadow-review commands
 
 ```sh
 hearthroom review queue [--scope pending|recent] [--unshadowed] [--criteria v1] [--count] [--limit 50]

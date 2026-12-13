@@ -167,7 +167,7 @@ card <cardId>.`,
 var reviewCardNumberPattern = regexp.MustCompile(`^\d{1,12}$`)
 
 func (a *App) reviewCard() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "card <cardNumber>",
 		Short: "Read the version of a card that is live now",
 		Long: `Reads the version of a card that players see now, in the same card and stats
@@ -184,6 +184,8 @@ the submission you are judging. To read a submission itself, use show.`,
 			return a.reviewCall(cmd, http.MethodGet, "/review-ai/cards/"+args[0], nil)
 		},
 	}
+	cmd.AddCommand(a.reviewCardRemoval("delete"), a.reviewCardRemoval("restore"), a.reviewDeletedCards())
+	return cmd
 }
 
 func (a *App) reviewAuthorNote() *cobra.Command {

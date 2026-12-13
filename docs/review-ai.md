@@ -46,6 +46,32 @@ generation and reason. If a claim changed, read the queue again before acting.
 An approval response may report a pending submission until publication
 finishes.
 
+## Card deletion and restoration (authorized reviewers)
+
+Sign in with your dashboard reviewer account using `hearthroom auth login`.
+Use the public card number rather than a submission ID. The reviewer key
+does not grant these permissions.
+
+```sh
+hearthroom review card delete <cardNumber> --reason '<reason visible to the author>'
+hearthroom review card deleted list
+hearthroom review card restore <cardNumber>
+```
+
+Delete hides the entire card and its published versions. Players may read their
+existing conversations during the 30-day retention period. New conversations,
+continuations, and regenerations are blocked. The server records the reviewer
+and reason in the audit log and notifies the author. After the retention
+period, scheduled cleanup removes the card content; the audit record and
+player history are retained. These operations do not recover credits.
+
+The deleted list reports the current state and the restore deadline. If the
+result has `nextAfter`, pass it to `deleted list --after <nextAfter>`. An
+automated caller can set `--operation-id <UUID>` on delete or restore before
+issuing the command. After a timeout, retry with that same ID, card number,
+and reason. Restore only removes this deletion restriction. Other visibility
+and moderation rules still apply.
+
 ## Shadow-review commands
 
 ```sh

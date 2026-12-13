@@ -82,6 +82,32 @@ func TestPresetCheckEntryConditions(t *testing.T) {
 	}
 }
 
+func TestPresetCheckResponsePreferenceConditions(t *testing.T) {
+	for _, tc := range []struct {
+		name, condition, want string
+		prefix, invalid       bool
+	}{
+		{"valid", `{"agencies":["protect","coauthor"],"perspectives":["card"],"lengths":["target"],"paces":["linger"],"styles":[],"min_length_target":800,"max_length_target":950}`, `"warnings": []`, false, false},
+		{"warn before history", `{"styles":["guided"]}`, "may reduce prompt-cache reuse", true, false},
+		{"legacy option", `{"lengths":["balanced"]}`, "suki_when.lengths", false, true},
+		{"invalid member", `{"paces":[null]}`, "suki_when.paces", false, true},
+		{"not a list", `{"agencies":"protect"}`, "suki_when.agencies", false, true},
+		{"reversed bounds", `{"min_length_target":800,"max_length_target":700}`, "suki_when.min_length_target", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := strings.Replace(presetSample, `"identifier":"ending","role":`, `"identifier":"ending","suki_when":`+tc.condition+`,"role":`, 1)
+			if tc.prefix {
+				fixture = strings.Replace(fixture, `{"identifier":"chatHistory","enabled":true}`, `{"identifier":"prefix","enabled":true},{"identifier":"chatHistory","enabled":true}`, 1)
+				fixture = strings.Replace(fixture, `"prompts":[`, `"prompts":[{"identifier":"prefix","role":"system","content":"Synthetic","suki_when":`+tc.condition+`},`, 1)
+			}
+			stdout, _, err := runCLI(t, "preset", "check", writePresetFixture(t, fixture), "--json")
+			if (err != nil) != tc.invalid || !strings.Contains(stdout, tc.want) || !json.Valid([]byte(stdout)) {
+				t.Fatalf("output %s, error %v", stdout, err)
+			}
+		})
+	}
+}
+
 func TestPresetWorkflowUsesOwnerRoutes(t *testing.T) {
 	t.Setenv(auth.EnvToken, "fixture")
 	const condition = `{"min_turn":1,"max_turn":2,"model_families":["gemini"],"future_key":{"keep":true}}`

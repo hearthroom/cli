@@ -80,6 +80,38 @@ A missing `suki_when` or `{}` gives an enabled entry its usual behavior.
 The CLI keeps the condition in both export formats and sends it with create
 and revision requests.
 
+To branch on the reply preferences effective on the current turn, use these
+arrays in `suki_when`.
+
+| Field | Values |
+| --- | --- |
+| `agencies` | `coauthor`, `protect` |
+| `perspectives` | `card`, `first_user`, `second_user`, `third_limited`, `third_omniscient` |
+| `lengths` | `auto`, `recommended`, `target` |
+| `paces` | `natural`, `linger`, `advance` |
+| `styles` | `default`, `guided`, `card`, `custom` |
+
+Any value in an array can match. Every supplied field must match, including
+turn, history, or model conditions on the same entry. An empty array matches
+nothing. Use the names in the table. Saved `lines` and `assist` preferences
+match `coauthor` and `protect` respectively. Saved `first_character` matches
+`card`. Saved `plain`, `dialogue`, `descriptive`, and `vivid` match `default`.
+Saved `brief`, `balanced`, and `detailed` match `target` at 300, 800, and 1500.
+
+The optional integer bounds `min_length_target` and `max_length_target` are
+inclusive. Either bound requires a target length, so `auto` and `recommended`
+cannot match it. Targets use the same units as the reply preference (English
+words or Chinese, Japanese, or Korean characters). For example,
+`{"paces":["linger","natural"],"lengths":["target"],"max_length_target":800}`
+matches either pace with a target of 800 or less.
+
+Place preference-based entries after `chatHistory`. Changing a preference can
+change the prompt prefix when a conditional entry appears before history.
+`hearthroom preset check` and the import report warn about this placement and
+keep the entry in place. Use all five reply preference slots if players should
+be able to adjust agency, perspective, pace, and style while a custom preset is
+bound. Card side contexts match the platform defaults.
+
 
 ## Choose a preset for a card
 

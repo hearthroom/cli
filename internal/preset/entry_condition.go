@@ -7,6 +7,23 @@ import (
 	"strings"
 )
 
+var responseConditionOptions = map[string][]string{
+	"agencies":     {"coauthor", "protect"},
+	"perspectives": {"card", "first_user", "second_user", "third_limited", "third_omniscient"},
+	"lengths":      {"auto", "recommended", "target"},
+	"paces":        {"natural", "linger", "advance"},
+	"styles":       {"default", "guided", "card", "custom"},
+}
+
+func hasResponseCondition(condition object) bool {
+	for key := range condition {
+		if responseConditionOptions[key] != nil || key == "min_length_target" || key == "max_length_target" {
+			return true
+		}
+	}
+	return false
+}
+
 func checkEntryCondition(index int, id string, value any, report *Report) error {
 	path := fmt.Sprintf("prompts[%d].suki_when", index)
 	condition, ok := value.(object)
@@ -29,6 +46,13 @@ func checkEntryCondition(index int, id string, value any, report *Report) error 
 			}
 			bounds[key] = n
 			hasCondition = true
+		case "min_length_target", "max_length_target":
+			n, ok := integer(value)
+			if !ok {
+				return fmt.Errorf("%s.%s must be an integer", path, key)
+			}
+			bounds[key] = n
+			hasCondition = true
 		case "model_families":
 			items, ok := value.([]any)
 			if !ok {
@@ -42,10 +66,25 @@ func checkEntryCondition(index int, id string, value any, report *Report) error 
 			}
 			hasCondition = true
 		default:
-			report.Warnings = append(report.Warnings, fmt.Sprintf("%s.%s is unknown and will be ignored", path, key))
+			options := responseConditionOptions[key]
+			if options == nil {
+				report.Warnings = append(report.Warnings, fmt.Sprintf("%s.%s is unknown and will be ignored", path, key))
+				continue
+			}
+			items, ok := value.([]any)
+			if !ok {
+				return fmt.Errorf("%s.%s must be an array", path, key)
+			}
+			for _, item := range items {
+				option, _ := item.(string)
+				if !slices.Contains(options, option) {
+					return fmt.Errorf("%s.%s accepts %s", path, key, strings.Join(options, ", "))
+				}
+			}
+			hasCondition = true
 		}
 	}
-	for _, pair := range [][2]string{{"min_turn", "max_turn"}, {"min_history_chars", "max_history_chars"}} {
+	for _, pair := range [][2]string{{"min_turn", "max_turn"}, {"min_history_chars", "max_history_chars"}, {"min_length_target", "max_length_target"}} {
 		minimum, hasMin := bounds[pair[0]]
 		maximum, hasMax := bounds[pair[1]]
 		if hasMin && hasMax && minimum > maximum {

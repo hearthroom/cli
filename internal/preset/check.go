@@ -308,7 +308,14 @@ func checkSlots(root object, order []any, prompts map[string]object, excluded ma
 		prompt := prompts[id]
 		content, _ := prompt["content"].(string)
 		position, _ := integer(prompt["injection_position"])
-		for _, macro := range visibleMacros(content) {
+		macros := visibleMacros(content)
+		condition, _ := prompt["suki_when"].(object)
+		depth, _ := integer(prompt["injection_depth"])
+		beforeHistory := (position == 0 && !afterHistory) || (position == 1 && depth > 4)
+		if beforeHistory && prompt["marker"] != true && !slices.Contains(macros, "lastUserMessage") && hasResponseCondition(condition) {
+			report.Warnings = append(report.Warnings, fmt.Sprintf("Entry %q uses response preference conditions before chatHistory. Changing preferences may reduce prompt-cache reuse.", id))
+		}
+		for _, macro := range macros {
 			switch {
 			case slices.Contains(responseSlots, macro) || macro == "toolReplySlot":
 				if !afterHistory || prompt["role"] != "system" || position != 0 {

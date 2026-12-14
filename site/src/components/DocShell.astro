@@ -1,18 +1,25 @@
 ---
 import Base from "../layouts/Base.astro";
-import { manualIndex, guidesSorted } from "../lib/docs";
-interface Props { title: string; description?: string; path: string; markdown: string; section: "manual" | "guides"; current: string }
-const { title, description, path, markdown, section, current } = Astro.props;
+import { manualIndex, guidesSorted, localizedGuide, guideLocales } from "../lib/docs";
+import { t, localePath, type Locale } from "../i18n";
+interface Props { title: string; description?: string; path: string; markdown: string; section: "manual" | "guides"; current: string; locale?: Locale; slug?: string }
+const { title, description, path, markdown, section, current, locale = "en", slug } = Astro.props;
+const s = t(locale);
+// A guide written in the reader's language is linked in that language; the rest stay English.
+const guideLinks = guidesSorted.map((g) => {
+  const own = locale === "en" ? undefined : localizedGuide(locale, g.slug);
+  return { slug: g.slug, href: own ? localePath(locale, `/guides/${g.slug}/`) : `/guides/${g.slug}/`, title: (own ?? g).mod.frontmatter.title, lang: own || locale === "en" ? undefined : "en" };
+});
 const roots = manualIndex.filter((e) => e.parent === "hearthroom" || e.slug === "hearthroom");
 ---
-<Base title={`${title} · Hearthroom CLI`} description={description} markdown={markdown} path={path} section={section}>
+<Base title={`${title} · Hearthroom CLI`} description={description} markdown={markdown} path={path} section={section} locale={locale} alternates={slug ? guideLocales(slug) : undefined}>
   <div class="doc">
     <nav class="toc" aria-label="Documentation">
-      <h4>Guides</h4>
+      <h4>{s.nav.guides}</h4>
       <ul>
-        {guidesSorted.map((g) => <li><a href={`/guides/${g.slug}/`} aria-current={current === `guides/${g.slug}` ? "page" : undefined}>{g.mod.frontmatter.title}</a></li>)}
+        {guideLinks.map((g) => <li><a href={g.href} lang={g.lang} aria-current={current === `guides/${g.slug}` ? "page" : undefined}>{g.title}</a></li>)}
       </ul>
-      <h4>Manual</h4>
+      <h4>{s.nav.manual}</h4>
       <ul>
         {roots.map((e) => (
           <li>
@@ -25,7 +32,7 @@ const roots = manualIndex.filter((e) => e.parent === "hearthroom" || e.slug === 
           </li>
         ))}
       </ul>
-      <p class="md-link"><a href={markdown}>View this page as Markdown</a> · <a href="/llms-full.txt">llms-full.txt</a></p>
+      <p class="md-link"><a href={markdown}>{s.viewMarkdown}</a> · <a href="/llms-full.txt">llms-full.txt</a></p>
     </nav>
     <article class="prose">
       <slot />

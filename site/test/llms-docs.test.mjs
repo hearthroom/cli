@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { collect, llmsIndex, llmsFull, splitFrontMatter } from "../build/llms-docs.mjs";
+import { collect, collectLocalized, llmsIndex, llmsFull, splitFrontMatter } from "../build/llms-docs.mjs";
 
 describe("Markdown twins and llms files", () => {
   it("strips front matter and keeps the body", () => {
@@ -47,6 +47,43 @@ describe("Markdown twins and llms files", () => {
     for (const p of pages) {
       expect(p.title.startsWith("hearthroom")).toBe(true);
       expect(p.body).toContain(`# ${p.title}`);
+    }
+  });
+
+  it("lists the game guides in reading order", async () => {
+    const guides = (await collect()).filter((p) => p.kind === "guide").map((p) => p.route);
+    expect(guides).toEqual(["/guides/install/", "/guides/card-folder/", "/guides/trial-cards/", "/guides/games/", "/guides/sources/", "/guides/agents/"]);
+  });
+
+  it("gives every localized guide its own twin and keeps llms files English", async () => {
+    const pages = await collect();
+    const localized = await collectLocalized();
+    for (const locale of ["zh-Hant", "zh-Hans", "ja", "ko"]) {
+      for (const slug of ["games", "sources"]) {
+        const page = localized.find((p) => p.route === `/${locale}/guides/${slug}/`);
+        expect(page, `${locale}/${slug}`).toBeTruthy();
+        expect(page.md).toBe(`/${locale}/guides/${slug}.md`);
+        expect(page.body).not.toMatch(/^---\n/);
+        expect(page.title.length).toBeGreaterThan(0);
+      }
+    }
+    for (const p of localized) {
+      expect(pages.some((e) => e.route === p.route.replace(/^\/[^/]+/, "")), p.route).toBe(true);
+    }
+    const index = llmsIndex(pages);
+    const full = llmsFull(pages);
+    for (const p of localized) {
+      expect(index).not.toContain(p.md);
+      expect(full).not.toContain(p.md);
+    }
+  });
+
+  it("keeps the anchors the Games pages link to", async () => {
+    const localized = await collectLocalized();
+    const english = (await collect()).find((p) => p.route === "/guides/sources/");
+    for (const page of [english, ...localized.filter((p) => p.route.endsWith("/guides/sources/"))]) {
+      expect(page.body, page.route).toMatch(/<a id="create"><\/a>/);
+      expect(page.body, page.route).toMatch(/<a id="submit"><\/a>/);
     }
   });
 });

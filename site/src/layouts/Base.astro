@@ -11,13 +11,17 @@ interface Props {
   /** Canonical path (locale-independent pages pass their own path). */
   path: string;
   section?: "home" | "manual" | "guides";
+  /** Locales this page is written in, for pages other than the landing. */
+  alternates?: Locale[];
 }
-const { title, description, locale = "en", markdown, path, section } = Astro.props;
+const { title, description, locale = "en", markdown, path, section, alternates } = Astro.props;
 const site = "https://cli.hearthroom.club";
 const canonical = new URL(path, site).href;
 const s = t(locale);
-// The landing exists in every locale; other pages are English only.
-const localized = section === "home";
+// The landing exists in every locale. Other pages are English unless they list
+// their translations in `alternates`.
+const pageLocales: readonly Locale[] = section === "home" ? LOCALES : alternates ?? [];
+const localized = pageLocales.length > 1;
 const basePath = path.replace(/^\/(zh-Hant|zh-Hans|ja|ko)(?=\/)/, "");
 ---
 <!doctype html>
@@ -28,7 +32,7 @@ const basePath = path.replace(/^\/(zh-Hant|zh-Hans|ja|ko)(?=\/)/, "");
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     <link rel="canonical" href={canonical} />
-    {localized && LOCALES.map((l) => <link rel="alternate" hreflang={l} href={new URL(localePath(l, basePath), site).href} />)}
+    {localized && pageLocales.map((l) => <link rel="alternate" hreflang={l} href={new URL(localePath(l, basePath), site).href} />)}
     {localized && <link rel="alternate" hreflang="x-default" href={new URL(basePath, site).href} />}
     <link rel="icon" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -82,7 +86,7 @@ const basePath = path.replace(/^\/(zh-Hant|zh-Hans|ja|ko)(?=\/)/, "");
           <details class="menu lang-menu">
             <summary aria-label={s.language}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.75 8h12.5M8 1.75c2.2 2.1 2.2 10.4 0 12.5M8 1.75c-2.2 2.1-2.2 10.4 0 12.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>{LANG_NAMES[locale]}</span><svg class="caret" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M4 6h8l-4 4.5z"/></svg></summary>
             <ul>
-              {LOCALES.map((l) => <li><a href={localized ? localePath(l, basePath) : localePath(l, "/")} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>{LANG_NAMES[l]}</a></li>)}
+              {LOCALES.map((l) => <li><a href={pageLocales.includes(l) ? localePath(l, basePath) : localePath(l, "/")} hreflang={l} lang={l} data-lang={l} aria-current={l === locale ? "true" : undefined}>{LANG_NAMES[l]}</a></li>)}
             </ul>
           </details>
           <button id="mode" type="button" aria-label={s.theme}>

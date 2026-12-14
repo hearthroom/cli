@@ -1,0 +1,82 @@
+---
+title: コンポーネントのソース
+---
+
+# コンポーネントのソース
+
+ソースは、ゲームのコンポーネントを収めた公開 GitHub リポジトリです。「ゲーム」ページのコンポーネント一覧はソースごとにコンポーネントを並べ、`hearthroom component` はソースからインストールします。
+
+| ソース | 管理者 | 表示される範囲 |
+| --- | --- | --- |
+| 公式ソース | Hearthroom チーム | 全員。コンポーネント一覧に最初から表示されます |
+| コミュニティソース | 各コンポーネントの作者。マージはチームが行います | 全員。コンポーネント一覧に最初から表示されます |
+| その他のソース | リポジトリの所有者 | そのソースを追加したアカウント |
+
+受け入れるものの基準は各ソースが定め、README とコントリビューションの案内に記しています。コンポーネント一覧には、各コンポーネントがどのソースのものかが表示されます。
+
+## ソースの追加
+
+「ゲーム」ページでコンポーネント一覧を開き、「ソースを追加」を選んで、リポジトリを `owner/repo` の形式か GitHub のアドレスで入力します。ソースによってはサイト上のソースページへのリンクを共有しています。そのリンクを開いて「このソースを追加」を選んでも追加できます。コマンドラインでは次のようにします。
+
+```sh
+hearthroom component source add github:owner/repo
+hearthroom component source ls
+hearthroom component source rm github:owner/repo
+```
+
+`source add` には、ソースページへのリンクも指定できます。ソースの一覧はアカウントに保存されるので、サイトで追加したソースはすぐに CLI でも使え、その逆も同じです。1 つのアカウントで追加できるソースは 20 個までです。ソースの名前は `official`、`community`、`gh` 以外で、ソースの一覧にある他のソースと重ならないものに限ります。ソースを外しても、カードにすでに入っているコンポーネントのファイルはそのまま残ります。
+
+サインインしていれば、まだ追加していないソースのページも開いて、コンポーネントを閲覧できます。そこからインストールするには、そのソースを自分のソースの一覧に追加する必要があります。
+
+<a id="create"></a>
+
+## ソースの作成
+
+1. 公開 GitHub リポジトリを作成し、ルートに `hearthroom-source.json` を置きます。
+
+   ```json
+   {
+     "protocol": 1,
+     "name": "my-parts",
+     "title": { "zh-Hant": "我的組件", "en": "My components" },
+     "owner": "your-author-name",
+     "contact": "https://github.com/owner/repo/issues",
+     "license": "MIT",
+     "components": ["components/door"]
+   }
+   ```
+
+   `name` はソースの短い名前で、小文字の英字、数字、ハイフンからなる 2–32 文字です。`license` は、コンポーネントが独自のライセンスを指定していない場合に適用される SPDX ID です。`components` には各コンポーネントのフォルダを 200 個まで列挙します。
+
+2. 各コンポーネントのフォルダに `component.json` を置きます。`id` は `<source name>/<component name>` です。そのほか、セマンティックバージョニングに従った `version`、`kind`（`core`、`engine-adapter`、`ui`、`template`、`asset-pack` のいずれか）、`engine`（`phaser`、`three`、`dom`、`none` のいずれか）、少なくとも `zh-Hant` と `en` で書いた `title` と `summary`、`rating`、`entry` ファイル、`requires` と `provides` のリスト、AI エージェント向けの `agentGuide` ファイルを記述します。すべての項目は[コンポーネントのスキーマ](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)にあります。
+
+3. ソースページ用の `README.md` をルートに、コンポーネントページ用の `README.md` を各コンポーネントのフォルダに書きます。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md`、`README.ko.md` はその言語の訪問者に表示され、該当するものがなければ `README.md` が使われます。各ファイルは 64 KiB までです。サイトが表示するのは Markdown のみで、埋め込まれた HTML はテキストとして扱われます。相対リンクと相対パスの画像は、同じコミットの GitHub のアドレスに置き換えられます。ルートの README には、そのソースが何を受け入れ、どのように貢献できるかを書いてください。
+
+4. リポジトリのルートで `hearthroom component pack` を実行します。各 `component.json` の `files` にすべてのファイルのサイズと SHA-256 を書き込み、ソースのインデックス `hearthroom-index.json` を生成し、サイト上のソースページへのリンクを出力します。リンクは `https://sukisuki.ai/games/components/sources/gh/owner/repo` のような形式です。更新された `component.json` とインデックスをコミットしてください。
+
+5. リリースごとに `<component name>@<version>` の形式でタグを付けます。たとえば `door@1.0.0` です。インストール時に解決されるのはデフォルトブランチではなくタグなので、インデックスに載っていてもタグのないバージョンはまだインストールできません。
+
+6. ソースページのリンクか、`component source add` のコマンドを共有します。
+
+`hearthroom component pack --check` は、ファイルとインデックスを書き込まずに検査するので、CI のジョブに向いています。自分で運用するソースについては、サイトがデフォルトブランチのインデックスを読み、約 10 分ごとに更新します。
+
+ソース内のコンポーネントは、同じリポジトリのコンポーネントと、公式ソースまたはコミュニティソースで公開されたコンポーネントに依存できます。他の人のソースへの依存は自動ではインストールされないため、カードの作者が `component add` で追加します。
+
+<a id="submit"></a>
+
+## 公式ソースとコミュニティソースへの提出
+
+どちらのソースもプルリクエストで受け付けています。各リポジトリのコントリビューションの案内に独自の要件があるので、始める前に読んでください。
+
+| | 公式ソース | コミュニティソース |
+| --- | --- | --- |
+| リポジトリ | [hearthroom/components](https://github.com/hearthroom/components) | [hearthroom/components-community](https://github.com/hearthroom/components-community) |
+| ライセンス | MIT。同梱のアセットはそれぞれのライセンスを明記します | MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause のいずれか |
+| 審査 | チームが設計、互換性、テスト、ドキュメントを審査します | メンテナーが、レーティング、ネットワークの利用、ライセンスとクレジット、コンポーネント一覧用の画像、他人のカードから取ったものが含まれていないことを確認します |
+| 保守 | チーム | コンポーネントの作者 |
+
+1. リポジトリをフォークし、`components/` の下にコンポーネントのフォルダを追加して、`hearthroom-source.json` に登録します。
+2. リポジトリのルートで `hearthroom component submit --to official components/<name>` または `--to community` を実行します。リポジトリの CI と同じ検査が行われ、次の手順とプルリクエストを作成するためのアドレスが表示されます。
+3. 更新された `component.json` と `hearthroom-index.json` をコミットし、プルリクエストを作成します。
+
+マージ後、メンテナーがリリースにタグを付けると、コンポーネントがコンポーネント一覧に表示されます。新しいバージョンは毎回新しいプルリクエストで提出します。同じバージョン番号を別の内容で使い直すことはできません。バージョンが取り下げられても、そのファイルをすでに含んでいるカードではファイルがそのまま残ります。

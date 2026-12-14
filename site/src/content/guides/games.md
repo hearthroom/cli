@@ -1,0 +1,129 @@
+---
+title: Game cards
+---
+
+# Game cards
+
+A game card is a sandbox card with rules the player can play. A game core keeps the state, every move goes through a command, and a model call can only propose a command, so a turn plays out the same way every time it is replayed. Once a reviewer confirms that the moves change the outcome, the card is listed on the Games board.
+
+## Starting a game
+
+```sh
+hearthroom game init my-game --engine phaser
+```
+
+`game init` creates a new folder with a small playable game. Choose `--engine dom` for a plain web page, `phaser` for 2D or `three` for 3D. The folder contains:
+
+- `card.json` with the `game` declaration and the asset hosting;
+- `rules.json` with the sandbox page mode and a launch rule that loads the game;
+- `assets/game/definition.mjs`, the game definition: initial state, commands and their rules;
+- `assets/components/`, the game core and engine adapter at pinned versions, recorded in `hearthroom.lock.json`;
+- `assets/manifest.json`, the asset list with each file's size and SHA-256;
+- `contexts/` with a context and a card tool the game can call a model through;
+- `AGENTS.md`, notes for the AI agent working on the card.
+
+Edit the definition, then run `hearthroom media manifest my-game` whenever you add or change a file under `assets/`.
+
+## The game declaration
+
+```json
+"game": {
+  "engine": "phaser",
+  "howToPlay": "Tap a crate to load it. Sail home and sell the cargo.",
+  "tags": [19, 21],
+  "promoImages": ["promo/1.webp", "promo/2.webp"]
+}
+```
+
+- `engine` and `howToPlay` are for the reviewer. `howToPlay` is up to three lines of steps that show the game working. Players do not see either field.
+- `tags` are the game's genres, `promoImages` its promotion images. Both are described below.
+
+A card qualifies as a game when its page mode is sandbox and it has at least one of: a locked component, a card tool, a context or card variables. `card push` reports what is missing when it does not.
+
+## Two kinds of tags
+
+A game card needs both:
+
+- **Topic tags**, in `card.json` `tags`, the same ones every public card uses. At least one has to come from the platform list: run `hearthroom tags --preset --lang <language>` and write the display name.
+- **Game genres**, in `game.tags`: 1 to 20 Steam tag IDs, in order of importance. The list is Steam's own tag catalog, with Steam's names in each language; the IDs are the `tagid` values from `https://store.steampowered.com/tagdata/populartags/english`. `game check` rejects an ID that is not in the list.
+
+Players who have played the card can vote on its genres too, so the genres shown on the card page can change over time. Genres marked as adult content are hidden from visitors who have not turned adult content on.
+
+## Components
+
+Components are reusable parts: the game core, engine adapters, interface pieces, templates and asset packs. They come from sources; see [Component sources](/guides/sources/).
+
+```sh
+hearthroom component search --source official
+hearthroom component add official/engine-three --dir my-game
+hearthroom component ls my-game
+hearthroom component lock my-game
+```
+
+`component add <id>[@version]` downloads the component at a pinned commit, checks every file against its SHA-256, copies it into `assets/components/` and records it in `hearthroom.lock.json`. Without a version it takes the newest one. Its dependencies on components in the official or community source are installed with it. Once added, the files belong to the card and follow its hosting.
+
+Versions change only when you run `hearthroom component update`. `component verify` checks the installed files against the lock without going online, and `component remove <id>` takes a component out. Each component has an agent guide, named in its `component.json`, with the details of its interface.
+
+Components are added when the card is built. Their code runs as part of the card's own scripts, and nothing is loaded from a component source while a player plays.
+
+## Asset hosting
+
+`card.json` chooses where the game's files are served from. One card uses one kind of hosting, and switching between them does not change the game code, as long as every address comes from the asset manifest (`game.assets.url(key)` in the game core).
+
+### Media library
+
+```json
+"hosting": { "assets": "library" }
+```
+
+`card push` uploads `assets/` to your media library and uses its addresses. The files count toward your library storage.
+
+- A file from the library can be imported with `import()`, fetched with `fetch` and used as a WebGL texture. Load images with `crossOrigin = "anonymous"`, or they cannot be used as textures.
+- A Web Worker cannot start straight from a library address. Start a worker from a `blob:` URL and load the library file inside it with `importScripts`, `import()` or `fetch`.
+
+### GitHub
+
+```json
+"hosting": { "assets": "github", "github": { "repo": "owner/repo", "ref": "main", "root": "assets" } }
+```
+
+The files stay in a public GitHub repository. On `card push` the CLI pins `ref` to a commit, checks that each file in the asset manifest exists there with the same size and SHA-256, and the platform signs each file. Nothing is uploaded, and the platform keeps no copy. Use `game init --hosting github --repo owner/repo` to start this way.
+
+- Files are served from the card's own address under `/gh/`. Images and audio loaded by `<img>`, `<audio>` or the engine's image loader may be sent straight to GitHub where that works for the player's region. Scripts, `fetch` and XHR requests, JSON, WASM, styles and fonts are always fetched through the card's own address.
+- Bundle each JavaScript entry into one file. Relative `import` statements, and relative paths inside other files such as an atlas or a stylesheet's `url()`, do not resolve. Load each file by its manifest key instead.
+- A `fetch` to `raw.githubusercontent.com` or any other host is blocked by the sandbox. Use the manifest address.
+- Public repositories only, Git-tracked files only, up to 100 MiB each. Git LFS, release attachments and private repositories are not supported. The accepted formats are the same as in the media library.
+- Anyone can download a public repository. Keep the lorebook, display rules and prompts out of it. GitHub does not allow sexual content and can limit or remove a repository with unusually high traffic; when the repository is gone, so are the game's files.
+
+Promotion images are uploaded to your media library with either kind of hosting.
+
+## Promotion images
+
+`game.promoImages` lists 1 to 8 images from the card folder, in display order: PNG, JPEG or WebP, up to 2 MiB each, preferably 16:9 with a long side of at least 1280 px. `card push` uploads them to your media library. They go to review with the card and appear on the card page once the game label is confirmed; until then only you see them. The card editor on the website can reorder them but not add or remove them.
+
+## Checking and replaying
+
+```sh
+hearthroom game check my-game
+hearthroom game test my-game --log commands.json --replies tool-calls.json
+```
+
+`game check` reports each problem with its file and a code: the game declaration and genres, the sandbox page mode, capabilities the components need, the lock and file hashes, the asset manifest, promotion images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a value written to `sdk.save` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). `card push` refuses a card with any of these problems.
+
+`game test` needs Node.js. It replays a command log and recorded model tool calls against the game definition without a browser and prints the final state hash. The same log and replies give the same hash in Node, Phaser and Three.js. The log is a command array, or an object with a string `seed` and a `commands` array; each command has `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`.
+
+## Publishing
+
+```sh
+hearthroom card push my-game --create
+hearthroom card rate my-game
+hearthroom card submit my-game
+```
+
+A plain push lands on a private trial card you can play right away. `--create` keeps it as your own card, which a submission needs. `card submit` sends the last pushed version.
+
+The game label is reviewed alongside the card. The reviewer follows `howToPlay` and confirms that moves change the situation, the options or the ending; a different look alone does not count. The card itself is approved or rejected under the usual rules, and a card without a confirmed label is still published, just not on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
+
+## Working with an AI agent
+
+The [Hearthroom skills](https://github.com/hearthroom/skills) include a game card skill for agents such as Claude Code and Codex. Give the agent this page, the `AGENTS.md` in the card folder and the agent guide of each component it uses. Every command here accepts `--json`.

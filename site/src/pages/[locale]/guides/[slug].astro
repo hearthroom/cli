@@ -1,0 +1,13 @@
+---
+import DocShell from "../../../components/DocShell.astro";
+import { localizedGuides } from "../../../lib/docs";
+export function getStaticPaths() {
+  return localizedGuides.map((g) => ({ params: { locale: g.locale, slug: g.slug }, props: { guide: g } }));
+}
+const { guide } = Astro.props;
+const { Content, frontmatter } = guide.mod;
+const path = `/${guide.locale}/guides/${guide.slug}/`;
+---
+<DocShell title={frontmatter.title} path={path} markdown={`/${guide.locale}/guides/${guide.slug}.md`} section="guides" current={`guides/${guide.slug}`} locale={guide.locale} slug={guide.slug}>
+  <Content />
+</DocShell>

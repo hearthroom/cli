@@ -1,0 +1,129 @@
+---
+title: 游戏卡
+---
+
+# 游戏卡
+
+游戏卡是带有可玩规则的沙箱卡。游戏状态由游戏核心保存，玩家的每一步都通过命令执行，模型调用只能提出命令，因此同一回合无论重放多少次，结果都相同。审核员确认玩家的操作会影响结果后，这张卡就会进入游戏榜。
+
+## 创建游戏
+
+```sh
+hearthroom game init my-game --engine phaser
+```
+
+`game init` 会新建一个文件夹，里面是一个可以直接玩的小游戏。选 `--engine dom` 对应普通网页，`phaser` 对应 2D，`three` 对应 3D。文件夹包含：
+
+- `card.json`：`game` 声明和素材托管方式；
+- `rules.json`：把聊天页设为沙箱，并加上加载游戏的启动规则；
+- `assets/game/definition.mjs`：游戏定义，包括初始状态、命令及各命令的规则；
+- `assets/components/`：固定版本的游戏核心和引擎适配器，版本记录在 `hearthroom.lock.json` 中；
+- `assets/manifest.json`：素材清单，列出每个文件的大小和 SHA-256；
+- `contexts/`：一个 context 和一个卡片工具，游戏可以通过它们调用模型；
+- `AGENTS.md`：写给处理这张卡的 AI Agent 的说明。
+
+然后修改游戏定义。每次在 `assets/` 下新增或修改文件后，运行 `hearthroom media manifest my-game`。
+
+## 游戏声明
+
+```json
+"game": {
+  "engine": "phaser",
+  "howToPlay": "Tap a crate to load it. Sail home and sell the cargo.",
+  "tags": [19, 21],
+  "promoImages": ["promo/1.webp", "promo/2.webp"]
+}
+```
+
+- `engine` 和 `howToPlay` 供审核员查看，玩家看不到这两个字段。`howToPlay` 最多写三行操作步骤，照着操作就能看出游戏在正常运行。
+- `tags` 是游戏类型，`promoImages` 是宣传图，下文分别说明。
+
+聊天页设为沙箱，并且至少具备以下其中一项，才算游戏卡：已锁定的组件、卡片工具、context 或卡片变量。不满足时，`card push` 会列出缺少的项目。
+
+## 两种标签
+
+游戏卡需要同时具备两种标签：
+
+- **题材标签**：写在 `card.json` 的 `tags` 中，与所有公开角色卡使用同一套。至少一个必须来自平台列表：运行 `hearthroom tags --preset --lang <language>`，填写显示名称。
+- **游戏类型**：写在 `game.tags` 中，填 1 到 20 个 Steam 标签 ID，按重要程度排序。列表直接采用 Steam 的标签目录，各语言名称也沿用 Steam 的译名；ID 取自 `https://store.steampowered.com/tagdata/populartags/english` 中的 `tagid` 值。不在列表中的 ID 会被 `game check` 拒绝。
+
+玩过这张卡的玩家也可以给游戏类型投票，因此卡片页显示的游戏类型可能随时间变化。标记为成人内容的游戏类型，不会向未开启成人内容的访客显示。
+
+## 组件
+
+组件是可复用的部件，包括游戏核心、引擎适配器、界面部件、模板和素材包。组件来自源，详见[组件源](/zh-Hans/guides/sources/)。
+
+```sh
+hearthroom component search --source official
+hearthroom component add official/engine-three --dir my-game
+hearthroom component ls my-game
+hearthroom component lock my-game
+```
+
+`component add <id>[@version]` 会下载固定 commit 的组件，逐个用 SHA-256 校验文件，复制到 `assets/components/`，并记录到 `hearthroom.lock.json`。不指定版本时，使用最新版本。它依赖的官方源或社区源组件会一起安装。加入后，这些文件就归这张卡所有，随卡片的托管方式一起处理。
+
+只有运行 `hearthroom component update` 时，版本才会变化。`component verify` 无需联网，按锁定文件校验已安装的文件；`component remove <id>` 用于移除组件。每个组件都附带一份 AI Agent 指南，文件名写在它的 `component.json` 中，说明该组件接口的细节。
+
+组件在制作卡片时就已加入。组件代码作为卡片自身脚本的一部分运行，玩家游玩时不会从组件源加载任何内容。
+
+## 素材托管
+
+游戏文件从哪里提供，由 `card.json` 决定。一张卡只使用一种托管方式；只要所有地址都取自素材清单（游戏核心中的 `game.assets.url(key)`），切换托管方式时就无需修改游戏代码。
+
+### 资源库
+
+```json
+"hosting": { "assets": "library" }
+```
+
+`card push` 会把 `assets/` 上传到你的资源库，并使用资源库的地址。这些文件会占用你的资源库存储空间。
+
+- 资源库中的文件可以用 `import()` 导入、用 `fetch` 获取，也可以作为 WebGL 纹理使用。加载图片时需设置 `crossOrigin = "anonymous"`，否则无法用作纹理。
+- Web Worker 不能直接从资源库地址启动。请从 `blob:` URL 启动 worker，再在 worker 中用 `importScripts`、`import()` 或 `fetch` 加载资源库中的文件。
+
+### GitHub
+
+```json
+"hosting": { "assets": "github", "github": { "repo": "owner/repo", "ref": "main", "root": "assets" } }
+```
+
+文件保留在公开的 GitHub 仓库中。运行 `card push` 时，CLI 会把 `ref` 固定到某个 commit，检查素材清单中的每个文件都存在于该 commit 且大小和 SHA-256 一致，再由平台为每个文件签名。不会上传任何文件，平台也不保留副本。如果想从一开始就采用这种方式，运行 `game init --hosting github --repo owner/repo`。
+
+- 文件通过卡片自身地址下的 `/gh/` 提供。由 `<img>`、`<audio>` 或引擎的图片加载器加载的图片和音频，在玩家所在地区可用时，可能会直接从 GitHub 获取。脚本、`fetch` 和 XHR 请求、JSON、WASM、样式表和字体则始终通过卡片自身的地址获取。
+- 每个 JavaScript 入口文件都要打包成单个文件。相对路径的 `import` 语句，以及其他文件中的相对路径（例如图集，或样式表 `url()` 中的路径），都无法解析。请改为按素材清单的键加载各个文件。
+- 向 `raw.githubusercontent.com` 或其他主机发起的 `fetch` 会被沙箱拦截，请使用素材清单中的地址。
+- 仅支持公开仓库和受 Git 跟踪的文件，单个文件不超过 100 MiB。不支持 Git LFS、Release 附件和私有仓库。支持的格式与资源库相同。
+- 公开仓库任何人都可以下载，不要把世界书、显示规则和提示词放进去。GitHub 不允许色情内容，也可能限制或删除流量异常高的仓库；仓库没了，游戏的文件也就没了。
+
+无论采用哪种托管方式，宣传图都会上传到你的资源库。
+
+## 宣传图
+
+`game.promoImages` 按显示顺序列出卡片文件夹中的 1 到 8 张图片：PNG、JPEG 或 WebP，每张不超过 2 MiB，建议 16:9、长边至少 1280 px。`card push` 会把它们上传到你的资源库。宣传图随卡片一起送审，游戏标记确认后才会显示在卡片页上；在此之前只有你自己能看到。网站上的卡片编辑器可以调整宣传图顺序，但不能添加或删除。
+
+## 检查与重放
+
+```sh
+hearthroom game check my-game
+hearthroom game test my-game --log commands.json --replies tool-calls.json
+```
+
+`game check` 会逐条列出问题，并注明所在文件和问题代码，检查范围包括：游戏声明和游戏类型、聊天页的沙箱设置、组件所需的能力、锁定文件和文件哈希、素材清单、宣传图、沙箱无法访问的主机、GitHub 托管下的相对导入、写入 `sdk.save` 且超出单个键 64 KiB 上限的值，以及世界模式卡片上属于主聊天的卡片工具步骤（这类卡请改用 context 步骤）。只要存在其中任何一个问题，`card push` 就会拒绝推送。
+
+`game test` 需要 Node.js。它不经过浏览器，直接按游戏定义重放命令日志和录制的模型工具调用，并输出最终状态的哈希。同一份日志和回复，在 Node、Phaser 和 Three.js 中得到的哈希相同。命令日志可以是命令数组，也可以是包含字符串 `seed` 和 `commands` 数组的对象；每条命令包含 `name`、`args`，`source` 可选。录制的工具调用包含 `name`、`args` 和 `valid: true`。
+
+## 发布
+
+```sh
+hearthroom card push my-game --create
+hearthroom card rate my-game
+hearthroom card submit my-game
+```
+
+普通推送会放到一张私人试玩卡上，可以马上试玩。`--create` 会把它保留为你自己的卡，提交审核需要这张卡。`card submit` 会提交最后一次推送的版本。
+
+游戏标记与卡片一起审核。审核员按照 `howToPlay` 操作，确认玩家的操作会改变局面、可选项或结局；仅仅画面不同不算。卡片本身按常规规则通过或驳回；游戏标记未确认的卡片仍会发布，只是不会进入游戏榜。每个新版本都要重新确认；确认之前，公开版本保留原有的标记。
+
+## 搭配 AI Agent 使用
+
+[Hearthroom skills](https://github.com/hearthroom/skills) 中包含一个游戏卡 skill，供 Claude Code、Codex 等 AI Agent 使用。把这一页、卡片文件夹中的 `AGENTS.md`，以及所用每个组件的 AI Agent 指南交给它。这里的每个命令都支持 `--json`。

@@ -9,6 +9,10 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SITE = "https://cli.hearthroom.club";
+/** Guide reading order; src/lib/docs.ts keeps the same list for the sidebar. */
+export const GUIDE_ORDER = ["install", "card-folder", "trial-cards", "games", "sources", "agents"];
+/** Guides can also be written per language in src/content/guides/<locale>/<slug>.md. */
+export const GUIDE_LOCALES = ["zh-Hant", "zh-Hans", "ja", "ko"];
 
 /** Strip YAML front matter; return { meta, body }. */
 export function splitFrontMatter(raw) {
@@ -32,7 +36,7 @@ export async function collect(root = path.join(here, "..")) {
   pages.push({ route: "/", md: "/index.md", title: "Hearthroom CLI", body: splitFrontMatter(landing).body, kind: "landing" });
 
   const guidesDir = path.join(root, "src/content/guides");
-  const order = ["install.md", "card-folder.md", "trial-cards.md", "agents.md"];
+  const order = GUIDE_ORDER.map((slug) => `${slug}.md`);
   const guideFiles = (await fs.readdir(guidesDir)).filter((n) => n.endsWith(".md")).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
   for (const f of guideFiles) {
     const raw = await fs.readFile(path.join(guidesDir, f), "utf8");
@@ -51,6 +55,31 @@ export async function collect(root = path.join(here, "..")) {
     const route = p.slug === "hearthroom" ? "/manual/" : `/manual/${p.slug}/`;
     const md = p.slug === "hearthroom" ? "/manual/index.md" : `/manual/${p.slug}.md`;
     pages.push({ route, md, title: p.command, short: p.short, body, kind: "manual" });
+  }
+  return pages;
+}
+
+/**
+ * Guides written in another language. They get Markdown twins at their own
+ * path but stay out of llms.txt and llms-full.txt, which are the English set.
+ */
+export async function collectLocalized(root = path.join(here, "..")) {
+  const pages = [];
+  for (const locale of GUIDE_LOCALES) {
+    const dir = path.join(root, "src/content/guides", locale);
+    let names = [];
+    try {
+      names = (await fs.readdir(dir)).filter((n) => n.endsWith(".md"));
+    } catch (err) {
+      if (err.code === "ENOENT") continue;
+      throw err;
+    }
+    names.sort((a, b) => (GUIDE_ORDER.indexOf(a.replace(/\.md$/, "")) + 1 || 99) - (GUIDE_ORDER.indexOf(b.replace(/\.md$/, "")) + 1 || 99));
+    for (const f of names) {
+      const { meta, body } = splitFrontMatter(await fs.readFile(path.join(dir, f), "utf8"));
+      const slug = f.replace(/\.md$/, "");
+      pages.push({ route: `/${locale}/guides/${slug}/`, md: `/${locale}/guides/${slug}.md`, title: meta.title || firstHeading(body) || slug, body, kind: "guide", locale });
+    }
   }
   return pages;
 }
@@ -95,8 +124,8 @@ export function llmsFull(pages) {
   return parts.join("\n");
 }
 
-async function writeTwins(dist, pages) {
-  for (const p of pages) {
+async function writeTwins(dist, pages, localized = []) {
+  for (const p of [...pages, ...localized]) {
     const target = path.join(dist, p.md.replace(/^\//, ""));
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, p.body.trim() + "\n");
@@ -113,8 +142,9 @@ export function llmsDocs() {
       "astro:build:done": async ({ dir, logger }) => {
         const dist = fileURLToPath(dir);
         const pages = await collect();
-        await writeTwins(dist, pages);
-        logger.info(`wrote ${pages.length} Markdown twins, llms.txt and llms-full.txt`);
+        const localized = await collectLocalized();
+        await writeTwins(dist, pages, localized);
+        logger.info(`wrote ${pages.length + localized.length} Markdown twins, llms.txt and llms-full.txt`);
       },
     },
   };

@@ -36,7 +36,7 @@ Edit the definition, then run `hearthroom media manifest my-game` whenever you a
 ```
 
 - `engine` and `howToPlay` are for the reviewer. `howToPlay` is up to three lines of steps that show the game working. Players do not see either field.
-- `tags` are the game's genres, `promoImages` its promotion images. Both are described below.
+- `tags` are the game's genres, `promoImages` its promo images. Both are described below.
 
 A card qualifies as a game when its page mode is sandbox and it has at least one of: a locked component, a card tool, a context or card variables. `card push` reports what is missing when it does not.
 
@@ -51,7 +51,7 @@ Players who have played the card can vote on its genres too, so the genres shown
 
 ## Components
 
-Components are reusable parts: the game core, engine adapters, interface pieces, templates and asset packs. They come from sources; see [Component sources](/guides/sources/).
+Components are reusable parts: the game core, engine adapters, UI, templates and asset packs. They come from sources; see [Component sources](/guides/sources/).
 
 ```sh
 hearthroom component search --source official
@@ -95,9 +95,9 @@ The files stay in a public GitHub repository. On `card push` the CLI pins `ref` 
 - Public repositories only, Git-tracked files only, up to 100 MiB each. Git LFS, release attachments and private repositories are not supported. The accepted formats are the same as in the media library.
 - Anyone can download a public repository. Keep the lorebook, display rules and prompts out of it. GitHub does not allow sexual content and can limit or remove a repository with unusually high traffic; when the repository is gone, so are the game's files.
 
-Promotion images are uploaded to your media library with either kind of hosting.
+Promo images are uploaded to your media library with either kind of hosting.
 
-## Promotion images
+## Promo images
 
 `game.promoImages` lists 1 to 8 images from the card folder, in display order: PNG, JPEG or WebP, up to 2 MiB each, preferably 16:9 with a long side of at least 1280 px. `card push` uploads them to your media library. They go to review with the card and appear on the card page once the game label is confirmed; until then only you see them. The card editor on the website can reorder them but not add or remove them.
 
@@ -108,7 +108,7 @@ hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
 ```
 
-`game check` reports each problem with its file and a code: the game declaration and genres, the sandbox page mode, capabilities the components need, the lock and file hashes, the asset manifest, promotion images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a literal value passed to `sdk.save.set` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). `card push` itself refuses problems with the declaration, genres, page mode, lock, manifest and promotion images; the rest only `game check` finds, so run it before you push.
+`game check` reports each problem with its file and a code: the game declaration and genres, the sandbox page mode, capabilities the components need, the lock and file hashes, the asset manifest, promo images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a literal value passed to `sdk.save.set` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). `card push` itself refuses problems with the declaration, genres, page mode, lock, manifest and promo images; the rest only `game check` finds, so run it before you push.
 
 `game test` needs Node.js. It replays a command log and recorded model tool calls against the game definition without a browser and prints the final state hash. The same log and replies give the same hash in Node, Phaser and Three.js. The log is a command array, or an object with a string `seed` and a `commands` array; each command has `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`.
 

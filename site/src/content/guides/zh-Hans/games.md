@@ -17,7 +17,7 @@ hearthroom game init my-game --engine phaser
 - `card.json`：`game` 声明和素材托管方式；
 - `rules.json`：把聊天页设为沙箱，并加上加载游戏的启动规则；
 - `assets/game/definition.mjs`：游戏定义，包括初始状态、命令及各命令的规则；
-- `assets/components/`：固定版本的游戏核心和引擎适配器，版本记录在 `hearthroom.lock.json` 中；
+- `assets/components/`：固定版本的游戏核心和引擎适配，版本记录在 `hearthroom.lock.json` 中；
 - `assets/manifest.json`：素材清单，列出每个文件的大小和 SHA-256；
 - `contexts/`：一个 context 和一个卡片工具，游戏可以通过它们调用模型；
 - `AGENTS.md`：写给处理这张卡的 AI Agent 的说明。
@@ -51,7 +51,7 @@ hearthroom game init my-game --engine phaser
 
 ## 组件
 
-组件是可复用的部件，包括游戏核心、引擎适配器、界面部件、模板和素材包。组件来自源，详见[组件源](/zh-Hans/guides/sources/)。
+组件是可复用的部件，包括游戏核心、引擎适配、界面、模板和素材包。组件来自源，详见[组件源](/zh-Hans/guides/sources/)。
 
 ```sh
 hearthroom component search --source official

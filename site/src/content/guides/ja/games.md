@@ -70,7 +70,7 @@ hearthroom component lock my-game
 
 ゲームのファイルをどこから配信するかは `card.json` で選びます。1 枚のカードで使うホスティングは 1 種類です。すべてのアドレスをアセットマニフェストから取得していれば（ゲームコアでは `game.assets.url(key)`）、ホスティングを切り替えてもゲームのコードを変える必要はありません。
 
-### 素材
+### 素材（ライブラリ）
 
 ```json
 "hosting": { "assets": "library" }

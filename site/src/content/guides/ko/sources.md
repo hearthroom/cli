@@ -48,7 +48,7 @@ hearthroom component source rm github:owner/repo
 
    `name`은 소스의 짧은 이름으로, 영문 소문자, 숫자, 하이픈으로 된 2–32자입니다. `license`는 컴포넌트가 자체 라이선스를 지정하지 않았을 때 적용되는 SPDX ID입니다. `components`에는 각 컴포넌트 폴더를 200개까지 나열합니다.
 
-2. 각 컴포넌트 폴더에 `component.json`을 둡니다. `id`는 `<source name>/<component name>`입니다. 그 밖에 시맨틱 버전 형식의 `version`, `kind`(`core`, `engine-adapter`, `ui`, `template`, `asset-pack` 중 하나), `engine`(`phaser`, `three`, `dom`, `none` 중 하나), 적어도 `zh-Hant`와 `en`으로 쓴 `title`과 `summary`, `rating`, `entry` 파일, `requires`와 `provides` 목록, AI Agent를 위한 `agentGuide` 파일을 적습니다. 전체 항목은 [컴포넌트 스키마](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)에 있습니다.
+2. 각 컴포넌트 폴더에 `component.json`을 둡니다. `id`는 `<source name>/<component name>`입니다. 그 밖에 시맨틱 버전 형식의 `version`, `kind`(`core`, `engine-adapter`, `ui`, `template`, `asset-pack` 중 하나), `engine`(`phaser`, `three`, `dom`, `none` 중 하나), 적어도 `zh-Hant`와 `en`으로 쓴 `title`과 `summary`, `rating`, `entry` 파일, `requires`와 `provides` 목록, AI Agent를 위한 `agentGuide` 파일을 적습니다. 전체 항목은 [컴포넌트 스키마](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)에 있으며, `authors`, `cover`, `saveVersion`도 필수입니다.
 
 3. 소스 페이지에 쓸 `README.md`를 루트에, 컴포넌트 페이지에 쓸 `README.md`를 각 컴포넌트 폴더에 작성합니다. `README.zh-Hant.md`, `README.zh-Hans.md`, `README.en.md`, `README.ja.md`, `README.ko.md`는 해당 언어의 방문자에게 표시되고, 없으면 `README.md`가 대신 쓰입니다. 파일마다 64 KiB까지입니다. 사이트는 Markdown만 표시하고, 삽입된 HTML은 텍스트로 처리하며, 상대 링크와 상대 경로 이미지는 같은 커밋의 GitHub 주소로 바꿉니다. 루트 README에는 이 소스가 무엇을 받아들이고 어떻게 기여할 수 있는지 적으십시오.
 

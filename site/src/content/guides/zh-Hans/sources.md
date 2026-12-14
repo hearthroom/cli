@@ -48,7 +48,7 @@ hearthroom component source rm github:owner/repo
 
    `name` 是源的简称，由 2–32 个小写字母、数字或连字符组成。`license` 是组件未单独声明许可证时适用的 SPDX ID。`components` 列出每个组件文件夹，最多 200 个。
 
-2. 每个组件文件夹都要有一个 `component.json`。其中 `id` 为 `<source name>/<component name>`，此外还包括：语义化版本 `version`、类别 `kind`（`core`、`engine-adapter`、`ui`、`template` 或 `asset-pack`）、引擎 `engine`（`phaser`、`three`、`dom` 或 `none`）、至少包含 `zh-Hant` 和 `en` 的 `title` 与 `summary`、分级 `rating`、入口文件 `entry`、`requires` 和 `provides` 列表，以及供 AI Agent 阅读的 `agentGuide` 文件。全部字段见[组件 schema](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)。
+2. 每个组件文件夹都要有一个 `component.json`。其中 `id` 为 `<source name>/<component name>`，此外还包括：语义化版本 `version`、类别 `kind`（`core`、`engine-adapter`、`ui`、`template` 或 `asset-pack`）、引擎 `engine`（`phaser`、`three`、`dom` 或 `none`）、至少包含 `zh-Hant` 和 `en` 的 `title` 与 `summary`、分级 `rating`、入口文件 `entry`、`requires` 和 `provides` 列表，以及供 AI Agent 阅读的 `agentGuide` 文件。全部字段见[组件 schema](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)，其中必填的还有 `authors`、`cover` 和 `saveVersion`。
 
 3. 在根目录编写 `README.md` 作为源页面，每个组件文件夹中也各写一份作为组件页面。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md` 和 `README.ko.md` 会按访客的语言显示，没有对应语言时使用 `README.md`。每个文件不超过 64 KiB。网站只显示 Markdown，内嵌的 HTML 按纯文本处理，相对链接和图片会转换成同一 commit 下的 GitHub 地址。请在根目录的 README 中说明这个源收录哪些内容、如何参与贡献。
 

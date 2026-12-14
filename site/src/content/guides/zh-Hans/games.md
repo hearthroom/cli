@@ -108,7 +108,7 @@ hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
 ```
 
-`game check` 会逐条列出问题，并注明所在文件和问题代码，检查范围包括：游戏声明和游戏类型、聊天页的沙箱设置、组件所需的能力、锁定文件和文件哈希、素材清单、宣传图、沙箱无法访问的主机、GitHub 托管下的相对导入、写入 `sdk.save` 且超出单个键 64 KiB 上限的值，以及世界模式卡片上属于主聊天的卡片工具步骤（这类卡请改用 context 步骤）。只要存在其中任何一个问题，`card push` 就会拒绝推送。
+`game check` 会逐条列出问题，并注明所在文件和问题代码，检查范围包括：游戏声明和游戏类型、聊天页的沙箱设置、组件所需的能力、锁定文件和文件哈希、素材清单、宣传图、沙箱无法访问的主机、GitHub 托管下的相对导入、以字面值传给 `sdk.save.set` 且超出单个键 64 KiB 上限的值，以及世界模式卡片上属于主聊天的卡片工具步骤（这类卡请改用 context 步骤）。`card push` 本身会拦下声明与游戏类型、聊天页的沙箱设置、锁定文件、素材清单和宣传图的问题；其余项目只有 `game check` 会检查，推送前先运行一次。
 
 `game test` 需要 Node.js。它不经过浏览器，直接按游戏定义重放命令日志和录制的模型工具调用，并输出最终状态的哈希。同一份日志和回复，在 Node、Phaser 和 Three.js 中得到的哈希相同。命令日志可以是命令数组，也可以是包含字符串 `seed` 和 `commands` 数组的对象；每条命令包含 `name`、`args`，`source` 可选。录制的工具调用包含 `name`、`args` 和 `valid: true`。
 

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -15,6 +17,8 @@ var literalConnection = regexp.MustCompile(`(?i)\b(?:fetch|WebSocket|EventSource
 var relativeImport = regexp.MustCompile(`\b(?:from\s*|import\s*(?:\(\s*)?)["'](\.\.?/[^"']+)`)
 var mainToolStep = regexp.MustCompile(`\bchannel\s*:\s*["']main["']`)
 
+var literalSave = regexp.MustCompile(`\bsdk\.save\.set\s*\(\s*(?:"[^"]+"|\x27[^\x27]+\x27)\s*,\s*`)
+
 func checkScripts(folder *card.Folder, github bool) []Finding {
 	var out []Finding
 	facts := check.ContractFacts()
@@ -24,6 +28,23 @@ func checkScripts(folder *card.Folder, github bool) []Finding {
 	}
 
 	inspect := func(name, text string) {
+		for _, match := range literalSave.FindAllStringIndex(text, -1) {
+			tail := text[match[1]:]
+			decode := json.NewDecoder(strings.NewReader(tail))
+			var value json.RawMessage
+			if err := decode.Decode(&value); err != nil {
+				continue
+			}
+			after := strings.TrimSpace(tail[decode.InputOffset():])
+			if !strings.HasPrefix(after, ")") {
+				continue
+			}
+			var compact bytes.Buffer
+			if json.Compact(&compact, value) == nil && compact.Len() > facts.Save.MaxValueBytes {
+				where := fmt.Sprintf("%s:%d", name, 1+strings.Count(text[:match[0]], "\n"))
+				out = append(out, Finding{where, "GAME_SAVE_BUDGET", fmt.Sprintf("This literal save takes %d bytes. The sandbox limit is %d bytes per value.", compact.Len(), facts.Save.MaxValueBytes)})
+			}
+		}
 		for _, match := range literalConnection.FindAllStringSubmatchIndex(text, -1) {
 			address, err := url.Parse(text[match[2]:match[3]])
 			if err == nil && !origins[address.Scheme+"://"+address.Host] {

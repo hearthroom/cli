@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/hearthroom/cli/internal/auth"
@@ -54,5 +55,29 @@ func TestReviewGameDecisionUsesSignedInReviewerAndExplicitRevision(t *testing.T)
 	want := map[string]any{"action": "confirm", "reason": "Verified a playable round", "versionId": "version-1", "generation": "generation-1"}
 	if len(*got) != 1 || (*got)[0].method != "POST" || (*got)[0].path != "/v1/review/games/100001" || !reflect.DeepEqual((*got)[0].body, want) {
 		t.Fatalf("requests = %+v", *got)
+	}
+}
+
+func TestGameCheckReportsOversizedLiteralSave(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("card.json", `{"formatVersion":1,"name":"Save fixture","game":{"engine":"dom","howToPlay":"Save the round.","tags":[19]}}`)
+	write("variables.json", `{"convention":"plain","data":{"turn":1}}`)
+	write("rules.json", `{"pageMode":"sandbox","rules":[]}`)
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write("assets/game.mjs", `sdk.save.set("round","`+strings.Repeat("x", 65537)+`");`)
+	var stdout, stderr bytes.Buffer
+	app := &App{Out: output.Printer{Out: &stdout, Err: &stderr}}
+	cmd := app.rootCommand()
+	cmd.SetArgs([]string{"--config-dir", t.TempDir(), "--json", "game", "check", dir})
+	if err := cmd.Execute(); err == nil || !bytes.Contains(stdout.Bytes(), []byte("GAME_SAVE_BUDGET")) {
+		t.Fatalf("oversized save accepted: %s, %v", stdout.String(), err)
 	}
 }

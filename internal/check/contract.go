@@ -30,7 +30,8 @@ type Contract struct {
 		} `json:"share"`
 	} `json:"sdk"`
 	Save struct {
-		KeyPattern string `json:"keyPattern"`
+		KeyPattern    string `json:"keyPattern"`
+		MaxValueBytes int    `json:"maxValueBytes"`
 	} `json:"save"`
 	Events struct {
 		Names []string `json:"names"`

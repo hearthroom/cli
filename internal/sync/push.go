@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/card"
+	"github.com/hearthroom/cli/internal/component"
+	"github.com/hearthroom/cli/internal/game"
 	"github.com/hearthroom/cli/internal/media"
 )
 
@@ -53,6 +56,9 @@ type PushOptions struct {
 	remoteBookVersion int32
 	remoteBookBound   bool
 	checkedBindings   bool
+	game              game.Authoring
+	gameManifest      game.AssetManifest
+	gameHosting       component.Hosting
 }
 
 // PushResult reports what happened.
@@ -104,6 +110,25 @@ func trialKeyFor(dir string) (string, error) {
 // Push syncs the folder. It saves the folder state on success and on partial
 // failure (so already-uploaded assets are not re-uploaded).
 func Push(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptions) (*PushResult, error) {
+	if opts.DryRun {
+		return pushCard(ctx, c, f, opts)
+	}
+	_, hasGame := f.Manifest.Extra["game"]
+	_, hasHosting := f.Manifest.Extra["hosting"]
+	_, lockErr := os.Lstat(filepath.Join(f.Dir, component.LockFile))
+	if !hasGame && !hasHosting && errors.Is(lockErr, os.ErrNotExist) {
+		return pushCard(ctx, c, f, opts)
+	}
+	var result *PushResult
+	err := component.WithLock(f.Dir, func() error {
+		var err error
+		result, err = pushCard(ctx, c, f, opts)
+		return err
+	})
+	return result, err
+}
+
+func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptions) (*PushResult, error) {
 	res := &PushResult{DryRun: opts.DryRun}
 	if opts.DryRun {
 		clone := *f
@@ -152,6 +177,46 @@ func Push(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptions) 
 	}
 	if err := card.CheckLanguage(f.Manifest.Language); err != nil {
 		return nil, fmt.Errorf("%s: %w", card.ManifestFile, err)
+	}
+	var findings []game.Finding
+	opts.game, findings = game.Check(f, false)
+	if len(findings) != 0 {
+		errs := make([]error, len(findings))
+		for i := range findings {
+			errs[i] = findings[i]
+		}
+		return nil, errors.Join(errs...)
+	}
+	if opts.game.Game != nil || opts.game.ClearGame || opts.game.Hosting != nil || opts.game.HasLock {
+		if err := game.CheckAssetManifest(f.Dir); err != nil {
+			return nil, fmt.Errorf("verify game asset manifest: %w", err)
+		}
+		manifest, err := game.Manifest(f.Dir)
+		if err != nil {
+			return nil, fmt.Errorf("prepare game asset manifest: %w", err)
+		}
+		opts.gameManifest = manifest
+		opts.gameHosting = component.Hosting{Assets: "library"}
+		if opts.game.Hosting != nil {
+			opts.gameHosting = *opts.game.Hosting
+		}
+		if gitHubAssets(opts.game) {
+			config := *opts.gameHosting.GitHub
+			if old := opts.game.Lock.Hosting.GitHub; old != nil && strings.EqualFold(old.Repo, config.Repo) &&
+				old.Ref == config.Ref && old.Root == config.Root {
+				config.Commit = old.Commit
+			}
+			gh := component.GitHub{HTTP: c.HTTP}
+			pin, err := game.VerifyGitHub(ctx, gh, manifest, config)
+			if err != nil && config.Commit != "" {
+				config.Commit = ""
+				pin, err = game.VerifyGitHub(ctx, gh, manifest, config)
+			}
+			if err != nil {
+				return nil, err
+			}
+			opts.gameHosting.GitHub = &pin
+		}
 	}
 	opts.limits.TrialMaxEntries = 1000
 	owned := opts.Create || opts.To != "" || (f.State.Target == "owned" && f.State.RoleID != "")
@@ -287,7 +352,7 @@ func Push(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptions) 
 	}
 	// Media first: the payload needs the served URLs.
 	urls := StoredURLs(f)
-	if !opts.SkipMedia {
+	if !opts.SkipMedia && !gitHubAssets(opts.game) {
 		present, _ := f.LibraryAssetRefs()
 		if len(present) > 0 || len(f.State.Assets) > 0 {
 			caps, err := media.Probe(ctx, c)
@@ -568,6 +633,12 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		}
 		f.State.LocalHashes["media"] = mediaDigest
 		tr.Changed = append(tr.Changed, "media")
+	}
+	if changed, err := saveGameAuthoring(ctx, c, f, tr.RoleID, opts); err != nil {
+		_ = f.SaveState()
+		return nil, err
+	} else if changed {
+		tr.Changed = append(tr.Changed, gameAssetHashKey)
 	}
 	if f.State.CardImageProvision != nil && f.State.CardImageProvision.Target == "trial" {
 		f.State.CardImageProvision = nil
@@ -879,6 +950,12 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		} else {
 			res.Unchanged = append(res.Unchanged, card.SectionWorldbook)
 		}
+	}
+
+	if changed, err := saveGameAuthoring(ctx, c, f, roleID, opts); err != nil {
+		return nil, err
+	} else if changed {
+		res.Changed = append(res.Changed, gameAssetHashKey)
 	}
 
 	if res.Changed == nil {

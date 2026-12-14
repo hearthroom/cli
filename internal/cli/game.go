@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/hearthroom/cli/internal/component"
+	"github.com/hearthroom/cli/internal/game"
+	"github.com/hearthroom/cli/internal/output"
+)
+
+func init() {
+	extraCommands = append(extraCommands, func(a *App) []*cobra.Command {
+		return []*cobra.Command{a.gameCommand()}
+	})
+}
+
+func (a *App) gameCommand() *cobra.Command {
+	cmd := &cobra.Command{Use: "game", Short: "Create and check Hearthroom game cards"}
+	cmd.AddCommand(a.gameInit(), a.gameTest())
+	cmd.AddCommand(&cobra.Command{
+		Use:   "check [dir]",
+		Short: "Check a game's declaration, installed component files and promotion images",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			folder, err := loadFolder(args)
+			if err != nil {
+				return err
+			}
+			meta, findings := game.Check(folder, true)
+			if len(findings) == 0 && meta.Hosting != nil && meta.Hosting.GitHub != nil {
+				manifest, err := game.Manifest(folder.Dir)
+				if err == nil {
+					_, err = game.VerifyGitHub(cmd.Context(), a.componentCatalog().GitHub, manifest, *meta.Hosting.GitHub)
+				}
+				if err != nil {
+					findings = append(findings, game.Finding{Path: "card.json/hosting/github", Code: "GAME_GITHUB_ASSET", Message: err.Error()})
+				}
+			}
+			if a.Out.JSON {
+				if err := a.Out.JSONValue(struct {
+					OK       bool           `json:"ok"`
+					Findings []game.Finding `json:"findings"`
+				}{len(findings) == 0, findings}); err != nil {
+					return err
+				}
+			} else {
+				for _, f := range findings {
+					a.Out.Line("%s", f.Error())
+				}
+				if len(findings) == 0 {
+					a.Out.Line("Game checks passed.")
+				}
+			}
+			if len(findings) > 0 {
+				return output.ExitQuiet(1, "game checks failed")
+			}
+			return nil
+		},
+	})
+	return cmd
+}
+
+func (a *App) gameInit() *cobra.Command {
+	var opts game.StarterOptions
+	var method, repo, ref, root string
+	cmd := &cobra.Command{
+		Use:   "init <dir>",
+		Short: "Create a playable starter game card with pinned components and game tags",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts.Hosting = component.Hosting{Assets: method}
+			switch method {
+			case "library":
+			case "github":
+				canonical, err := component.Repository(repo, "")
+				if err != nil {
+					return err
+				}
+				opts.Hosting.GitHub = &component.GitHubHosting{Repo: canonical, Ref: ref, Root: root}
+			default:
+				return output.Exitf(2, "--hosting must be library or github")
+			}
+			if err := game.Init(cmd.Context(), a.componentCatalog(), args[0], opts); err != nil {
+				return err
+			}
+			if a.Out.JSON {
+				return a.Out.JSONValue(map[string]any{"dir": args[0], "engine": opts.Engine, "hosting": method, "gameTags": []int{19}})
+			}
+			a.Out.Line("Created %s. Edit card.json and run hearthroom game check.", args[0])
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&opts.Engine, "engine", "dom", "game engine: dom, phaser or three")
+	cmd.Flags().StringVar(&opts.Template, "template", "counter", "starter template")
+	cmd.Flags().StringVar(&opts.Language, "language", "en", "card content language")
+	cmd.Flags().StringVar(&method, "hosting", "library", "asset hosting: library or github")
+	cmd.Flags().StringVar(&repo, "repo", "", "GitHub repository for GitHub hosting")
+	cmd.Flags().StringVar(&ref, "ref", "main", "GitHub ref to pin on push")
+	cmd.Flags().StringVar(&root, "root", "assets", "assets directory within the GitHub repository")
+	return cmd
+}
+
+func (a *App) gameTest() *cobra.Command {
+	var log, replies string
+	cmd := &cobra.Command{
+		Use:   "test [dir]",
+		Short: "Replay commands and recorded tool calls in Node.js and print the state hash",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			result, err := game.Replay(cmd.Context(), dirArg(args), log, replies)
+			if err != nil {
+				return err
+			}
+			if a.Out.JSON {
+				return a.Out.JSONValue(result)
+			}
+			a.Out.Line("%s (%d commands, %d bytes of state)", result.Hash, result.Turns, result.StateBytes)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&log, "log", "", "JSON command array or object with seed and commands")
+	cmd.Flags().StringVar(&replies, "replies", "", "JSON array of recorded valid tool calls")
+	return cmd
+}

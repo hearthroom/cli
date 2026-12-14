@@ -824,3 +824,9 @@ const { openingSource } = await sdk.workshop.list()
 ```
 
 `start(0)` explicitly selects the main opening; `start(1)` selects the first alternate. Starting creates a conversation without sending a player message or calling the model. Handle a rejected start before continuing. Classic currently provides `archive.start` only from the archive group; both modes provide `sdk.workshop.list()`. The existing `openingSource` identifies the recorded base index or `{kind: "workshop", workshopId, openingId}`; before a conversation exists it is `null`. The CLI's offline preview does not reproduce the live host's pending DLC selection. Edit author DLC Lorebook packages with the [Workshop JSON workflow](workshop.md#author-dlc-lorebook-packages). The `sdk.workshop.packs` API works in live conversations.
+
+## Game cards
+
+Sandbox game cards can declare `game` and `hosting` in `card.json`.
+Keep component pins in `hearthroom.lock.json` and game asset digests in
+`assets/manifest.json`. See [Game cards with Hearthroom CLI](game.md).

@@ -7,7 +7,8 @@ parent: "card"
 
 # hearthroom card view
 
-Show a community card and its public card statistics when available.
+Show a community card and its public card statistics when available:
+the retention rate, setting length, Lorebook entries and display rules.
 JSON output includes the server's qualitySignal without changing its fields.
 
 ## Usage

@@ -19,7 +19,8 @@ var contractJSON []byte
 
 // Contract is the subset of the generated sandbox contract these checks read.
 type Contract struct {
-	SDK struct {
+	SupportedProtocols []int `json:"supportedProtocols"`
+	SDK                struct {
 		Keys         []string `json:"keys"`
 		Capabilities []string `json:"capabilities"`
 		NotProvided  []string `json:"notProvided"`
@@ -37,6 +38,11 @@ type Contract struct {
 	Rules struct {
 		Flags string `json:"flags"`
 	} `json:"rules"`
+	Scripts struct {
+		AssetsLibrary struct {
+			Origins []string `json:"origins"`
+		} `json:"assetsLibrary"`
+	} `json:"scripts"`
 	Provider struct {
 		ReplaceMaxBytes int      `json:"replaceMaxBytes"`
 		TotalMaxBytes   int      `json:"totalMaxBytes"`

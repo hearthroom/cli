@@ -1,0 +1,173 @@
+package component
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Masterminds/semver/v3"
+
+	"github.com/hearthroom/cli/internal/gamecontract"
+)
+
+var commitPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
+
+// GitHub reads public files without sending Hearthroom credentials.
+type GitHub struct {
+	HTTP *http.Client
+}
+
+func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]byte, error) {
+	client := http.Client{Timeout: 45 * time.Second}
+	if g.HTTP != nil {
+		client = *g.HTTP
+	}
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" || req.URL.Host != host || len(via) >= 4 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+host+endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if host == "api.github.com" {
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		if res.StatusCode == http.StatusTooManyRequests || res.Header.Get("X-RateLimit-Remaining") == "0" {
+			return nil, fmt.Errorf("GitHub rate limit reached while reading %s", endpoint)
+		}
+		return nil, fmt.Errorf("GitHub returned HTTP %d for %s", res.StatusCode, endpoint)
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > max {
+		return nil, fmt.Errorf("GitHub file %s exceeds %d bytes", endpoint, max)
+	}
+	return data, nil
+}
+
+func (g GitHub) File(ctx context.Context, source, commit, file string, max int64) ([]byte, error) {
+	repo, err := Repository(source, "")
+	if err != nil {
+		return nil, err
+	}
+	if !commitPattern.MatchString(commit) || !gamecontract.RelativePath(file) {
+		return nil, fmt.Errorf("GitHub file requires a pinned commit and a relative path: %s", file)
+	}
+	segments := strings.Split(file, "/")
+	for i := range segments {
+		segments[i] = url.PathEscape(segments[i])
+	}
+	data, err := g.get(ctx, "raw.githubusercontent.com", "/"+repo+"/"+commit+"/"+strings.Join(segments, "/"), max)
+	if err == nil && strings.HasPrefix(string(data[:min(len(data), 64)]), "version https://git-lfs.github.com/spec/v1") {
+		return nil, fmt.Errorf("%s is a Git LFS pointer", file)
+	}
+	return data, err
+}
+
+func (g GitHub) ResolveRef(ctx context.Context, source, ref string) (string, error) {
+	repo, err := Repository(source, "")
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		SHA string `json:"sha"`
+	}
+	data, err := g.get(ctx, "api.github.com", "/repos/"+repo+"/commits/"+url.PathEscape(ref), 2<<20)
+	if err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal(data, &out); err != nil {
+		return "", err
+	}
+	if !commitPattern.MatchString(out.SHA) {
+		return "", fmt.Errorf("GitHub did not resolve %s to a full commit", ref)
+	}
+	return out.SHA, nil
+}
+
+type gitRef struct {
+	Ref    string `json:"ref"`
+	Object struct {
+		Type string `json:"type"`
+		SHA  string `json:"sha"`
+	} `json:"object"`
+}
+
+func (g GitHub) ComponentTag(ctx context.Context, repo, name, exact string, rule *semver.Constraints) (string, string, error) {
+	prefix := "refs/tags/" + name + "@"
+	data, err := g.get(ctx, "api.github.com", "/repos/"+repo+"/git/matching-refs/tags/"+url.PathEscape(name+"@"), 512<<10)
+	if err != nil {
+		return "", "", err
+	}
+	var refs []gitRef
+	if err := json.Unmarshal(data, &refs); err != nil {
+		return "", "", err
+	}
+	versions := map[string]gitRef{}
+	var choices []*semver.Version
+	for _, item := range refs {
+		if !strings.HasPrefix(item.Ref, prefix) {
+			continue
+		}
+		version := strings.TrimPrefix(item.Ref, prefix)
+		parsed, err := semver.StrictNewVersion(version)
+		if err != nil {
+			continue
+		}
+		versions[version] = item
+		if exact == "" && (rule == nil || rule.Check(parsed)) || version == exact {
+			choices = append(choices, parsed)
+		}
+	}
+	slices.SortFunc(choices, func(a, b *semver.Version) int {
+		if order := b.Compare(a); order != 0 {
+			return order
+		}
+		return strings.Compare(b.Original(), a.Original())
+	})
+	if len(choices) == 0 {
+		published := make([]string, 0, len(versions))
+		for version := range versions {
+			published = append(published, version)
+		}
+		slices.Sort(published)
+		return "", "", fmt.Errorf("%s: requested version is not published; tagged versions: %s", name, strings.Join(published, ", "))
+	}
+	version := choices[0].Original()
+	ref := versions[version]
+	for i := 0; i < 5 && ref.Object.Type == "tag"; i++ {
+		if !commitPattern.MatchString(ref.Object.SHA) {
+			return "", "", fmt.Errorf("invalid annotated tag SHA for %s@%s", name, version)
+		}
+		data, err := g.get(ctx, "api.github.com", "/repos/"+repo+"/git/tags/"+ref.Object.SHA, 512<<10)
+		if err != nil {
+			return "", "", err
+		}
+		if err := json.Unmarshal(data, &ref); err != nil {
+			return "", "", err
+		}
+	}
+	if ref.Object.Type != "commit" || !commitPattern.MatchString(ref.Object.SHA) {
+		return "", "", fmt.Errorf("tag %s@%s does not point to a commit", name, version)
+	}
+	return version, ref.Object.SHA, nil
+}

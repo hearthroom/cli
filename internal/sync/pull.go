@@ -111,7 +111,7 @@ func Pull(ctx context.Context, c *api.Client, roleID, dir string, opts PullOptio
 			assetRead = false
 			res.Warnings = append(res.Warnings, "display rules could not be read: "+err.Error())
 		}
-	} else if ra.Status != "none" || len(ra.Rules) > 0 || ra.CardCSS != nil || ra.CardCSSDialect != nil || ra.OpeningPageBytes > 0 {
+	} else if ra.Status != "none" || len(ra.Rules) > 0 || ra.CardCSS != nil || ra.CardCSSDialect != nil || ra.OpeningPageBytes > 0 || presentJSON(ra.Game) || presentJSON(ra.ComponentLock) || presentJSON(ra.Hosting) {
 		asset = &ra
 	}
 	keepOpening := false
@@ -205,6 +205,9 @@ func Pull(ctx context.Context, c *api.Client, roleID, dir string, opts PullOptio
 		}
 	}
 	res.Lorebook = bookID
+	if err := pullGameAuthoring(ctx, c, f, asset, res); err != nil {
+		return nil, err
+	}
 
 	if opts.Download {
 		if err := os.MkdirAll(filepath.Join(dir, card.AssetsDir), 0o755); err != nil {
@@ -419,27 +422,41 @@ func downloadImage(ctx context.Context, c *api.Client, rawURL, dir, fallback str
 			name = fallback + extension
 		}
 	}
-	dest := filepath.Join(dir, card.AssetsDir, name)
-	temp := dest + ".part"
-	out, err := os.Create(temp)
+	assets := filepath.Join(dir, card.AssetsDir)
+	out, err := os.CreateTemp(assets, ".pulled-image-")
 	if err != nil {
 		return "", err
 	}
+	temp := out.Name()
+	defer os.Remove(temp)
 	_, copyErr := io.Copy(out, body)
-	closeErr := out.Close()
-	if copyErr != nil {
-		os.Remove(temp)
-		return "", copyErr
-	}
-	if closeErr != nil {
-		os.Remove(temp)
-		return "", closeErr
-	}
-	if err = os.Rename(temp, dest); err != nil {
-		os.Remove(temp)
+	if err := errors.Join(copyErr, out.Chmod(0o644), out.Close()); err != nil {
 		return "", err
 	}
-	return name, nil
+	sum, err := card.FileDigest(temp)
+	if err != nil {
+		return "", err
+	}
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	for i := 0; i < 100; i++ {
+		candidate := name
+		if i != 0 {
+			candidate = fmt.Sprintf("%s-%d%s", base, i+1, ext)
+		}
+		dest := filepath.Join(assets, candidate)
+		if err := os.Link(temp, dest); err == nil {
+			return candidate, nil
+		} else if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+		if info, err := os.Lstat(dest); err == nil && info.Mode().IsRegular() {
+			if old, err := card.FileDigest(dest); err == nil && old == sum {
+				return candidate, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("no available image name for %s", name)
 }
 
 func recordPulledLorebookHashes(f *card.Folder, entryMax int) {

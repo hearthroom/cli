@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hearthroom.github.io/components/contracts/schemas/assets-manifest.schema.json",
+  "title": "Hearthroom game asset manifest v1",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "assets": {
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          },
+          "bytes": {
+            "$ref": "shared.schema.json#/definitions/assetBytes"
+          },
+          "sha256": {
+            "$ref": "shared.schema.json#/definitions/sha256"
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "audio",
+              "video",
+              "font",
+              "script",
+              "wasm",
+              "json"
+            ]
+          },
+          "aiGenerated": {
+            "type": "boolean"
+          },
+          "url": {
+            "oneOf": [
+              {
+                "$ref": "shared.schema.json#/definitions/httpsUrl"
+              },
+              {
+                "$ref": "shared.schema.json#/definitions/relayPath"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "group",
+          "kind",
+          "aiGenerated"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "assets"
+  ],
+  "additionalProperties": false
+}

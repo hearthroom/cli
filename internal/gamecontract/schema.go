@@ -1,0 +1,78 @@
+// Package gamecontract validates game authoring documents using the component
+// repository revision recorded in REVISION.
+package gamecontract
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"strings"
+	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+//go:embed schemas/*.json
+var schemas embed.FS
+
+const schemaURL = "https://hearthroom.github.io/components/contracts/schemas/"
+
+var compiler = sync.OnceValues(func() (*jsonschema.Compiler, error) {
+	c := jsonschema.NewCompiler()
+	entries, err := fs.ReadDir(schemas, "schemas")
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		b, err := schemas.ReadFile("schemas/" + entry.Name())
+		if err != nil {
+			return nil, err
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+		if err != nil {
+			return nil, err
+		}
+		if err := c.AddResource(schemaURL+entry.Name(), doc); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+})
+
+var schemaMu sync.Mutex
+
+func Validate(name string, data []byte) error {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	schemaMu.Lock()
+	c, err := compiler()
+	var schema *jsonschema.Schema
+	if err == nil {
+		schema, err = c.Compile(schemaURL + name + ".schema.json")
+	}
+	schemaMu.Unlock()
+	if err != nil {
+		return err
+	}
+	return schema.Validate(doc)
+}
+
+// RelativePath keeps manifest paths portable across all supported platforms.
+func RelativePath(name string) bool {
+	return fs.ValidPath(name) && name != "." && !strings.ContainsAny(name, "\\:\x00")
+}
+
+func Encode(value any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(value); err != nil {
+		return nil, fmt.Errorf("encode manifest: %w", err)
+	}
+	return buf.Bytes(), nil
+}

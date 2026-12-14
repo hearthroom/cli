@@ -9,9 +9,9 @@ parent: "hearthroom"
 
 Browse or search the community board (no sign-in needed).
 
-Card statistics show the rounded length of the approved version or its
-retention rate as a whole percentage. JSON output includes the server's
-qualitySignal when available.
+Card statistics show the retention rate as a whole percentage once enough
+players qualify. JSON output includes the server's qualitySignal when
+available.
 
 ## Usage
 

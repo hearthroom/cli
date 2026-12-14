@@ -20,6 +20,12 @@ the submission you are judging. To read a submission itself, use show.
 hearthroom review card <cardNumber>
 ```
 
+## Commands
+
+- [`hearthroom review card delete`](/manual/review/card/delete/) — Hide a card from authors and players with a 30-day restore period
+- [`hearthroom review card deleted`](/manual/review/card/deleted/) — Manage the list of cards hidden by reviewers
+- [`hearthroom review card restore`](/manual/review/card/restore/) — Restore a card from reviewer deletion before it expires
+
 ## Global options
 
 ```

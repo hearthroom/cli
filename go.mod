@@ -3,6 +3,7 @@ module github.com/hearthroom/cli
 go 1.26.3
 
 require (
+	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/chromedp/cdproto v0.157.8
 	github.com/chromedp/chromedp v0.20.1
 	github.com/coder/websocket v1.8.15

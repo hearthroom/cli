@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hearthroom.github.io/components/contracts/schemas/card.schema.json",
+  "title": "Game and hosting fields in card.json",
+  "type": "object",
+  "properties": {
+    "game": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "$ref": "shared.schema.json#/definitions/engine"
+        },
+        "howToPlay": {
+          "type": "string",
+          "pattern": "^([^\\r\\n]+((\\r\\n|\\r|\\n)[^\\r\\n]+){0,2})$",
+          "not": {
+            "pattern": "[\\r\\n]$"
+          }
+        },
+        "tags": {
+          "description": "Author-ordered Steam Store tag IDs from contracts/game-tags.json.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          }
+        },
+        "promoImages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "allOf": [
+              {
+                "$ref": "shared.schema.json#/definitions/relativePath"
+              },
+              {
+                "type": "string",
+                "pattern": "\\.([pP][nN][gG]|[jJ][pP][eE]?[gG]|[wW][eE][bB][pP])$",
+                "not": {
+                  "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "engine",
+        "howToPlay",
+        "tags"
+      ],
+      "additionalProperties": false
+    },
+    "hosting": {
+      "$ref": "shared.schema.json#/definitions/cardHosting"
+    }
+  }
+}

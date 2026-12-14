@@ -1,0 +1,231 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hearthroom.github.io/components/contracts/schemas/component.schema.json",
+  "title": "Hearthroom component manifest",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "shared.schema.json#/definitions/componentId"
+    },
+    "version": {
+      "$ref": "shared.schema.json#/definitions/version"
+    },
+    "kind": {
+      "$ref": "shared.schema.json#/definitions/componentKind"
+    },
+    "engine": {
+      "$ref": "shared.schema.json#/definitions/engine"
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "title": {
+      "$ref": "shared.schema.json#/definitions/localizedText"
+    },
+    "summary": {
+      "$ref": "shared.schema.json#/definitions/localizedText"
+    },
+    "rating": {
+      "$ref": "shared.schema.json#/definitions/rating"
+    },
+    "cover": {
+      "$ref": "shared.schema.json#/definitions/relativePath"
+    },
+    "screenshots": {
+      "type": "array",
+      "items": {
+        "$ref": "shared.schema.json#/definitions/relativePath"
+      },
+      "maxItems": 4,
+      "uniqueItems": true
+    },
+    "demoCard": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]*)$",
+      "not": {
+        "pattern": "[\\r\\n]"
+      }
+    },
+    "requires": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "enum": [
+            1,
+            2,
+            3
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "shared.schema.json#/definitions/capability"
+          },
+          "uniqueItems": true
+        },
+        "components": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "shared.schema.json#/definitions/componentId"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "protocol",
+        "capabilities",
+        "components"
+      ],
+      "additionalProperties": false
+    },
+    "entry": {
+      "$ref": "shared.schema.json#/definitions/relativePath"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20971520
+          },
+          "sha256": {
+            "$ref": "shared.schema.json#/definitions/sha256"
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "provides": {
+      "type": "object",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "contexts": {
+          "type": "array",
+          "items": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          },
+          "uniqueItems": true
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          },
+          "uniqueItems": true
+        },
+        "variables": {
+          "anyOf": [
+            {
+              "$ref": "shared.schema.json#/definitions/relativePath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "commands",
+        "events",
+        "contexts",
+        "tools",
+        "variables"
+      ],
+      "additionalProperties": false
+    },
+    "saveVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "agentGuide": {
+      "$ref": "shared.schema.json#/definitions/relativePath"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "kind",
+    "engine",
+    "authors",
+    "title",
+    "summary",
+    "rating",
+    "cover",
+    "requires",
+    "files",
+    "provides",
+    "saveVersion",
+    "agentGuide"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "core",
+              "engine-adapter",
+              "ui"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "entry": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          }
+        },
+        "required": [
+          "entry"
+        ]
+      }
+    }
+  ]
+}

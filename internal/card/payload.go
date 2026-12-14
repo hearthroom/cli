@@ -395,13 +395,17 @@ type RemoteEntry struct {
 
 // RemoteAsset is GET /open/v1/role/author-asset.
 type RemoteAsset struct {
-	Rules        []DisplayRule   `json:"rules"`
-	MountTrigger string          `json:"mountTrigger"`
-	MountLayer   string          `json:"mountLayer"`
-	PageMode     string          `json:"pageMode"`
-	CardFormat   string          `json:"cardFormat"`
-	SharedState  json.RawMessage `json:"sharedState"`
-	OpeningPage  string          `json:"openingPage"`
+	Game                json.RawMessage `json:"game"`
+	GameContractVersion int             `json:"gameContractVersion"`
+	ComponentLock       json.RawMessage `json:"componentLock"`
+	Hosting             json.RawMessage `json:"hosting"`
+	Rules               []DisplayRule   `json:"rules"`
+	MountTrigger        string          `json:"mountTrigger"`
+	MountLayer          string          `json:"mountLayer"`
+	PageMode            string          `json:"pageMode"`
+	CardFormat          string          `json:"cardFormat"`
+	SharedState         json.RawMessage `json:"sharedState"`
+	OpeningPage         string          `json:"openingPage"`
 	// A page above 512 KiB is not inlined: OpeningPage is "", OpeningPageBytes its size and
 	// OpeningPageURL where to read it (a path on the API origin). Older providers send neither.
 	OpeningPageBytes   int64   `json:"openingPageBytes"`

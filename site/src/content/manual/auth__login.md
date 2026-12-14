@@ -21,6 +21,8 @@ Agents that only see a command's output after it exits can split the wait:
 --no-wait prints the code and address (one JSON object with --json) and exits;
 after the person has approved, --resume finishes the sign-in.
 
+Use --presets to grant the CLI access to read and save your prompt presets.
+
 Tokens are stored under the config directory with owner-only permissions and
 refreshed automatically. For scripts and CI, set HEARTHROOM_TOKEN instead of
 signing in.
@@ -36,6 +38,7 @@ hearthroom auth login [flags]
 ```
       --no-browser         do not open a browser; just print the code and address
       --no-wait            print the code and address, then exit; finish later with --resume
+      --presets            request access to read and save your prompt presets
       --resume             finish the sign-in started with --no-wait
       --timeout duration   how long to wait for the sign-in to be approved (default 5m0s)
 ```

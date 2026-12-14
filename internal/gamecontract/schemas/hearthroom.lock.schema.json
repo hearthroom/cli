@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hearthroom.github.io/components/contracts/schemas/hearthroom.lock.schema.json",
+  "title": "Hearthroom component lock v1",
+  "type": "object",
+  "properties": {
+    "lock": {
+      "const": 1
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "shared.schema.json#/definitions/componentId"
+          },
+          "version": {
+            "$ref": "shared.schema.json#/definitions/version"
+          },
+          "source": {
+            "type": "string",
+            "pattern": "^(github:[A-Za-z0-9]([A-Za-z0-9-]{0,38})/[A-Za-z0-9_.-]{1,100})$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "commit": {
+            "$ref": "shared.schema.json#/definitions/commit"
+          },
+          "manifestSha256": {
+            "$ref": "shared.schema.json#/definitions/sha256"
+          },
+          "dir": {
+            "type": "string",
+            "pattern": "^(assets/components/[a-z0-9-]{2,32}/[a-z0-9-]{2,48}@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?)$",
+            "not": {
+              "pattern": "[\\r\\n]"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "$ref": "shared.schema.json#/definitions/relativePath"
+                },
+                "sha256": {
+                  "$ref": "shared.schema.json#/definitions/sha256"
+                }
+              },
+              "required": [
+                "path",
+                "sha256"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "source",
+          "commit",
+          "manifestSha256",
+          "dir",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "hosting": {
+      "$ref": "shared.schema.json#/definitions/lockHosting"
+    }
+  },
+  "required": [
+    "lock",
+    "components",
+    "hosting"
+  ],
+  "additionalProperties": false
+}

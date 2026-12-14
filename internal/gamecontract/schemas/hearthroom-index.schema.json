@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hearthroom.github.io/components/contracts/schemas/hearthroom-index.schema.json",
+  "title": "Hearthroom source index v1",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "const": 1
+    },
+    "components": {
+      "type": "array",
+      "maxItems": 200,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "shared.schema.json#/definitions/componentId"
+          },
+          "version": {
+            "$ref": "shared.schema.json#/definitions/version"
+          },
+          "kind": {
+            "$ref": "shared.schema.json#/definitions/componentKind"
+          },
+          "engine": {
+            "$ref": "shared.schema.json#/definitions/engine"
+          },
+          "title": {
+            "$ref": "shared.schema.json#/definitions/localizedText"
+          },
+          "summary": {
+            "$ref": "shared.schema.json#/definitions/localizedText"
+          },
+          "rating": {
+            "$ref": "shared.schema.json#/definitions/rating"
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1
+          },
+          "dir": {
+            "$ref": "shared.schema.json#/definitions/relativePath"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "engine",
+          "title",
+          "summary",
+          "rating",
+          "license",
+          "dir"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "protocol",
+    "components"
+  ],
+  "additionalProperties": false
+}

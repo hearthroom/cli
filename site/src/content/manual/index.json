@@ -265,6 +265,143 @@
     "parent": "completion"
   },
   {
+    "slug": "component",
+    "command": "hearthroom component",
+    "short": "Manage Hearthroom game components and sources",
+    "parent": "hearthroom",
+    "children": [
+      "component/add",
+      "component/lock",
+      "component/ls",
+      "component/pack",
+      "component/remove",
+      "component/search",
+      "component/show",
+      "component/source",
+      "component/submit",
+      "component/update",
+      "component/verify"
+    ]
+  },
+  {
+    "slug": "component/add",
+    "command": "hearthroom component add",
+    "short": "Install a published component at a pinned version",
+    "parent": "component"
+  },
+  {
+    "slug": "component/lock",
+    "command": "hearthroom component lock",
+    "short": "Print the verified card lock",
+    "parent": "component"
+  },
+  {
+    "slug": "component/ls",
+    "command": "hearthroom component ls",
+    "short": "List the components recorded in the card lock",
+    "parent": "component"
+  },
+  {
+    "slug": "component/pack",
+    "command": "hearthroom component pack",
+    "short": "Calculate component digests and generate the source index",
+    "parent": "component"
+  },
+  {
+    "slug": "component/remove",
+    "command": "hearthroom component remove",
+    "short": "Remove a component from the lock and remove its verified installed files",
+    "parent": "component"
+  },
+  {
+    "slug": "component/search",
+    "command": "hearthroom component search",
+    "short": "Search the component catalog by text, kind, engine, or source",
+    "parent": "component"
+  },
+  {
+    "slug": "component/show",
+    "command": "hearthroom component show",
+    "short": "Show a published component manifest and its pinned source",
+    "parent": "component"
+  },
+  {
+    "slug": "component/source",
+    "command": "hearthroom component source",
+    "short": "Manage component sources saved to your account",
+    "parent": "component",
+    "children": [
+      "component/source/add",
+      "component/source/ls",
+      "component/source/rm"
+    ]
+  },
+  {
+    "slug": "component/source/add",
+    "command": "hearthroom component source add",
+    "short": "Join a component source",
+    "parent": "component/source"
+  },
+  {
+    "slug": "component/source/ls",
+    "command": "hearthroom component source ls",
+    "short": "List the other sources you joined",
+    "parent": "component/source"
+  },
+  {
+    "slug": "component/source/rm",
+    "command": "hearthroom component source rm",
+    "short": "Remove a source from your account",
+    "parent": "component/source"
+  },
+  {
+    "slug": "component/submit",
+    "command": "hearthroom component submit",
+    "short": "Run the source checks and prepare a link to submit a pull request",
+    "parent": "component"
+  },
+  {
+    "slug": "component/update",
+    "command": "hearthroom component update",
+    "short": "Update locked components from their original source repositories",
+    "parent": "component"
+  },
+  {
+    "slug": "component/verify",
+    "command": "hearthroom component verify",
+    "short": "Verify installed files against the lock without a network call",
+    "parent": "component"
+  },
+  {
+    "slug": "game",
+    "command": "hearthroom game",
+    "short": "Create and check Hearthroom game cards",
+    "parent": "hearthroom",
+    "children": [
+      "game/check",
+      "game/init",
+      "game/test"
+    ]
+  },
+  {
+    "slug": "game/check",
+    "command": "hearthroom game check",
+    "short": "Check a game's declaration, installed component files and promotion images",
+    "parent": "game"
+  },
+  {
+    "slug": "game/init",
+    "command": "hearthroom game init",
+    "short": "Create a playable starter game card with pinned components and game tags",
+    "parent": "game"
+  },
+  {
+    "slug": "game/test",
+    "command": "hearthroom game test",
+    "short": "Replay commands and recorded tool calls in Node.js and print the state hash",
+    "parent": "game"
+  },
+  {
     "slug": "hearthroom",
     "command": "hearthroom",
     "short": "Write, push, validate and import character cards for Hearthroom",
@@ -273,10 +410,13 @@
       "author",
       "card",
       "completion",
+      "component",
+      "game",
       "lorebook",
       "media",
       "models",
       "play",
+      "preset",
       "review",
       "search",
       "tags",
@@ -361,6 +501,7 @@
     "children": [
       "media/generate",
       "media/ls",
+      "media/manifest",
       "media/models",
       "media/mv",
       "media/rm",
@@ -377,6 +518,12 @@
     "slug": "media/ls",
     "command": "hearthroom media ls",
     "short": "List files in your media library",
+    "parent": "media"
+  },
+  {
+    "slug": "media/manifest",
+    "command": "hearthroom media manifest",
+    "short": "Generate the game asset manifest with local sizes and SHA-256 digests",
     "parent": "media"
   },
   {
@@ -416,6 +563,63 @@
     "parent": "hearthroom"
   },
   {
+    "slug": "preset",
+    "command": "hearthroom preset",
+    "short": "Check and manage your prompt presets",
+    "parent": "hearthroom",
+    "children": [
+      "preset/bind",
+      "preset/check",
+      "preset/list",
+      "preset/pull",
+      "preset/push",
+      "preset/status",
+      "preset/unbind"
+    ]
+  },
+  {
+    "slug": "preset/bind",
+    "command": "hearthroom preset bind",
+    "short": "Use a saved prompt preset for a card",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/check",
+    "command": "hearthroom preset check",
+    "short": "Check a prompt preset file offline",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/list",
+    "command": "hearthroom preset list",
+    "short": "List your prompt presets",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/pull",
+    "command": "hearthroom preset pull",
+    "short": "Export one of your prompt presets",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/push",
+    "command": "hearthroom preset push",
+    "short": "Create or update a prompt preset",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/status",
+    "command": "hearthroom preset status",
+    "short": "Show the prompt preset a card will use",
+    "parent": "preset"
+  },
+  {
+    "slug": "preset/unbind",
+    "command": "hearthroom preset unbind",
+    "short": "Use the platform default for a card",
+    "parent": "preset"
+  },
+  {
     "slug": "review",
     "command": "hearthroom review",
     "short": "Staff tools for card review (the server decides who may use them)",
@@ -425,8 +629,11 @@
       "review/author-cards",
       "review/author-note",
       "review/card",
+      "review/game",
+      "review/new",
       "review/originality",
       "review/queue",
+      "review/relay",
       "review/report",
       "review/show",
       "review/suggest",
@@ -455,7 +662,111 @@
     "slug": "review/card",
     "command": "hearthroom review card",
     "short": "Read the version of a card that is live now",
-    "parent": "review"
+    "parent": "review",
+    "children": [
+      "review/card/delete",
+      "review/card/deleted",
+      "review/card/restore"
+    ]
+  },
+  {
+    "slug": "review/card/delete",
+    "command": "hearthroom review card delete",
+    "short": "Hide a card from authors and players with a 30-day restore period",
+    "parent": "review/card"
+  },
+  {
+    "slug": "review/card/deleted",
+    "command": "hearthroom review card deleted",
+    "short": "Manage the list of cards hidden by reviewers",
+    "parent": "review/card",
+    "children": [
+      "review/card/deleted/list"
+    ]
+  },
+  {
+    "slug": "review/card/deleted/list",
+    "command": "hearthroom review card deleted list",
+    "short": "List cards still in the reviewer deletion workflow",
+    "parent": "review/card/deleted"
+  },
+  {
+    "slug": "review/card/restore",
+    "command": "hearthroom review card restore",
+    "short": "Restore a card from reviewer deletion before it expires",
+    "parent": "review/card"
+  },
+  {
+    "slug": "review/game",
+    "command": "hearthroom review game",
+    "short": "Confirm or deny a game declaration after playing the submitted version",
+    "parent": "review",
+    "children": [
+      "review/game/queue",
+      "review/game/show"
+    ]
+  },
+  {
+    "slug": "review/game/queue",
+    "command": "hearthroom review game queue",
+    "short": "List game cards awaiting manual play review",
+    "parent": "review/game"
+  },
+  {
+    "slug": "review/game/show",
+    "command": "hearthroom review game show",
+    "short": "Read a game's version, generation and review status",
+    "parent": "review/game"
+  },
+  {
+    "slug": "review/new",
+    "command": "hearthroom review new",
+    "short": "Review first submissions with a signed-in reviewer account",
+    "parent": "review",
+    "children": [
+      "review/new/approve",
+      "review/new/claim",
+      "review/new/handover",
+      "review/new/queue",
+      "review/new/reject",
+      "review/new/show"
+    ]
+  },
+  {
+    "slug": "review/new/approve",
+    "command": "hearthroom review new approve",
+    "short": "Approve the claimed new card",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/claim",
+    "command": "hearthroom review new claim",
+    "short": "Claim a new card submission and return its generation",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/handover",
+    "command": "hearthroom review new handover",
+    "short": "Send a claimed new card to manual review",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/queue",
+    "command": "hearthroom review new queue",
+    "short": "List new cards awaiting review",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/reject",
+    "command": "hearthroom review new reject",
+    "short": "Reject the claimed new card",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/show",
+    "command": "hearthroom review new show",
+    "short": "Read a claimed new card submission",
+    "parent": "review/new"
   },
   {
     "slug": "review/originality",
@@ -468,6 +779,35 @@
     "command": "hearthroom review queue",
     "short": "List review submissions",
     "parent": "review"
+  },
+  {
+    "slug": "review/relay",
+    "command": "hearthroom review relay",
+    "short": "Review GitHub relay source blocks",
+    "parent": "review",
+    "children": [
+      "review/relay/block",
+      "review/relay/show",
+      "review/relay/unblock"
+    ]
+  },
+  {
+    "slug": "review/relay/block",
+    "command": "hearthroom review relay block",
+    "short": "block a GitHub relay source or pinned commit",
+    "parent": "review/relay"
+  },
+  {
+    "slug": "review/relay/show",
+    "command": "hearthroom review relay show",
+    "short": "show a GitHub relay source or pinned commit",
+    "parent": "review/relay"
+  },
+  {
+    "slug": "review/relay/unblock",
+    "command": "hearthroom review relay unblock",
+    "short": "unblock a GitHub relay source or pinned commit",
+    "parent": "review/relay"
   },
   {
     "slug": "review/report",

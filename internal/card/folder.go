@@ -243,25 +243,28 @@ type CardImageProvision struct {
 }
 
 type State struct {
-	Lorebooks           map[string]LorebookSync `json:"lorebooks,omitempty"`
-	CardImageProvision  *CardImageProvision     `json:"cardImageProvision,omitempty"`
-	CardImages          map[string]Asset        `json:"cardImages,omitempty"`
-	CardImagesRoleID    string                  `json:"cardImagesRoleId,omitempty"`
-	LorebookSourceIDs   map[string]string       `json:"lorebookSourceIds,omitempty"`
-	LorebookEntryHashes map[string]string       `json:"lorebookEntryHashes,omitempty"`
-	IgnoreLocalLorebook bool                    `json:"ignoreLocalLorebook,omitempty"`
-	PrivatePending      bool                    `json:"privatePending,omitempty"`
-	OwnedPushPending    bool                    `json:"ownedPushPending,omitempty"`
-	LorebookEntryMap    map[string]string       `json:"lorebookEntryMap,omitempty"`
-	LorebookUpload      *LorebookUpload         `json:"lorebookUpload,omitempty"`
-	Target              string                  `json:"target,omitempty"` // "trial" or "owned"
-	RoleID              string                  `json:"roleId,omitempty"`
-	TrialKey            string                  `json:"trialKey,omitempty"`
-	API                 string                  `json:"api,omitempty"`
-	Sections            map[string]string       `json:"sections,omitempty"` // server hashes by section
-	LocalHashes         map[string]string       `json:"localHashes,omitempty"`
-	Assets              map[string]Asset        `json:"assets,omitempty"` // by relative path
-	AuthorAssetVersion  int64                   `json:"authorAssetVersion,omitempty"`
+	Lorebooks            map[string]LorebookSync `json:"lorebooks,omitempty"`
+	CardImageProvision   *CardImageProvision     `json:"cardImageProvision,omitempty"`
+	CardImages           map[string]Asset        `json:"cardImages,omitempty"`
+	CardImagesRoleID     string                  `json:"cardImagesRoleId,omitempty"`
+	LorebookSourceIDs    map[string]string       `json:"lorebookSourceIds,omitempty"`
+	LorebookEntryHashes  map[string]string       `json:"lorebookEntryHashes,omitempty"`
+	IgnoreLocalLorebook  bool                    `json:"ignoreLocalLorebook,omitempty"`
+	PrivatePending       bool                    `json:"privatePending,omitempty"`
+	OwnedPushPending     bool                    `json:"ownedPushPending,omitempty"`
+	LorebookEntryMap     map[string]string       `json:"lorebookEntryMap,omitempty"`
+	LorebookUpload       *LorebookUpload         `json:"lorebookUpload,omitempty"`
+	Target               string                  `json:"target,omitempty"` // "trial" or "owned"
+	RoleID               string                  `json:"roleId,omitempty"`
+	TrialKey             string                  `json:"trialKey,omitempty"`
+	API                  string                  `json:"api,omitempty"`
+	Sections             map[string]string       `json:"sections,omitempty"` // server hashes by section
+	LocalHashes          map[string]string       `json:"localHashes,omitempty"`
+	GameAssets           map[string]Asset        `json:"gameAssets,omitempty"`
+	Assets               map[string]Asset        `json:"assets,omitempty"` // by relative path
+	LegacyGameLockDigest string                  `json:"legacyGameLockDigest,omitempty"`
+	GameContractVersion  int                     `json:"gameContractVersion,omitempty"`
+	AuthorAssetVersion   int64                   `json:"authorAssetVersion,omitempty"`
 	// OpeningPageSent: the card holds the opening page this folder last pushed or pulled. Removing
 	// opening.html then removes the stored page (openingPageClear) instead of leaving it alone.
 	OpeningPageSent  bool     `json:"openingPageSent,omitempty"`

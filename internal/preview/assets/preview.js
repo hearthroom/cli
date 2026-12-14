@@ -75,6 +75,27 @@
     state.rulesOff = rulesOff
     // targets（ai／user／system）限定規則作用的訊息；沒有就是每一則，玩家的句子也算。
     const raw = rulesOff ? [] : (rules.rules || []).map((r, i) => ({ id: r.id ?? i, name: r.name || '', find: r.find, replace: String(r.replace ?? ''), enabled: r.enabled !== false, ...(Array.isArray(r.targets) ? { targets: r.targets } : {}), ...(r.cssDialect ? { cssDialect: r.cssDialect } : {}) }))
+    if (!rulesOff && raw.some((rule) => rule.replace.includes('/*hr:manifest*/'))) {
+      const localManifest = await fetchText('assets/manifest.json')
+      if (localManifest !== null) {
+        try {
+          const manifest = JSON.parse(localManifest)
+          const validPath = (path) => typeof path === 'string' &&
+            path.split('/').every((part) => part && part !== '.' && part !== '..' && !part.includes(String.fromCharCode(92)))
+          for (const asset of Object.values(manifest.assets || {})) {
+            if (!validPath(asset.path)) throw new Error('Invalid game asset path')
+            asset.url = cardBase + 'assets/' + asset.path.split('/').map(encodeURIComponent).join('/')
+          }
+          const encoded = JSON.stringify(manifest).split('<').join(String.fromCharCode(92) + 'u003c')
+          for (const rule of raw) {
+            rule.replace = rule.replace(/\/\*hr:manifest\*\/[\s\S]*?\/\*\/hr:manifest\*\//g,
+              () => '/*hr:manifest*/' + encoded + '/*/hr:manifest*/')
+          }
+        } catch (error) {
+          log('預覽：無法載入遊戲素材清單。' + error.message, 'warn')
+        }
+      }
+    }
     const inlined = await inlineAssetScripts(raw)
     state.card = {
       format: rules.cardFormat || 'mmd',

@@ -471,7 +471,7 @@ func validateFetchedComponent(raw []byte, id string) error {
 	}
 	var kind string
 	if json.Unmarshal(raw, &head) == nil && json.Unmarshal(head.Kind, &kind) == nil && kind != "" && !gamecontract.KnownComponentKind(kind) {
-		return fmt.Errorf("component kind %q is newer than this build supports; run `hearthroom upgrade` and try again", kind)
+		return fmt.Errorf("component kind %q is not known to this build; if a newer contract added it, run `hearthroom upgrade` and try again: %w", kind, err)
 	}
 	return err
 }

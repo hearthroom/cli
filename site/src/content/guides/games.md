@@ -124,7 +124,7 @@ hearthroom card submit my-game
 
 A plain push lands on a private trial card you can play right away. `--create` keeps it as your own card, which a submission needs. `card submit` sends the last pushed version.
 
-The game label is reviewed alongside the card. The reviewer follows `howToPlay` and decides whether the card is a game. The card itself is approved or rejected under the usual rules, and a card without a confirmed label is still published, just not on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
+The game label is reviewed alongside the card. The reviewer follows `howToPlay` and decides whether the card is a game. A card whose game label is not confirmed is still reviewed and published under the usual rules, just not listed on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
 
 ## Working with an AI agent
 

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -46,7 +47,7 @@ func (a *App) reviewGame() *cobra.Command {
 		&cobra.Command{
 			Use: "queue", Short: "List game cards awaiting manual play review", Args: cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				return a.reviewNewCall(cmd, http.MethodGet, "/review/games", nil)
+				return a.readGameReviews(cmd, "/review/games")
 			},
 		},
 		&cobra.Command{
@@ -55,11 +56,37 @@ func (a *App) reviewGame() *cobra.Command {
 				if !numericCardID.MatchString(args[0]) {
 					return output.Exitf(2, "use the numeric card number")
 				}
-				return a.reviewNewCall(cmd, http.MethodGet, "/review/games/"+args[0], nil)
+				return a.readGameReviews(cmd, "/review/games/"+args[0])
 			},
 		},
 	)
 	return cmd
+}
+
+// Older sites may still include the retired instructions on review items.
+func (a *App) readGameReviews(cmd *cobra.Command, path string) error {
+	if err := a.RequireAuth(); err != nil {
+		return err
+	}
+	var page map[string]json.RawMessage
+	if err := a.Client().SiteDo(cmd.Context(), http.MethodGet, path, nil, &page); err != nil {
+		return withErrorField(err)
+	}
+	if raw, ok := page["items"]; ok {
+		var items []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil {
+			return err
+		}
+		for _, item := range items {
+			delete(item, "howToPlay")
+		}
+		data, err := json.Marshal(items)
+		if err != nil {
+			return err
+		}
+		page["items"] = data
+	}
+	return a.Out.JSONValue(page)
 }
 
 func (a *App) reviewRelay() *cobra.Command {

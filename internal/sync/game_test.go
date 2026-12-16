@@ -24,7 +24,7 @@ func (f gameRoundTrip) RoundTrip(req *http.Request) (*http.Response, error) { re
 func TestGameTrialWritesGameAfterCardCapabilities(t *testing.T) {
 	dir := t.TempDir()
 	for name, data := range map[string]string{
-		"card.json":      `{"formatVersion":1,"name":"Trial game","language":"en","game":{"engine":"dom","howToPlay":"Collect a token.","tags":[21,19]}}`,
+		"card.json":      `{"formatVersion":1,"name":"Trial game","language":"en","game":{"engine":"dom","tags":[21,19]}}`,
 		"rules.json":     `{"pageMode":"sandbox","rules":[]}`,
 		"definition.md":  "A game",
 		"variables.json": `{"convention":"plain","data":{"turn":0}}`,
@@ -64,8 +64,9 @@ func TestGameTrialWritesGameAfterCardCapabilities(t *testing.T) {
 				Version     int `json:"version"`
 				GameVersion int `json:"gameContractVersion"`
 				Game        struct {
-					Tags        []int           `json:"tags"`
-					PromoImages json.RawMessage `json:"promoImages"`
+					Instructions json.RawMessage `json:"howToPlay"`
+					Tags         []int           `json:"tags"`
+					PromoImages  json.RawMessage `json:"promoImages"`
 				} `json:"game"`
 				Lock    json.RawMessage `json:"componentLock"`
 				Hosting json.RawMessage `json:"hosting"`
@@ -73,13 +74,16 @@ func TestGameTrialWritesGameAfterCardCapabilities(t *testing.T) {
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 				t.Fatal(err)
 			}
+			if body.Game.Instructions != nil {
+				t.Fatal("sent obsolete instructions")
+			}
 			if len(body.Game.PromoImages) != 0 {
 				t.Errorf("omitted images must not send promoImages: %s", body.Game.PromoImages)
 			}
 			if body.Version != 6 || body.GameVersion != 2 || !reflect.DeepEqual(body.Game.Tags, []int{21, 19}) {
 				t.Fatalf("unexpected declaration: %+v", body)
 			}
-			response = fmt.Sprintf(`{"version":7,"gameContractVersion":2,"game":{"engine":"dom","howToPlay":"Collect a token.","tags":[21,19]},"componentLock":%s,"hosting":%s}`, body.Lock, body.Hosting)
+			response = fmt.Sprintf(`{"version":7,"gameContractVersion":2,"game":{"engine":"dom","tags":[21,19]},"componentLock":%s,"hosting":%s}`, body.Lock, body.Hosting)
 		default:
 			t.Fatalf("unexpected %s %s", req.Method, req.URL)
 		}
@@ -112,6 +116,7 @@ func TestClassicGameResubmitPreservesImages(t *testing.T) {
 	client := api.New("https://provider.test", "", "fixture", func(context.Context) (string, error) { return "test", nil })
 	const prior = "https://media.example.test/old.png"
 	const next = "https://media.example.test/new.png"
+	const published = "https://media.example.test/published/copy.png"
 	current := `{"version":2,"pageMode":"classic","rules":[],"gameDraft":{"promoImages":["` + prior + `"]}}`
 	var writes int
 	client.HTTP = &http.Client{Transport: gameRoundTrip(func(req *http.Request) (*http.Response, error) {
@@ -134,6 +139,9 @@ func TestClassicGameResubmitPreservesImages(t *testing.T) {
 			if err := json.Unmarshal(body["game"], &declaration); err != nil {
 				t.Fatal(err)
 			}
+			if _, ok := declaration["howToPlay"]; ok {
+				t.Fatal("forwarded legacy instructions")
+			}
 			switch writes {
 			case 1:
 				if string(declaration["engine"]) != `"none"` || string(declaration["tags"]) != "[19]" || string(body["gameContractVersion"]) != "2" {
@@ -143,11 +151,12 @@ func TestClassicGameResubmitPreservesImages(t *testing.T) {
 					t.Fatal("must omit promoImages on resubmission")
 				}
 				declaration["promoImages"] = json.RawMessage(`["` + prior + `"]`)
-			case 2:
+			case 2, 3:
 				if string(declaration["promoImages"]) != `["`+next+`"]` {
 					t.Fatalf("expected explicit image replacement, got %s", declaration["promoImages"])
 				}
-			case 3:
+				declaration["promoImages"] = json.RawMessage(`["` + published + `"]`)
+			case 4:
 				if string(body["game"]) != "null" {
 					t.Fatal("withdrawal must send game:null")
 				}
@@ -195,11 +204,27 @@ func TestClassicGameResubmitPreservesImages(t *testing.T) {
 	meta.Game.PromoImages = []string{"cover.png"}
 	save(true)
 	save(false)
+	// A different published copy is a real remote change, even at the same count.
+	current = strings.Replace(current, published, prior, 1)
+	save(true)
+	save(false)
 	meta.Game = nil
 	meta.ClearGame = true
 	meta.ContractVersion = 0
 	save(true)
-	if writes != 3 {
+	if writes != 4 {
 		t.Fatalf("unexpected changes: %d", writes)
+	}
+}
+
+func TestPullIgnoresLegacyGameInstructions(t *testing.T) {
+	f := &card.Folder{Dir: t.TempDir()}
+	asset := &card.RemoteAsset{GameContractVersion: 2, Game: json.RawMessage(`{"engine":"none","howToPlay":"Legacy text","tags":[19]}`)}
+	if err := pullGameAuthoring(t.Context(), &api.Client{}, f, asset, &PullResult{}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(f.Manifest.Extra["game"])
+	if err != nil || strings.Contains(string(data), "howToPlay") || !strings.Contains(string(data), `"tags":[19]`) {
+		t.Fatalf("unexpected pulled game: %s %v", data, err)
 	}
 }

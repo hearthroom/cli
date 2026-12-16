@@ -10,7 +10,6 @@ Add a `game` field to `card.json`. For example, a card without an engine can use
 {
   "game": {
     "engine": "none",
-    "howToPlay": "Choose a destination on the map.",
     "tags": [19]
   }
 }

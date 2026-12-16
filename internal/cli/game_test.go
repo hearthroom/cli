@@ -27,7 +27,7 @@ func TestGameCheckReportsUnknownTagAndAcceptsKnownTag(t *testing.T) {
 	write("variables.json", `{"convention":"plain","data":{"turn":0}}`)
 	check := func(tags string) ([]byte, error) {
 		t.Helper()
-		write("card.json", `{"formatVersion":1,"name":"Pier fixture","game":{"engine":"dom","howToPlay":"Walk to the pier","tags":`+tags+`}}`)
+		write("card.json", `{"formatVersion":1,"name":"Pier fixture","game":{"engine":"dom","tags":`+tags+`}}`)
 		var stdout, stderr bytes.Buffer
 		app := &App{Out: output.Printer{Out: &stdout, Err: &stderr}}
 		cmd := app.rootCommand()
@@ -67,7 +67,7 @@ func TestGameCheckReportsOversizedLiteralSave(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("card.json", `{"formatVersion":1,"name":"Save fixture","game":{"engine":"dom","howToPlay":"Save the round.","tags":[19]}}`)
+	write("card.json", `{"formatVersion":1,"name":"Save fixture","game":{"engine":"dom","tags":[19]}}`)
 	write("variables.json", `{"convention":"plain","data":{"turn":1}}`)
 	write("rules.json", `{"pageMode":"sandbox","rules":[]}`)
 	if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
@@ -94,7 +94,7 @@ func TestGameCheckDeclarationOnly(t *testing.T) {
 			}
 			check := func(tags, images string, codes ...string) {
 				t.Helper()
-				writeFile(t, filepath.Join(dir, "card.json"), `{"formatVersion":1,"name":"Story","game":{"engine":"none","howToPlay":"Pick a path.","tags":`+tags+images+`}}`)
+				writeFile(t, filepath.Join(dir, "card.json"), `{"formatVersion":1,"name":"Story","game":{"engine":"none","tags":`+tags+images+`}}`)
 				out, _, err := runCLI(t, "--config-dir", cfg, "game", "check", dir, "--json")
 				var result struct {
 					OK       bool
@@ -110,6 +110,8 @@ func TestGameCheckDeclarationOnly(t *testing.T) {
 				}
 			}
 			check("[19]", "")
+			check("[19]", `,"howToPlay":"Old instructions"`)
+			check("[19]", `,"unknownField":true`, "GAME_SCHEMA")
 			check("[99999999]", `,"promoImages":["missing.png"]`, "GAME_TAG_UNKNOWN", "GAME_IMAGE_INVALID")
 			writeFile(t, filepath.Join(dir, "hearthroom.lock.json"), "broken")
 			if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
@@ -136,7 +138,7 @@ func TestSubmitClassicGame(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Rules = &card.Rules{PageMode: "classic", Rules: []card.DisplayRule{}}
-	f.Manifest.Extra = map[string]any{"game": map[string]any{"engine": "none", "howToPlay": "Choose.", "tags": []int{19}}}
+	f.Manifest.Extra = map[string]any{"game": map[string]any{"engine": "none", "tags": []int{19}}}
 	if err = f.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -146,5 +148,17 @@ func TestSubmitClassicGame(t *testing.T) {
 	out, _, err := runCLI(t, "card", "submit", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg, "--json")
 	if err != nil || len(site.submits) != 1 || !strings.Contains(out, `"submissionStatus": "pending"`) {
 		t.Fatalf("submit: %s %v", out, err)
+	}
+}
+
+func TestReviewGameOmitsLegacyInstructions(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	srv, _ := reviewAIServer(t, 200, `{"items":[{"cardId":"100001","generation":"g1","howToPlay":"Old instructions"}]}`)
+	for _, args := range [][]string{{"review", "game", "queue"}, {"review", "game", "show", "100001"}} {
+		out, _, err := runCLI(t, reviewAIArgs(srv, cfg, args...)...)
+		if err != nil || strings.Contains(out, "howToPlay") || strings.Contains(out, "Old instructions") || !strings.Contains(out, "g1") {
+			t.Fatalf("unexpected game review output: %s %v", out, err)
+		}
 	}
 }

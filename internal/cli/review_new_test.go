@@ -23,6 +23,7 @@ func TestNewCardReviewUsesSignedInReviewerEndpoints(t *testing.T) {
 		{[]string{"claim", id}, "/v1/review/" + id + "/claim", map[string][]string{"lane": {"new"}}, nil},
 		{[]string{"show", id}, "/v1/review/" + id + "/detail", map[string][]string{"lane": {"new"}}, nil},
 		{[]string{"approve", id, "--generation", "claim-1"}, "/v1/review/" + id + "/stamp", map[string][]string{"lane": {"new"}}, map[string]any{"generation": "claim-1", "verdict": "approve"}},
+		{[]string{"approve", id, "--generation", "claim-1", "--not-game", "Plays as a chat story."}, "/v1/review/" + id + "/stamp", map[string][]string{"lane": {"new"}}, map[string]any{"generation": "claim-1", "verdict": "approve", "gameSkipReason": "Plays as a chat story."}},
 		{[]string{"reject", id, "--generation", "claim-1", "--reason", "opening.no_reply_hook", "--note", "Make the opening actionable."}, "/v1/review/" + id + "/stamp", map[string][]string{"lane": {"new"}}, map[string]any{"generation": "claim-1", "verdict": "reject", "reasons": []any{"opening.no_reply_hook"}, "note": "Make the opening actionable."}},
 		{[]string{"handover", id, "--generation", "claim-1", "--reason", "Please check the card's rating."}, "/v1/review/" + id + "/transfer-to-manual", nil, map[string]any{"generation": "claim-1", "reason": "Please check the card's rating."}},
 	}

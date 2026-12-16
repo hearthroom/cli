@@ -7,7 +7,7 @@ parent: "review/new"
 
 # hearthroom review new approve
 
-Approve the claimed new card
+Approve the claimed new card. If the submission has a game field, approving also lists the card in Games; use --not-game to publish the card without listing it.
 
 ## Usage
 
@@ -19,6 +19,7 @@ hearthroom review new approve <submissionId> [flags]
 
 ```
       --generation string   generation returned by claim
+      --not-game string     publish the card but leave it out of Games; the reason is shown to the author
 ```
 
 ## Global options

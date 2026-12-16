@@ -45,7 +45,7 @@ version) and author-note (your own notes on the author).
 Every command prints the server's JSON response.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
-		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewNew(), a.reviewGame(), a.reviewRelay())
+		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewNew(), a.reviewRelay())
 	return c
 }
 

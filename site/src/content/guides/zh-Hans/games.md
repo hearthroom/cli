@@ -29,13 +29,12 @@ hearthroom game init my-game --engine phaser
 ```json
 "game": {
   "engine": "phaser",
-  "howToPlay": "Tap a crate to load it. Sail home and sell the cargo.",
   "tags": [19, 21],
   "promoImages": ["promo/1.webp", "promo/2.webp"]
 }
 ```
 
-- `engine` 和 `howToPlay` 供审核员查看，玩家看不到这两个字段。`howToPlay` 最多写三行操作步骤，照着操作就能看出游戏在正常运行。`engine` 可填 `dom`、`phaser`、`three` 或 `none`。
+- `engine` 可填 `dom`、`phaser`、`three` 或 `none`，玩家看不到这个字段。
 - `tags` 是游戏类型，`promoImages` 是宣传图，下文分别说明。
 
 要把现有卡片投稿为游戏，在它的 `card.json` 中加上 `game` 声明再推送；没有使用引擎就写 `"engine": "none"`。聊天页为传统的卡片保持原有设置，不需要组件、卡片工具、context 或卡片变量。对于这类卡片，`game check` 和 `card push` 只检查声明、游戏类型和宣传图。
@@ -124,7 +123,7 @@ hearthroom card submit my-game
 
 普通推送会放到一张私人试玩卡上，可以马上试玩。`--create` 会把它保留为你自己的卡，提交审核需要这张卡。`card submit` 会提交最后一次推送的版本。
 
-游戏标记与卡片一起审核。审核员按照 `howToPlay` 操作，判断这张卡是不是游戏。没有确认游戏标记的卡片，仍按常规规则审核与发布，只是不会进入游戏榜。每个新版本都要重新确认；确认之前，公开版本保留原有的标记。
+游戏标记与卡片一起审核。审核员实际玩过后，判断这张卡是不是游戏。没有确认游戏标记的卡片，仍按常规规则审核与发布，只是不会进入游戏榜。每个新版本都要重新确认；确认之前，公开版本保留原有的标记。
 
 ## 搭配 AI Agent 使用
 

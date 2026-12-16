@@ -29,13 +29,12 @@ Edit the definition, then run `hearthroom media manifest my-game` whenever you a
 ```json
 "game": {
   "engine": "phaser",
-  "howToPlay": "Tap a crate to load it. Sail home and sell the cargo.",
   "tags": [19, 21],
   "promoImages": ["promo/1.webp", "promo/2.webp"]
 }
 ```
 
-- `engine` and `howToPlay` are for the reviewer. `howToPlay` is up to three lines of steps that show the game working. Players do not see either field. `engine` is `dom`, `phaser`, `three` or `none`.
+- `engine` is `dom`, `phaser`, `three` or `none`. Players do not see it.
 - `tags` are the game's genres, `promoImages` its promo images. Both are described below.
 
 To submit a card you already have, add a `game` declaration to its `card.json` and push; use `"engine": "none"` if it has no engine. A classic card keeps its page mode, and no components, card tools, contexts or card variables are required. For a classic card, `game check` and `card push` check only the declaration, genres and promo images.
@@ -124,7 +123,7 @@ hearthroom card submit my-game
 
 A plain push lands on a private trial card you can play right away. `--create` keeps it as your own card, which a submission needs. `card submit` sends the last pushed version.
 
-The game label is reviewed alongside the card. The reviewer follows `howToPlay` and decides whether the card is a game. A card whose game label is not confirmed is still reviewed and published under the usual rules, just not listed on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
+The game label is reviewed alongside the card. The reviewer plays the card and decides whether it is a game. A card whose game label is not confirmed is still reviewed and published under the usual rules, just not listed on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
 
 ## Working with an AI agent
 

@@ -29,13 +29,12 @@ hearthroom game init my-game --engine phaser
 ```json
 "game": {
   "engine": "phaser",
-  "howToPlay": "Tap a crate to load it. Sail home and sell the cargo.",
   "tags": [19, 21],
   "promoImages": ["promo/1.webp", "promo/2.webp"]
 }
 ```
 
-- `engine`과 `howToPlay`는 심사자를 위한 항목입니다. `howToPlay`에는 게임이 동작하는 것을 확인할 수 있는 절차를 세 줄 이내로 적습니다. 두 항목 모두 플레이어에게는 보이지 않습니다. `engine`에는 `dom`, `phaser`, `three`, `none` 중 하나를 적습니다.
+- `engine`에는 `dom`, `phaser`, `three`, `none` 중 하나를 적습니다. 플레이어에게는 보이지 않습니다.
 - `tags`는 게임 장르, `promoImages`는 홍보 이미지입니다. 둘 다 아래에서 설명합니다.
 
 이미 있는 카드를 게임으로 제출하려면 그 카드의 `card.json`에 `game` 선언을 추가하고 push하십시오. 엔진을 쓰지 않는다면 `"engine": "none"`으로 적습니다. 채팅 페이지가 기존 모드인 카드는 그 모드를 그대로 유지하며, 컴포넌트, 카드 도구, context, 카드 변수가 필요하지 않습니다. 이런 카드에서는 `game check`와 `card push`가 게임 선언, 장르, 홍보 이미지만 검사합니다.
@@ -124,7 +123,7 @@ hearthroom card submit my-game
 
 옵션 없이 push하면 바로 플레이할 수 있는 비공개 체험 카드에 올라갑니다. `--create`를 붙이면 이 카드가 내 카드로 남으며, 심사를 신청하려면 이렇게 해야 합니다. `card submit`은 마지막으로 push한 버전을 제출합니다.
 
-게임 표시는 카드와 함께 심사됩니다. 심사자는 `howToPlay`를 따라 플레이하며 게임인지 판단합니다. 게임 표시가 확인되지 않은 카드도 평소의 규칙에 따라 심사되고 공개되며, '게임' 목록에만 올라가지 않습니다. 새 버전은 매번 다시 확인을 거치며, 확인이 끝날 때까지는 공개 중인 버전이 게임 표시를 유지합니다.
+게임 표시는 카드와 함께 심사됩니다. 심사자는 직접 플레이해 보고 게임인지 판단합니다. 게임 표시가 확인되지 않은 카드도 평소의 규칙에 따라 심사되고 공개되며, '게임' 목록에만 올라가지 않습니다. 새 버전은 매번 다시 확인을 거치며, 확인이 끝날 때까지는 공개 중인 버전이 게임 표시를 유지합니다.
 
 ## AI Agent와 함께 작업하기
 

@@ -22,6 +22,7 @@ import (
 )
 
 const gameAssetHashKey = "gameAuthorAsset"
+const gamePromoHashKey = "gamePublishedPromoImages"
 const gameManifestStart = "/*hr:manifest*/"
 const gameManifestEnd = "/*/hr:manifest*/"
 
@@ -64,7 +65,7 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 		return false, fmt.Errorf("read author asset before game save: %w", err)
 	}
 	alreadyBootstrapped := len(manifest.Assets) == 0 || manifestHasURLs(current.Rules)
-	remoteSame := gameAuthoringMatches(current, meta, lock, hosting, f.State.GameAssets)
+	remoteSame := gameAuthoringMatches(current, meta, lock, hosting, &f.State)
 	if !opts.Force && alreadyBootstrapped && remoteSame && f.State.LocalHashes[gameAssetHashKey] == sourceHash {
 		return false, nil
 	}
@@ -100,7 +101,7 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 			}
 			d.PromoImages[i] = addr
 		}
-		gameFields := map[string]any{"engine": d.Engine, "howToPlay": d.HowToPlay}
+		gameFields := map[string]any{"engine": d.Engine}
 		// An omitted list reuses the author's images. JSON null would clear them.
 		if len(d.PromoImages) > 0 {
 			gameFields["promoImages"] = d.PromoImages
@@ -136,11 +137,20 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 	}
 	f.State.GameContractVersion = meta.ContractVersion
 	f.State.AuthorAssetVersion = saved.Version
+	// The provider publishes copies at different URLs. Compare future reads
+	// with that ordered list, keeping the upload cache for subsequent writes.
+	delete(f.State.LocalHashes, gamePromoHashKey)
+	if meta.Game != nil && len(meta.Game.PromoImages) > 0 {
+		var confirmed game.Declaration
+		if json.Unmarshal(saved.Game, &confirmed) == nil && len(confirmed.PromoImages) == len(meta.Game.PromoImages) {
+			f.State.LocalHashes[gamePromoHashKey] = card.Digest(confirmed.PromoImages)
+		}
+	}
 	f.State.LocalHashes[gameAssetHashKey] = sourceHash
 	return true, f.SaveState()
 }
 
-func gameAuthoringMatches(current card.RemoteAsset, meta game.Authoring, lock component.Lock, hosting component.Hosting, uploads map[string]card.Asset) bool {
+func gameAuthoringMatches(current card.RemoteAsset, meta game.Authoring, lock component.Lock, hosting component.Hosting, state *card.State) bool {
 	if !meta.DeclarationOnly {
 		var remoteLock component.Lock
 		var remoteHosting component.Hosting
@@ -157,12 +167,15 @@ func gameAuthoringMatches(current card.RemoteAsset, meta game.Authoring, lock co
 	if meta.Game != nil {
 		var remote game.Declaration
 		if json.Unmarshal(current.Game, &remote) != nil || remote.Engine != meta.Game.Engine ||
-			remote.HowToPlay != meta.Game.HowToPlay || !slices.Equal(remote.Tags, meta.Game.Tags) ||
+			!slices.Equal(remote.Tags, meta.Game.Tags) ||
 			len(meta.Game.PromoImages) > 0 && len(remote.PromoImages) != len(meta.Game.PromoImages) {
 			return false
 		}
+		if hash := state.LocalHashes[gamePromoHashKey]; hash != "" && len(meta.Game.PromoImages) > 0 {
+			return card.Digest(remote.PromoImages) == hash
+		}
 		for i, name := range meta.Game.PromoImages {
-			if remote.PromoImages[i] != uploads["game/"+name].URL {
+			if remote.PromoImages[i] != state.GameAssets["game/"+name].URL {
 				return false
 			}
 		}

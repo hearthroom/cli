@@ -126,7 +126,7 @@ func Init(ctx context.Context, catalog component.Catalog, dir string, opts Start
 		}
 	}
 	f.Manifest.Extra = map[string]any{
-		"game":    Declaration{Engine: opts.Engine, HowToPlay: "Collect five tokens to finish the round.", Tags: []int{19}},
+		"game":    Declaration{Engine: opts.Engine, Tags: []int{19}},
 		"hosting": opts.Hosting,
 	}
 	f.Variables = &card.Variables{Convention: "plain", Data: json.RawMessage(`{"round":0}`)}
@@ -154,7 +154,7 @@ func Init(ctx context.Context, catalog component.Catalog, dir string, opts Start
 	if err != nil {
 		return err
 	}
-	_, err = guideFile.WriteString("\n## Game starter\n\nUpdate the card topic tags, the game type IDs in game.tags, and the reviewer play instructions in card.json.\nThe default game type is Action (19). Select 1–20 IDs from the pinned game tag catalog that describe your game.\nThe game definition is assets/game/definition.mjs. Edit it, run hearthroom media manifest, then run hearthroom game check.\n")
+	_, err = guideFile.WriteString("\n## Game starter\n\nUpdate the card topic tags and game.tags in card.json.\nThe default game type is Action (19). Select 1–20 IDs from the pinned game tag catalog that describe your game.\nThe game definition is assets/game/definition.mjs. Edit it, run hearthroom media manifest, then run hearthroom game check.\n")
 	if err := errors.Join(err, guideFile.Close()); err != nil {
 		return err
 	}

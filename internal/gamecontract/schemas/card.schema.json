@@ -10,13 +10,6 @@
         "engine": {
           "$ref": "shared.schema.json#/definitions/engine"
         },
-        "howToPlay": {
-          "type": "string",
-          "pattern": "^([^\\r\\n]+((\\r\\n|\\r|\\n)[^\\r\\n]+){0,2})$",
-          "not": {
-            "pattern": "[\\r\\n]$"
-          }
-        },
         "tags": {
           "description": "Author-ordered Steam Store tag IDs from contracts/game-tags.json.",
           "type": "array",
@@ -51,7 +44,6 @@
       },
       "required": [
         "engine",
-        "howToPlay",
         "tags"
       ],
       "additionalProperties": false

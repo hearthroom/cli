@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,7 +27,6 @@ var tagsJSON []byte
 
 type Declaration struct {
 	Engine      string   `json:"engine"`
-	HowToPlay   string   `json:"howToPlay"`
 	Tags        []int    `json:"tags"`
 	PromoImages []string `json:"promoImages,omitempty"`
 }
@@ -79,7 +79,7 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 	_, lockErr := os.Lstat(filepath.Join(folder.Dir, component.LockFile))
 	meta.HasLock = !errors.Is(lockErr, os.ErrNotExist)
 	if requireGame && (!hasGame || localGame == nil) {
-		add("card.json/game", "GAME_REQUIRED", "Declare the game engine, play instructions and game tags.")
+		add("card.json/game", "GAME_REQUIRED", "Declare the game engine and game tags.")
 	}
 	if !hasGame && !hasHosting && !meta.HasLock {
 		return meta, findings
@@ -95,16 +95,16 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 			fields[key] = value
 		}
 	}
-	if declaration, ok := fields["game"].(map[string]any); ok && folder.State.GameContractVersion == 1 {
-		if _, hasTags := declaration["tags"]; !hasTags {
+	if declaration, ok := fields["game"].(map[string]any); ok {
+		// Old folders may have reviewer instructions. Ignore only this retired
+		// field without editing the author's copy or hiding other schema errors.
+		clone := maps.Clone(declaration)
+		delete(clone, "howToPlay")
+		if _, hasTags := clone["tags"]; !hasTags && folder.State.GameContractVersion == 1 {
 			legacy = true
-			clone := make(map[string]any, len(declaration)+1)
-			for k, v := range declaration {
-				clone[k] = v
-			}
 			clone["tags"] = []int{19}
-			fields["game"] = clone
 		}
+		fields["game"] = clone
 	}
 	raw, err := json.Marshal(fields)
 	if err == nil {

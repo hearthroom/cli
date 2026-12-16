@@ -17,13 +17,12 @@ A host or integration that needs the platform switch can read it: `GET /open/v1/
 ```js
 if (!sdk.capabilities?.().contexts) return showPlainFlow();
 
-const quote = await sdk.context.quote('settle', {turn: 7});
-if (!(await askPlayer(quote))) return;          // your own dialog; the platform adds none
-
 const result = await sdk.context.run('settle', {turn: 7}, {instance: 'north', label: 'North'});
 if (result.settled && result.status === 'complete' && result.toolCall?.valid) applyMove(result.toolCall.args);
 else if (result.settled && result.text && (result.status === 'complete' || result.reasonCode === 'output_limit')) showText(result.text);
 ```
+
+Do not gate play with a pre-turn credit-cap confirmation dialog: let `run` execute directly and handle `INSUFFICIENT` or `MODEL_UNSUPPORTED` if refused. To recommend a default model or series for the card or a context, set `model.prefer` (1–5 `modelId` or series names from `hearthroom models --author`, never lane codes) in `card.json` or `contexts/<id>.json`. When the player overrides the card model in the host picker, contexts following the card default switch with it while explicit per-context `sdk.context.setModel` choices stay intact.
 
 `run` resolves when the call ends. `status` is `complete`, `interrupted`, `stopped`, `failed`, `moderated` or `discarded`, and each is a normal resolution; only a refusal before any spending rejects. The result carries `callId`, `text`, `toolCall` and `reason` (the same shapes as card tools), `charged` and `settled`. `settled: false` means the charge is not final yet. If the model lane is unavailable after admission, the terminal result, replay, and assistant entry carry `reason: 'service_unavailable'` and `toolCall: null`. Read `charged` and `settled` for the final cost. A new attempt uses a new idempotency key.
 

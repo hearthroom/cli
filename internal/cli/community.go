@@ -459,13 +459,47 @@ type modelGroup struct {
 	} `json:"families"`
 }
 
+type authorModelsResponse struct {
+	Groups []struct {
+		Group  string `json:"group"`
+		Models []struct {
+			ModelID       string `json:"modelId"`
+			Name          string `json:"name"`
+			SupportsTools bool   `json:"supportsTools"`
+		} `json:"models"`
+	} `json:"groups"`
+}
+
 func (a *App) modelsCommand() *cobra.Command {
-	return &cobra.Command{
+	var author bool
+	cmd := &cobra.Command{
 		Use:   "models",
 		Short: "List models the provider offers",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := a.RequireAuth(); err != nil {
 				return err
+			}
+			if author {
+				var resp authorModelsResponse
+				if err := a.Client().OpenGet(cmd.Context(), "/models", url.Values{"view": {"author"}}, &resp); err != nil {
+					return err
+				}
+				if a.Out.JSON {
+					return a.Out.JSONValue(resp)
+				}
+				rows := [][]string{}
+				for _, g := range resp.Groups {
+					for _, m := range g.Models {
+						capLabel := "tools"
+						if !m.SupportsTools {
+							capLabel = "text-only"
+						}
+						rows = append(rows, []string{m.ModelID, clip(m.Name, 28), g.Group, capLabel})
+					}
+				}
+				a.Out.Table([]string{"MODEL ID", "NAME", "GROUP", "CAPABILITY"}, rows)
+				a.Out.Line("Use MODEL ID or GROUP in card.json model.prefer or contexts/<id>.json model.prefer (lanes are not allowed).")
+				return nil
 			}
 			var raw json.RawMessage
 			if err := a.Client().OpenGet(cmd.Context(), "/models", nil, &raw); err != nil {
@@ -503,6 +537,8 @@ func (a *App) modelsCommand() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&author, "author", false, "list model IDs and series valid for card/context model.prefer (omits lanes)")
+	return cmd
 }
 
 func clip(s string, n int) string {

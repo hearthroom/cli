@@ -868,8 +868,16 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		cardFields["language"] = lang
 	}
 	if opts.Force || f.State.LocalHashes[card.SectionCard] != cardDigest {
-		if err := c.OpenPost(ctx, "/role/"+roleID+"/document", map[string]any{"fields": cardFields}, nil); err != nil {
+		var docResp struct {
+			Document struct {
+				Warnings []string `json:"warnings"`
+			} `json:"document"`
+		}
+		if err := c.OpenPost(ctx, "/role/"+roleID+"/document", map[string]any{"fields": cardFields}, &docResp); err != nil {
 			return nil, fmt.Errorf("write card fields: %w", err)
+		}
+		if len(docResp.Document.Warnings) > 0 {
+			res.Warnings = append(res.Warnings, docResp.Document.Warnings...)
 		}
 		f.State.LocalHashes[card.SectionCard] = cardDigest
 		res.Changed = append(res.Changed, card.SectionCard)

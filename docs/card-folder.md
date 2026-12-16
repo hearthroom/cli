@@ -114,6 +114,7 @@ so the next plain push from that pulled folder creates a new trial slot.
 | `talkExample` | `talkExample` | `roleType` is `user` or `ai` |
 | `prologue` | opening prologue options | player-side first lines |
 | `cardMeta` | `cardMeta` | Character Card V3 provenance, kept verbatim |
+| `model` | `model` | optional `{ "prefer": [...] }` list of 1–5 `modelId` or series (`group`) names from `hearthroom models --author` (never lane codes). Sets the card's default model order before the player picks one; `{}` clears, omission preserves |
 | `responseDefaults` | `responseDefaults` | optional author defaults for the player's response preferences (see [Response defaults](#response-defaults)) |
 | `tools` | `tools` | Private terminal output declarations; omission preserves, `[]` clears. See [Terminal tools](https://github.com/hearthroom/cli/blob/main/docs/card-tools.md). |
 | `coverSensitive` | site cover flag | Optional boolean for an owned card. `true` marks the cover, `false` clears the author mark, and omission preserves the saved value. |

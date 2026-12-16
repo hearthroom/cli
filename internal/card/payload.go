@@ -140,6 +140,13 @@ func (f *Folder) Build(urls map[string]string) (Payload, error) {
 		}
 		fields["cardMeta"] = meta
 	}
+	if m.Model != nil {
+		if len(m.Model.Prefer) == 0 {
+			fields["model"] = map[string]any{}
+		} else {
+			fields["model"] = m.Model
+		}
+	}
 	// Sent only when card.json has the key: an empty object clears the server's
 	// defaults, an absent key leaves them alone (and leaves the digest unchanged).
 	if m.ResponseDefaults != nil {
@@ -366,6 +373,7 @@ type RemoteDetail struct {
 	RoleOutputContract      string            `json:"roleOutputContract"`
 	CustomInstructions      string            `json:"customInstructions"`
 	CardMeta                json.RawMessage   `json:"cardMeta"`
+	Model                   *CardModel        `json:"model,omitempty"`
 	ResponseDefaults        map[string]string `json:"responseDefaults"`
 	Contexts                json.RawMessage   `json:"contexts"`
 	Main                    json.RawMessage   `json:"main"`
@@ -443,6 +451,9 @@ func FromRemote(dir string, d RemoteDetail, lorebookID, lorebookName string, ent
 	}
 	if len(d.CardMeta) > 0 && string(d.CardMeta) != "null" && string(d.CardMeta) != "{}" {
 		f.Manifest.CardMeta = d.CardMeta
+	}
+	if d.Model != nil && len(d.Model.Prefer) > 0 {
+		f.Manifest.Model = d.Model
 	}
 	if len(d.ResponseDefaults) > 0 {
 		f.Manifest.ResponseDefaults = ResponseDefaults(d.ResponseDefaults)

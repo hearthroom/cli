@@ -12,7 +12,13 @@ List models the provider offers
 ## Usage
 
 ```
-hearthroom models
+hearthroom models [flags]
+```
+
+## Options
+
+```
+      --author   list model IDs and series valid for card/context model.prefer (omits lanes)
 ```
 
 ## Global options

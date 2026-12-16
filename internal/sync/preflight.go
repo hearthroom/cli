@@ -78,6 +78,8 @@ func preflight(f *card.Folder, p card.Payload, language string, checkSizes bool)
 		}
 		defaults["agency"] = alias
 	}
+	problems = append(problems, card.CheckCardModel(f.Manifest.Model)...)
+	problems = append(problems, card.CheckContextModelPrefer(f.Contexts)...)
 	problems = append(problems, card.CheckResponseDefaults(defaults)...)
 	problems = append(problems, card.CheckTools(f.Manifest.Tools)...)
 	for _, slot := range []struct{ wire, local string }{{"roleAvatar", "portrait"}, {"roleBackground", "background"}, {"roleBackgroundLandscape", "backgroundLandscape"}, {"roleShareImage", "share"}} {

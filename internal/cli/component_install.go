@@ -60,7 +60,8 @@ func (a *App) componentSearch() *cobra.Command {
 }
 
 func (a *App) componentShow() *cobra.Command {
-	return &cobra.Command{
+	var lang string
+	cmd := &cobra.Command{
 		Use:   "show <id[@version]>",
 		Short: "Show a published component manifest and its pinned source",
 		Args:  cobra.ExactArgs(1),
@@ -70,6 +71,7 @@ func (a *App) componentShow() *cobra.Command {
 				return output.Exit(2, err)
 			}
 			catalog := a.componentCatalog()
+			catalog.Lang = lang
 			if !component.Curated(id) && version == "" {
 				entry, err := catalog.ShowPersonal(cmd.Context(), id)
 				if err != nil {
@@ -77,7 +79,7 @@ func (a *App) componentShow() *cobra.Command {
 				}
 				return a.Out.JSONValue(entry)
 			}
-			var entry component.CatalogEntry
+			var entry component.CatalogDetail
 			if component.Curated(id) {
 				entry, err = catalog.Lookup(cmd.Context(), id, version, nil)
 			} else {
@@ -89,6 +91,8 @@ func (a *App) componentShow() *cobra.Command {
 			return a.Out.JSONValue(entry)
 		},
 	}
+	cmd.Flags().StringVar(&lang, "lang", "", "language for the title, summary and README (zh-Hant, zh-Hans, en, ja, ko)")
+	return cmd
 }
 
 func (a *App) componentInstall(update bool) *cobra.Command {

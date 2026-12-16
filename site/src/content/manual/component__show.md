@@ -12,7 +12,13 @@ Show a published component manifest and its pinned source
 ## Usage
 
 ```
-hearthroom component show <id[@version]>
+hearthroom component show <id[@version]> [flags]
+```
+
+## Options
+
+```
+      --lang string   language for the title, summary and README (zh-Hant, zh-Hans, en, ja, ko)
 ```
 
 ## Global options

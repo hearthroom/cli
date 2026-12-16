@@ -35,6 +35,13 @@ type CatalogEntry struct {
 	} `json:"versions,omitempty"`
 }
 
+// CatalogDetail keeps the version-specific README out of search results.
+type CatalogDetail struct {
+	CatalogEntry
+	Readme     *string `json:"readme"`
+	ReadmeLang *string `json:"readmeLang"`
+}
+
 type CatalogPage struct {
 	Items    []CatalogEntry `json:"items"`
 	Limit    int            `json:"limit"`
@@ -46,6 +53,15 @@ type CatalogPage struct {
 type Catalog struct {
 	Site   *api.Client
 	GitHub GitHub
+	Lang   string
+}
+
+func (c Catalog) detailQuery() url.Values {
+	q := url.Values{}
+	if c.Lang != "" {
+		q.Set("lang", c.Lang)
+	}
+	return q
 }
 
 func ParseReference(ref string) (id, version string, err error) {
@@ -67,12 +83,12 @@ func Curated(id string) bool {
 	return ns == "official" || ns == "community"
 }
 
-func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semver.Constraints) (CatalogEntry, error) {
+func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semver.Constraints) (CatalogDetail, error) {
 	if !Curated(id) {
-		return CatalogEntry{}, fmt.Errorf("%s requires an account source and tag authorization", id)
+		return CatalogDetail{}, fmt.Errorf("%s requires an account source and tag authorization", id)
 	}
-	var entry CatalogEntry
-	q := url.Values{}
+	var entry CatalogDetail
+	q := c.detailQuery()
 	if exact != "" {
 		q.Set("version", exact)
 	}
@@ -92,7 +108,7 @@ func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semv
 	return c.matchHistory(ctx, entry, constraints)
 }
 
-func (c Catalog) matchHistory(ctx context.Context, entry CatalogEntry, constraints *semver.Constraints) (CatalogEntry, error) {
+func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constraints *semver.Constraints) (CatalogDetail, error) {
 	var versions []*semver.Version
 	for _, past := range entry.Versions {
 		version, err := semver.StrictNewVersion(past.Version)
@@ -102,7 +118,7 @@ func (c Catalog) matchHistory(ctx context.Context, entry CatalogEntry, constrain
 	}
 	slices.SortFunc(versions, func(a, b *semver.Version) int { return b.Compare(a) })
 	if len(versions) == 0 {
-		return CatalogEntry{}, fmt.Errorf("%s: no published version matches %s", entry.ID, constraints)
+		return CatalogDetail{}, fmt.Errorf("%s: no published version matches %s", entry.ID, constraints)
 	}
 	return c.Lookup(ctx, entry.ID, versions[0].Original(), nil)
 }

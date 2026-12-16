@@ -81,95 +81,117 @@ func (c Catalog) findSource(ctx context.Context, namespace string) (AccountSourc
 }
 
 type personalComponent struct {
-	ID       string          `json:"id"`
-	Version  string          `json:"version"`
-	Dir      string          `json:"dir"`
-	Commit   string          `json:"commit"`
-	Rating   string          `json:"rating"`
-	License  string          `json:"license"`
-	Manifest json.RawMessage `json:"manifest"`
-	Added    bool            `json:"added"`
+	Title      json.RawMessage `json:"title"`
+	Summary    json.RawMessage `json:"summary"`
+	Readme     *string         `json:"readme"`
+	ReadmeLang *string         `json:"readmeLang"`
+	ID         string          `json:"id"`
+	Version    string          `json:"version"`
+	Dir        string          `json:"dir"`
+	Commit     string          `json:"commit"`
+	Rating     string          `json:"rating"`
+	License    string          `json:"license"`
+	Manifest   json.RawMessage `json:"manifest"`
+	Added      bool            `json:"added"`
 }
 
-func (c Catalog) ShowPersonal(ctx context.Context, id string) (CatalogEntry, error) {
+func (c Catalog) ShowPersonal(ctx context.Context, id string) (CatalogDetail, error) {
 	namespace, name, _ := strings.Cut(id, "/")
 	_, repo, err := c.findSource(ctx, namespace)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	var detail personalComponent
-	err = c.Site.SiteDo(ctx, http.MethodGet, memberSources+"/"+repo+"/components/"+name, nil, &detail)
+	path := memberSources + "/" + repo + "/components/" + name
+	if query := c.detailQuery().Encode(); query != "" {
+		path += "?" + query
+	}
+	err = c.Site.SiteDo(ctx, http.MethodGet, path, nil, &detail)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if detail.ID != id || !detail.Added || !commitPattern.MatchString(detail.Commit) {
-		return CatalogEntry{}, errors.New("the account source did not confirm this component")
+		return CatalogDetail{}, errors.New("the account source did not confirm this component")
 	}
-	return CatalogEntry{ID: id, Source: "github:" + repo, Version: detail.Version, Directory: detail.Dir,
-		Commit: detail.Commit, Rating: detail.Rating, License: detail.License, Manifest: detail.Manifest}, nil
+	return detail.catalogDetail(repo), nil
+}
+
+func (d personalComponent) catalogDetail(repo string) CatalogDetail {
+	return CatalogDetail{
+		CatalogEntry: CatalogEntry{
+			ID: d.ID, Source: "github:" + repo, Version: d.Version, Directory: d.Dir,
+			Commit: d.Commit, Rating: d.Rating, License: d.License, Manifest: d.Manifest,
+			Title: localizedCatalogText(d.Title), Summary: localizedCatalogText(d.Summary),
+		},
+		Readme: d.Readme, ReadmeLang: d.ReadmeLang,
+	}
 }
 
 // LookupPersonal pins the source tag before requesting authorization for that
 // exact commit. The server must confirm the commit and membership.
-func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constraints *semver.Constraints, previous *Locked) (CatalogEntry, error) {
+func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constraints *semver.Constraints, previous *Locked) (CatalogDetail, error) {
 	namespace, name, _ := strings.Cut(id, "/")
 	_, repo, err := c.findSource(ctx, namespace)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if previous != nil && !strings.EqualFold(previous.Source, "github:"+repo) {
-		return CatalogEntry{}, fmt.Errorf("%s now points to github:%s; the lock records %s", id, repo, previous.Source)
+		return CatalogDetail{}, fmt.Errorf("%s now points to github:%s; the lock records %s", id, repo, previous.Source)
 	}
 	version, commit, err := c.GitHub.ComponentTag(ctx, repo, name, exact, constraints)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
-	q := url.Values{"version": {version}, "commit": {commit}, "install": {"1"}}
+	q := c.detailQuery()
+	q.Set("version", version)
+	q.Set("commit", commit)
+	q.Set("install", "1")
 	var proof personalComponent
 	err = c.Site.SiteDo(ctx, http.MethodGet, memberSources+"/"+repo+"/components/"+name+"?"+q.Encode(), nil, &proof)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if proof.ID != id || proof.Version != version || !proof.Added || proof.Commit != commit || !gamecontract.RelativePath(proof.Dir) {
-		return CatalogEntry{}, fmt.Errorf("the account source did not authorize installation of %s@%s at commit %s", id, version, commit)
+		return CatalogDetail{}, fmt.Errorf("the account source did not authorize installation of %s@%s at commit %s", id, version, commit)
 	}
 	data, err := c.GitHub.File(ctx, repo, commit, SourceFile, IndexLimit)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if err := gamecontract.Validate("hearthroom-source", data); err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	var source Source
 	if err := json.Unmarshal(data, &source); err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if source.Name != namespace || !slices.Contains(source.Components, proof.Dir) {
-		return CatalogEntry{}, fmt.Errorf("%s@%s is not declared by the tagged source", id, version)
+		return CatalogDetail{}, fmt.Errorf("%s@%s is not declared by the tagged source", id, version)
 	}
 	raw, err := c.GitHub.File(ctx, repo, commit, proof.Dir+"/"+ComponentFile, IndexLimit)
 	if err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if !sameObject(raw, proof.Manifest) {
-		return CatalogEntry{}, fmt.Errorf("%s@%s: tagged component differs from the authorized manifest", id, version)
+		return CatalogDetail{}, fmt.Errorf("%s@%s: tagged component differs from the authorized manifest", id, version)
 	}
 	var manifest Manifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	license := manifest.License
 	if license == "" {
 		license = source.License
 	}
 	if err := checkLicense("", license); err != nil {
-		return CatalogEntry{}, err
+		return CatalogDetail{}, err
 	}
 	if manifest.Rating != proof.Rating || license != proof.License {
-		return CatalogEntry{}, fmt.Errorf("%s@%s: tagged rating or license differs from the authorized component", id, version)
+		return CatalogDetail{}, fmt.Errorf("%s@%s: tagged rating or license differs from the authorized component", id, version)
 	}
-	return CatalogEntry{ID: id, Source: "github:" + repo, Version: version, Directory: proof.Dir,
-		Commit: commit, Rating: proof.Rating, License: proof.License, ManifestSHA256: digest(raw), Manifest: raw}, nil
+	detail := proof.catalogDetail(repo)
+	detail.ManifestSHA256, detail.Manifest = digest(raw), raw
+	return detail, nil
 }
 
 func (c Catalog) personalPage(ctx context.Context, source AccountSource, query url.Values) (CatalogPage, error) {
@@ -189,14 +211,10 @@ func (c Catalog) personalPage(ctx context.Context, source AccountSource, query u
 	}
 	path := memberSources + "/" + repo + "/components?" + params.Encode()
 	var result struct {
-		Items []struct {
-			personalComponent
-			Title   json.RawMessage `json:"title"`
-			Summary json.RawMessage `json:"summary"`
-		} `json:"items"`
-		Limit   int  `json:"limit"`
-		Offset  int  `json:"offset"`
-		HasNext bool `json:"hasNext"`
+		Items   []personalComponent `json:"items"`
+		Limit   int                 `json:"limit"`
+		Offset  int                 `json:"offset"`
+		HasNext bool                `json:"hasNext"`
 	}
 	if err := c.Site.SiteDo(ctx, http.MethodGet, path, nil, &result); err != nil {
 		return page, err

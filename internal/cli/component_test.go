@@ -3,11 +3,14 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/hearthroom/cli/internal/auth"
 	"github.com/hearthroom/cli/internal/output"
 )
 
@@ -69,5 +72,55 @@ func TestComponentPackChecksFilesAndIndex(t *testing.T) {
 	}
 	if !bytes.Equal(beforeManifest, read(manifest)) || !bytes.Equal(beforeIndex, read(index)) {
 		t.Fatal("pack --check changed committed metadata")
+	}
+}
+
+func TestComponentShowLocalizedReadme(t *testing.T) {
+	for _, tc := range []struct {
+		name, ref, lang, path, query, body string
+		readme, actual                     any
+	}{
+		{"old version", "official/demo@1.0.0", "ja", "/v1/components/official/demo", "lang=ja&version=1.0.0",
+			`{"id":"official/demo","version":"1.0.0","title":"Demo","summary":"Guide","readme":"# 使い方\n","readmeLang":"ja"}`, "# 使い方\n", "ja"},
+		{"default", "community/demo", "ko", "/v1/components/community/demo", "lang=ko",
+			`{"id":"community/demo","title":"Demo","summary":"Guide","readme":"# Default","readmeLang":"default"}`, "# Default", "default"},
+		{"legacy", "official/demo", "", "/v1/components/official/demo", "",
+			`{"id":"official/demo","title":"Demo","summary":"Guide"}`, nil, nil},
+		{"other source", "tools/demo", "en", "/v1/me/component-sources/example/tools/components/demo", "lang=en",
+			`{"id":"tools/demo","added":true,"commit":"1111111111111111111111111111111111111111","title":"Demo","summary":"Guide","readme":"# Guide","readmeLang":"en"}`, "# Guide", "en"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := authTestEnv(t)
+			t.Setenv(auth.EnvToken, "fixture")
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/v1/me/component-sources" {
+					w.Write([]byte(`{"items":[{"owner":"example","repo":"tools","name":"tools"}]}`))
+					return
+				}
+				if r.URL.Path != tc.path || r.URL.RawQuery != tc.query || r.Method != "GET" {
+					t.Errorf("unexpected request %s %s", r.Method, r.URL)
+				}
+				w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			args := []string{"--config-dir", cfg, "--site", srv.URL, "--json", "component", "show", tc.ref}
+			if tc.lang != "" {
+				args = append(args, "--lang", tc.lang)
+			}
+			out, _, err := runCLI(t, args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(out), &got); err != nil {
+				t.Fatal(err)
+			}
+			for key, want := range map[string]any{"readme": tc.readme, "readmeLang": tc.actual, "title": "Demo", "summary": "Guide"} {
+				if v, ok := got[key]; !ok || v != want {
+					t.Errorf("%s: got %v (present %v), want %v", key, v, ok, want)
+				}
+			}
+		})
 	}
 }

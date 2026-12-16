@@ -38,6 +38,7 @@ func TestPersonalInstallUsesAccountAndTaggedCommit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := tc.owner + "/game-tools"
 			var downloaded int
+			var wantLang string
 			client := api.New("https://provider.test", "https://site.test", "fixture", func(context.Context) (string, error) {
 				return tc.token, nil
 			})
@@ -54,10 +55,10 @@ func TestPersonalInstallUsesAccountAndTaggedCommit(t *testing.T) {
 						body = fmt.Sprintf(`{"items":[{"owner":%q,"repo":"game-tools","name":"demo-tools"}],"max":20}`, tc.owner)
 					case "/v1/me/component-sources/" + repo + "/components/doors":
 						q := req.URL.Query()
-						if q.Get("commit") != commit || q.Get("install") != "1" || q.Get("version") != version {
+						if q.Get("lang") != wantLang || q.Get("commit") != commit || q.Get("install") != "1" || q.Get("version") != version {
 							t.Fatalf("unexpected install proof: %v", q)
 						}
-						body = fmt.Sprintf(`{"id":%q,"version":%q,"dir":"components/doors","commit":%q,"added":true,"rating":"G","license":"MIT","manifest":%s}`, id, version, commit, manifest)
+						body = fmt.Sprintf(`{"id":%q,"version":%q,"dir":"components/doors","commit":%q,"added":true,"rating":"G","license":"MIT","readme":"# Doors","readmeLang":"default","manifest":%s}`, id, version, commit, manifest)
 						if tc.status != 200 {
 							status = tc.status
 							body = fmt.Sprintf(`{"error":%q}`, tc.code)
@@ -100,6 +101,12 @@ func TestPersonalInstallUsesAccountAndTaggedCommit(t *testing.T) {
 			}
 			if err != nil || len(packages) != 1 || packages[0].Lock.Source != "github:"+repo || packages[0].Lock.Commit != commit {
 				t.Fatalf("unexpected install plan: %+v, %v", packages, err)
+			}
+			wantLang = "zh-Hans"
+			catalog.Lang = wantLang
+			detail, err := catalog.LookupPersonal(t.Context(), id, version, nil, nil)
+			if err != nil || detail.Readme == nil || *detail.Readme != "# Doors" || detail.ReadmeLang == nil || *detail.ReadmeLang != "default" || detail.Commit != commit {
+				t.Fatalf("wrong tagged README: %+v, %v", detail, err)
 			}
 			dir := t.TempDir()
 			if err := Install(dir, lock, packages); err != nil {

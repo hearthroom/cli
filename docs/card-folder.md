@@ -827,6 +827,6 @@ const { openingSource } = await sdk.workshop.list()
 
 ## Game cards
 
-Sandbox game cards can declare `game` and `hosting` in `card.json`.
-Keep component pins in `hearthroom.lock.json` and game asset digests in
+Classic and sandbox cards can declare `game` in `card.json`. A reviewer confirms game listings.
+For a sandbox game, configure `hosting` in `card.json` and keep component pins in `hearthroom.lock.json` and game asset digests in
 `assets/manifest.json`. See [Game cards with Hearthroom CLI](game.md).

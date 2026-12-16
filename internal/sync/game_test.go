@@ -14,6 +14,7 @@ import (
 
 	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/card"
+	"github.com/hearthroom/cli/internal/game"
 )
 
 type gameRoundTrip func(*http.Request) (*http.Response, error)
@@ -63,13 +64,17 @@ func TestGameTrialWritesGameAfterCardCapabilities(t *testing.T) {
 				Version     int `json:"version"`
 				GameVersion int `json:"gameContractVersion"`
 				Game        struct {
-					Tags []int `json:"tags"`
+					Tags        []int           `json:"tags"`
+					PromoImages json.RawMessage `json:"promoImages"`
 				} `json:"game"`
 				Lock    json.RawMessage `json:"componentLock"`
 				Hosting json.RawMessage `json:"hosting"`
 			}
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
 				t.Fatal(err)
+			}
+			if len(body.Game.PromoImages) != 0 {
+				t.Errorf("omitted images must not send promoImages: %s", body.Game.PromoImages)
 			}
 			if body.Version != 6 || body.GameVersion != 2 || !reflect.DeepEqual(body.Game.Tags, []int{21, 19}) {
 				t.Fatalf("unexpected declaration: %+v", body)
@@ -85,5 +90,116 @@ func TestGameTrialWritesGameAfterCardCapabilities(t *testing.T) {
 	}
 	if !reflect.DeepEqual(steps, []string{"card", "read", "game"}) || f.State.GameContractVersion != 2 {
 		t.Fatalf("steps: %v, state: %+v", steps, f.State)
+	}
+}
+
+func TestClassicGameResubmitPreservesImages(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"card.json":            `{"formatVersion":1,"name":"Story","language":"en","game":{"engine":"none","howToPlay":"Choose.","tags":[19]}}`,
+		"definition.md":        "A story",
+		"rules.json":           `{"pageMode":"classic","rules":[]}`,
+		"hearthroom.lock.json": "broken",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f, err := card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := api.New("https://provider.test", "", "fixture", func(context.Context) (string, error) { return "test", nil })
+	const prior = "https://media.example.test/old.png"
+	const next = "https://media.example.test/new.png"
+	current := `{"version":2,"pageMode":"classic","rules":[],"gameDraft":{"promoImages":["` + prior + `"]}}`
+	var writes int
+	client.HTTP = &http.Client{Transport: gameRoundTrip(func(req *http.Request) (*http.Response, error) {
+		var response string
+		switch {
+		case req.Method == "PUT" && strings.HasPrefix(req.URL.Path, "/open/v1/trial-cards/"):
+			response = `{"roleId":"role-fixture","created":true}`
+		case req.Method == "GET" && req.URL.Path == "/open/v1/role/author-asset":
+			response = current
+		case req.Method == "PUT" && req.URL.Path == "/open/v1/role/role-fixture/author-asset":
+			writes++
+			var body map[string]json.RawMessage
+			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if body["componentLock"] != nil || body["hosting"] != nil || string(body["pageMode"]) != `"classic"` {
+				t.Fatal("classic declaration changed sandbox metadata or page mode")
+			}
+			var declaration map[string]json.RawMessage
+			if err := json.Unmarshal(body["game"], &declaration); err != nil {
+				t.Fatal(err)
+			}
+			switch writes {
+			case 1:
+				if string(declaration["engine"]) != `"none"` || string(declaration["tags"]) != "[19]" || string(body["gameContractVersion"]) != "2" {
+					t.Fatal("missing game declaration")
+				}
+				if _, ok := declaration["promoImages"]; ok {
+					t.Fatal("must omit promoImages on resubmission")
+				}
+				declaration["promoImages"] = json.RawMessage(`["` + prior + `"]`)
+			case 2:
+				if string(declaration["promoImages"]) != `["`+next+`"]` {
+					t.Fatalf("expected explicit image replacement, got %s", declaration["promoImages"])
+				}
+			case 3:
+				if string(body["game"]) != "null" {
+					t.Fatal("withdrawal must send game:null")
+				}
+			default:
+				t.Fatal("unexpected write")
+			}
+			saved, err := json.Marshal(declaration)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current = fmt.Sprintf(`{"version":%d,"pageMode":"classic","rules":[],"gameContractVersion":2,"game":%s}`, 2+writes, saved)
+			response = current
+		default:
+			t.Fatalf("unexpected request %s %s", req.Method, req.URL.Path)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})}
+	if _, err = Push(t.Context(), client, f, PushOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if writes != 1 {
+		t.Fatal("missing game submission")
+	}
+	meta, findings := game.Check(f, false)
+	if len(findings) != 0 {
+		t.Fatal(findings)
+	}
+	save := func(want bool) {
+		t.Helper()
+		changed, err := saveGameAuthoring(t.Context(), client, f, "role-fixture", PushOptions{game: meta})
+		if err != nil || changed != want {
+			t.Fatalf("changed=%t want %t: %v", changed, want, err)
+		}
+	}
+	save(false)
+	file := filepath.Join(dir, "cover.png")
+	if err := os.WriteFile(file, []byte("\x89PNG\r\n\x1a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hash, err := card.FileDigest(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.State.GameAssets = map[string]card.Asset{"game/cover.png": {SHA256: hash, URL: next}}
+	meta.Game.PromoImages = []string{"cover.png"}
+	save(true)
+	save(false)
+	meta.Game = nil
+	meta.ClearGame = true
+	meta.ContractVersion = 0
+	save(true)
+	if writes != 3 {
+		t.Fatalf("unexpected changes: %d", writes)
 	}
 }

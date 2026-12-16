@@ -1,6 +1,28 @@
 # Game cards with Hearthroom CLI
 
-Use a sandbox card for game authoring. Start with the counter template, then edit the game definition and the reviewer instructions.
+You can submit a classic or sandbox card as a game. A reviewer decides whether to list it in Games. You can use your own engine or submit without an engine, components, card tools, contexts or variables.
+
+## Submit an existing card
+
+Add a `game` field to `card.json`. For example, a card without an engine can use this declaration.
+
+```json
+{
+  "game": {
+    "engine": "none",
+    "howToPlay": "Choose a destination on the map.",
+    "tags": [19]
+  }
+}
+```
+
+Run `hearthroom game check my-game`, then push the changes to a card you own. Once the card meets the usual publication requirements, use `hearthroom card submit my-game` to submit the last pushed version for review. A trial card must first be saved as an owned card with `hearthroom card push --create my-game`.
+
+Classic cards keep their page mode. The CLI checks the declaration, tags and promotion images without checking or publishing a sandbox component lock or asset bundle.
+
+## Start from a sandbox template
+
+To use the counter template, run the following commands.
 
 ```sh
 hearthroom game init my-game --engine dom
@@ -13,7 +35,7 @@ The starter includes a local game definition, a launch rule, a context preset an
 
 Set the card topic using the existing `card.json` tags and choose 1–20 distinct IDs for `game.tags`. The authored order is preserved. This build pins the shared catalog and schemas at the revision in [internal/gamecontract/REVISION](../internal/gamecontract/REVISION). The ID catalog is [internal/game/game-tags.json](../internal/game/game-tags.json).
 
-`game.promoImages` optionally lists one to eight card-relative PNG, JPEG or WebP files, each up to 2 MiB. Push uploads promotion images to your media library for both hosting options.
+`game.promoImages` optionally lists one to eight card-relative PNG, JPEG or WebP files, each up to 2 MiB. Push uploads promotion images to your media library for both hosting options. Omit `promoImages` to keep the current images. To withdraw the game declaration, set `"game": null` and push. When you submit again, omit `promoImages` to reuse the saved images in order, or supply a new list to replace them.
 
 ## Hosting
 

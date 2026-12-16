@@ -3,7 +3,6 @@
 package game
 
 import (
-	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -41,6 +40,8 @@ type Finding struct {
 func (f Finding) Error() string { return fmt.Sprintf("%s [%s]: %s", f.Path, f.Code, f.Message) }
 
 type Authoring struct {
+	// DeclarationOnly keeps non-sandbox submissions independent of the sandbox bundle.
+	DeclarationOnly bool
 	Game            *Declaration
 	ClearGame       bool
 	ContractVersion int
@@ -130,6 +131,15 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 			meta.ContractVersion = 2
 		}
 	}
+	if meta.Game != nil {
+		checkDeclaration(folder.Dir, meta.Game, add)
+	}
+	if hasGame && (folder.Rules == nil || folder.Rules.PageMode != "sandbox") {
+		meta.DeclarationOnly = true
+		meta.HasLock = false
+		meta.Hosting = nil
+		return meta, findings
+	}
 	meta.Lock, err = component.LoadLock(folder.Dir)
 	if err == nil && meta.HasLock {
 		err = component.VerifyLock(folder.Dir, meta.Lock)
@@ -167,36 +177,26 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 	if meta.Hosting != nil && meta.Hosting.GitHub != nil && !gamecontract.RelativePath(meta.Hosting.GitHub.Root) {
 		add("card.json/hosting/github/root", "HOSTING_ROOT", "Use a portable repository-relative directory.")
 	}
-	if meta.Game == nil {
-		return meta, findings
-	}
+	return meta, findings
+}
 
-	if folder.Rules == nil || folder.Rules.PageMode != "sandbox" {
-		add("rules.json/pageMode", "GAME_REQUIRES_SANDBOX", "Set the page mode to sandbox.")
-	}
-	noTools := len(folder.Manifest.Tools) == 0 || bytes.Equal(bytes.TrimSpace(folder.Manifest.Tools), []byte("[]")) ||
-		bytes.Equal(bytes.TrimSpace(folder.Manifest.Tools), []byte("null"))
-	if len(meta.Lock.Components) == 0 && len(folder.Contexts) == 0 &&
-		(folder.Variables == nil || folder.Variables.Empty) && noTools {
-		add("card.json/game", "GAME_CAPABILITY_REQUIRED", "Add a locked component, card tool, context or card variable.")
-	}
-	for i, id := range meta.Game.Tags {
+func checkDeclaration(dir string, declaration *Declaration, add func(string, string, string)) {
+	for i, id := range declaration.Tags {
 		if !knownTags[id] {
 			add(fmt.Sprintf("card.json/game/tags/%d", i), "GAME_TAG_UNKNOWN", fmt.Sprintf("Tag ID %d is not in the pinned game tag list.", id))
 		}
 	}
-	root, err := os.OpenRoot(folder.Dir)
+	root, err := os.OpenRoot(dir)
 	if err != nil {
 		add("card.json/game/promoImages", "GAME_IMAGE_UNREADABLE", err.Error())
-		return meta, findings
+		return
 	}
 	defer root.Close()
-	for _, file := range meta.Game.PromoImages {
+	for _, file := range declaration.PromoImages {
 		if err := checkPromo(root, file); err != nil {
 			add(file, "GAME_IMAGE_INVALID", err.Error())
 		}
 	}
-	return meta, findings
 }
 
 func checkPromo(root *os.Root, path string) error {

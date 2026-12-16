@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/hearthroom/cli/internal/auth"
+	"github.com/hearthroom/cli/internal/card"
 	"github.com/hearthroom/cli/internal/output"
 )
 
@@ -79,5 +80,71 @@ func TestGameCheckReportsOversizedLiteralSave(t *testing.T) {
 	cmd.SetArgs([]string{"--config-dir", t.TempDir(), "--json", "game", "check", dir})
 	if err := cmd.Execute(); err == nil || !bytes.Contains(stdout.Bytes(), []byte("GAME_SAVE_BUDGET")) {
 		t.Fatalf("oversized save accepted: %s, %v", stdout.String(), err)
+	}
+}
+
+func TestGameCheckDeclarationOnly(t *testing.T) {
+	for _, mode := range []string{"classic", "", "immersive", "sandbox"} {
+		t.Run("page="+mode, func(t *testing.T) {
+			cfg := authTestEnv(t)
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "definition.md"), "A story")
+			if mode != "" {
+				writeFile(t, filepath.Join(dir, "rules.json"), `{"pageMode":"`+mode+`","rules":[]}`)
+			}
+			check := func(tags, images string, codes ...string) {
+				t.Helper()
+				writeFile(t, filepath.Join(dir, "card.json"), `{"formatVersion":1,"name":"Story","game":{"engine":"none","howToPlay":"Pick a path.","tags":`+tags+images+`}}`)
+				out, _, err := runCLI(t, "--config-dir", cfg, "game", "check", dir, "--json")
+				var result struct {
+					OK       bool
+					Findings []struct{ Code string }
+				}
+				if json.Unmarshal([]byte(out), &result) != nil || result.OK != (len(codes) == 0) || (err == nil) != result.OK || len(result.Findings) != len(codes) {
+					t.Fatalf("expected %v: %s %v", codes, out, err)
+				}
+				for i, code := range codes {
+					if result.Findings[i].Code != code {
+						t.Fatalf("expected %v: %s", codes, out)
+					}
+				}
+			}
+			check("[19]", "")
+			check("[99999999]", `,"promoImages":["missing.png"]`, "GAME_TAG_UNKNOWN", "GAME_IMAGE_INVALID")
+			writeFile(t, filepath.Join(dir, "hearthroom.lock.json"), "broken")
+			if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(dir, "assets", "game.mjs"), `fetch("https://other.example.test/path")`)
+			if mode == "sandbox" {
+				check("[19]", "", "COMPONENT_LOCK_INVALID", "GAME_SANDBOX_HOST")
+			} else {
+				check("[19]", "")
+			}
+		})
+	}
+}
+
+func TestSubmitClassicGame(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	site := &ratingSite{}
+	srv := site.server(t)
+	dir := ratingFolder(t, card.State{Target: "owned", RoleID: "role-1"})
+	f, err := card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Rules = &card.Rules{PageMode: "classic", Rules: []card.DisplayRule{}}
+	f.Manifest.Extra = map[string]any{"game": map[string]any{"engine": "none", "howToPlay": "Choose.", "tags": []int{19}}}
+	if err = f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	if err = card.WriteRating(dir, &card.Rating{Answers: card.RatingAnswers{Version: 1, Other: "other.none"}}); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := runCLI(t, "card", "submit", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg, "--json")
+	if err != nil || len(site.submits) != 1 || !strings.Contains(out, `"submissionStatus": "pending"`) {
+		t.Fatalf("submit: %s %v", out, err)
 	}
 }

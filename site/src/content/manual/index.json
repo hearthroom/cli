@@ -629,7 +629,6 @@
       "review/author-cards",
       "review/author-note",
       "review/card",
-      "review/game",
       "review/new",
       "review/originality",
       "review/queue",
@@ -695,28 +694,6 @@
     "command": "hearthroom review card restore",
     "short": "Restore a card from reviewer deletion before it expires",
     "parent": "review/card"
-  },
-  {
-    "slug": "review/game",
-    "command": "hearthroom review game",
-    "short": "Confirm or deny a game declaration after playing the submitted version",
-    "parent": "review",
-    "children": [
-      "review/game/queue",
-      "review/game/show"
-    ]
-  },
-  {
-    "slug": "review/game/queue",
-    "command": "hearthroom review game queue",
-    "short": "List game cards awaiting manual play review",
-    "parent": "review/game"
-  },
-  {
-    "slug": "review/game/show",
-    "command": "hearthroom review game show",
-    "short": "Read a game's version, generation and review status",
-    "parent": "review/game"
   },
   {
     "slug": "review/new",

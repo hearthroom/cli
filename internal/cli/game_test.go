@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -45,16 +44,15 @@ func TestGameCheckReportsUnknownTagAndAcceptsKnownTag(t *testing.T) {
 	}
 }
 
-func TestReviewGameDecisionUsesSignedInReviewerAndExplicitRevision(t *testing.T) {
+func TestReviewGameCommandIsGone(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
-	srv, got := reviewAIServer(t, 200, `{"status":"confirmed"}`)
-	args := []string{"review", "game", "100001", "--confirm", "--reason", "Verified a playable round", "--version-id", "version-1", "--generation", "generation-1"}
-	if _, _, err := runCLI(t, reviewAIArgs(srv, cfg, args...)...); err != nil {
-		t.Fatal(err)
+	srv, got := reviewAIServer(t, 200, `{}`)
+	out, _, _ := runCLI(t, reviewAIArgs(srv, cfg, "review", "game", "queue")...)
+	if strings.Contains(out, "\n  game ") {
+		t.Fatalf("review game should no longer exist: game submissions are decided with the card\n%s", out)
 	}
-	want := map[string]any{"action": "confirm", "reason": "Verified a playable round", "versionId": "version-1", "generation": "generation-1"}
-	if len(*got) != 1 || (*got)[0].method != "POST" || (*got)[0].path != "/v1/review/games/100001" || !reflect.DeepEqual((*got)[0].body, want) {
+	if len(*got) != 0 {
 		t.Fatalf("requests = %+v", *got)
 	}
 }
@@ -148,17 +146,5 @@ func TestSubmitClassicGame(t *testing.T) {
 	out, _, err := runCLI(t, "card", "submit", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg, "--json")
 	if err != nil || len(site.submits) != 1 || !strings.Contains(out, `"submissionStatus": "pending"`) {
 		t.Fatalf("submit: %s %v", out, err)
-	}
-}
-
-func TestReviewGameOmitsLegacyInstructions(t *testing.T) {
-	cfg := authTestEnv(t)
-	t.Setenv(auth.EnvToken, "tok")
-	srv, _ := reviewAIServer(t, 200, `{"items":[{"cardId":"100001","generation":"g1","howToPlay":"Old instructions"}]}`)
-	for _, args := range [][]string{{"review", "game", "queue"}, {"review", "game", "show", "100001"}} {
-		out, _, err := runCLI(t, reviewAIArgs(srv, cfg, args...)...)
-		if err != nil || strings.Contains(out, "howToPlay") || strings.Contains(out, "Old instructions") || !strings.Contains(out, "g1") {
-			t.Fatalf("unexpected game review output: %s %v", out, err)
-		}
 	}
 }

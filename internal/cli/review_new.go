@@ -51,7 +51,7 @@ func newCardReviewPath(id, action string) string {
 }
 
 func (a *App) reviewNewDecision(verdict string) *cobra.Command {
-	var generation, note string
+	var generation, note, notGame string
 	var reasons []string
 	cmd := &cobra.Command{
 		Use:   verdict + " <submissionId>",
@@ -68,6 +68,12 @@ func (a *App) reviewNewDecision(verdict string) *cobra.Command {
 			if note != "" {
 				body["note"] = note
 			}
+			if cmd.Flags().Changed("not-game") {
+				if strings.TrimSpace(notGame) == "" {
+					return output.Exitf(2, "--not-game needs a reason the author can read")
+				}
+				body["gameSkipReason"] = notGame
+			}
 			return a.reviewNewCall(cmd, http.MethodPost, newCardReviewPath(args[0], "stamp")+"?lane=new", body)
 		},
 	}
@@ -80,6 +86,9 @@ func (a *App) reviewNewDecision(verdict string) *cobra.Command {
 		cmd.Flags().StringVar(&note, "note", "", "explanation visible to the author")
 	} else {
 		cmd.Short = "Approve the claimed new card"
+		cmd.Long = "Approve the claimed new card. If the submission has a game field, approving also lists the card in Games; " +
+			"use --not-game to publish the card without listing it."
+		cmd.Flags().StringVar(&notGame, "not-game", "", "publish the card but leave it out of Games; the reason is shown to the author")
 	}
 	return cmd
 }

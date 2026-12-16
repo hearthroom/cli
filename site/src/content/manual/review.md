@@ -24,7 +24,6 @@ Every command prints the server's JSON response.
 - [`hearthroom review author-cards`](/manual/review/author-cards/) — List the author's other cards and how much of this setting each one shares
 - [`hearthroom review author-note`](/manual/review/author-note/) — Read or replace your private note on the submission's author
 - [`hearthroom review card`](/manual/review/card/) — Read the version of a card that is live now
-- [`hearthroom review game`](/manual/review/game/) — Confirm or deny a game declaration after playing the submitted version
 - [`hearthroom review new`](/manual/review/new/) — Review first submissions with a signed-in reviewer account
 - [`hearthroom review originality`](/manual/review/originality/) — List other authors' cards whose setting overlaps this submission, with the overlapping text
 - [`hearthroom review queue`](/manual/review/queue/) — List review submissions

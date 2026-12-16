@@ -67,6 +67,35 @@ func Validate(name string, data []byte) error {
 	return schema.Validate(doc)
 }
 
+var componentKinds = sync.OnceValue(func() []string {
+	b, err := schemas.ReadFile("schemas/shared.schema.json")
+	if err != nil {
+		return nil
+	}
+	var shared struct {
+		Definitions struct {
+			ComponentKind struct {
+				Enum []string `json:"enum"`
+			} `json:"componentKind"`
+		} `json:"definitions"`
+	}
+	if json.Unmarshal(b, &shared) != nil {
+		return nil
+	}
+	return shared.Definitions.ComponentKind.Enum
+})
+
+// KnownComponentKind reports whether this build's pinned contract has the
+// component kind. Later contract revisions may add kinds.
+func KnownComponentKind(kind string) bool {
+	for _, known := range componentKinds() {
+		if known == kind {
+			return true
+		}
+	}
+	return false
+}
+
 // RelativePath keeps manifest paths portable across all supported platforms.
 func RelativePath(name string) bool {
 	return fs.ValidPath(name) && name != "." && !strings.ContainsAny(name, "\\:\x00")

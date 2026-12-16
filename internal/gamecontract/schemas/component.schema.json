@@ -214,7 +214,8 @@
             "enum": [
               "core",
               "engine-adapter",
-              "ui"
+              "ui",
+              "library"
             ]
           }
         }

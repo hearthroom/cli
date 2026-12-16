@@ -270,7 +270,8 @@
         "engine-adapter",
         "ui",
         "template",
-        "asset-pack"
+        "asset-pack",
+        "library"
       ]
     },
     "keywords": {

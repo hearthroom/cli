@@ -458,7 +458,25 @@ func (c Catalog) Restore(ctx context.Context, item Locked) (Package, error) {
 	return Package{}, fmt.Errorf("%s: no source manifest at %s matches the lock", item.ID, item.Commit)
 }
 
+// validateFetchedComponent checks a manifest fetched for installation. When
+// the manifest is refused and its kind is one this build does not know, a
+// newer contract has probably added it, so the user is asked to upgrade.
 func validateFetchedComponent(raw []byte, id string) error {
+	err := validateComponentManifest(raw, id)
+	if err == nil {
+		return nil
+	}
+	var head struct {
+		Kind json.RawMessage `json:"kind"`
+	}
+	var kind string
+	if json.Unmarshal(raw, &head) == nil && json.Unmarshal(head.Kind, &kind) == nil && kind != "" && !gamecontract.KnownComponentKind(kind) {
+		return fmt.Errorf("component kind %q is newer than this build supports; run `hearthroom upgrade` and try again", kind)
+	}
+	return err
+}
+
+func validateComponentManifest(raw []byte, id string) error {
 	err := gamecontract.Validate("component", raw)
 	if err == nil || !strings.HasPrefix(id, "gh/") {
 		return err

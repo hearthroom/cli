@@ -167,7 +167,7 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 			pinned = old.Version
 		}
 	}
-	var item CatalogEntry
+	var item CatalogDetail
 	var err error
 	if Curated(id) {
 		item, err = p.Lookup(ctx, id, pinned, constraints)
@@ -183,7 +183,7 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 	if old != nil && old.Version == item.Version && (old.Commit != item.Commit || old.ManifestSHA256 != item.ManifestSHA256) {
 		return fmt.Errorf("%s@%s changed since it was locked; install a new version", id, item.Version)
 	}
-	pkg, err := p.fetch(ctx, item)
+	pkg, err := p.fetch(ctx, item.CatalogEntry)
 	if err != nil {
 		return err
 	}

@@ -187,7 +187,7 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		}
 		return nil, errors.Join(errs...)
 	}
-	if opts.game.Game != nil || opts.game.ClearGame || opts.game.Hosting != nil || opts.game.HasLock {
+	if !opts.game.DeclarationOnly && (opts.game.Game != nil || opts.game.ClearGame || opts.game.Hosting != nil || opts.game.HasLock) {
 		if err := game.CheckAssetManifest(f.Dir); err != nil {
 			return nil, fmt.Errorf("verify game asset manifest: %w", err)
 		}

@@ -1,6 +1,28 @@
 # Game cards with Hearthroom CLI
 
-Use a sandbox card for game authoring. Start with the counter template, then edit the game definition and the reviewer instructions.
+You can submit a classic or sandbox card as a game. A reviewer decides whether to list it in Games. You can use your own engine or submit without an engine, components, card tools, contexts or variables.
+
+## Submit an existing card
+
+Add a `game` field to `card.json`. For example, a card without an engine can use this declaration.
+
+```json
+{
+  "game": {
+    "engine": "none",
+    "howToPlay": "Choose a destination on the map.",
+    "tags": [19]
+  }
+}
+```
+
+Run `hearthroom game check my-game`, then push the changes to a card you own. Once the card meets the usual publication requirements, use `hearthroom card submit my-game` to submit the last pushed version for review. A trial card must first be saved as an owned card with `hearthroom card push --create my-game`.
+
+Classic cards keep their page mode. The CLI checks the declaration, tags and promotion images without checking or publishing a sandbox component lock or asset bundle.
+
+## Start from a sandbox template
+
+To use the counter template, run the following commands.
 
 ```sh
 hearthroom game init my-game --engine dom
@@ -13,7 +35,7 @@ The starter includes a local game definition, a launch rule, a context preset an
 
 Set the card topic using the existing `card.json` tags and choose 1–20 distinct IDs for `game.tags`. The authored order is preserved. This build pins the shared catalog and schemas at the revision in [internal/gamecontract/REVISION](../internal/gamecontract/REVISION). The ID catalog is [internal/game/game-tags.json](../internal/game/game-tags.json).
 
-`game.promoImages` optionally lists one to eight card-relative PNG, JPEG or WebP files, each up to 2 MiB. Push uploads promotion images to your media library for both hosting options.
+`game.promoImages` optionally lists one to eight card-relative PNG, JPEG or WebP files, each up to 2 MiB. Push uploads promotion images to your media library for both hosting options. Omit `promoImages` to keep the current images. To withdraw the game declaration, set `"game": null` and push. When you submit again, omit `promoImages` to reuse the saved images in order, or supply a new list to replace them.
 
 ## Hosting
 
@@ -29,6 +51,7 @@ Push compares the files to the pinned commit before requesting a signed URL for 
 
 ```sh
 hearthroom component search --source official
+hearthroom component show official/game-core --lang ja --json
 hearthroom component add official/game-core --dir my-game
 hearthroom component verify my-game
 hearthroom component update --dir my-game
@@ -45,6 +68,10 @@ hearthroom component source rm github:owner/repo
 Other sources install from published tags of the form `name@version`. Install checks the selected commit and every packaged file before writing the component lock. An update checks that the current source repository still matches the repository in the lock.
 
 Source authors run `component pack` to refresh file sizes, digests and the source index. It prints the source page link. The source reader supports `README.md` and `README.<language>.md` at the source root and within each component directory. Keep each file within 64 KiB.
+
+Use `component show <id>[@version] --lang <language> --json` to read a component’s title, summary and Markdown instructions. Choose `zh-Hant`, `zh-Hans`, `en`, `ja` or `ko`. Without `--lang`, the site defaults to `zh-Hant`. A missing title or summary translation falls back to English.
+
+For the selected version, the site looks for `README.<language>.md` in the component directory, then `README.md`. The JSON field `readme` contains the Markdown. `readmeLang` identifies the file selected by the site, either a language code or `default` for `README.md`. Both fields are null when no README is available. Older sites may return Markdown without a language code.
 
 To open a pull request, follow the target source's contribution notes and run `component submit --to official` or `component submit --to community`. The command reports the pull request URL and the metadata it regenerated.
 

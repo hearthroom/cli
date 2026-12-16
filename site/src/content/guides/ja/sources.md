@@ -48,7 +48,7 @@ hearthroom component source rm github:owner/repo
 
    `name` はソースの短い名前で、小文字の英字、数字、ハイフンからなる 2–32 文字です。`license` は、コンポーネントが独自のライセンスを指定していない場合に適用される SPDX ID です。`components` には各コンポーネントのフォルダを 200 個まで列挙します。
 
-2. 各コンポーネントのフォルダに `component.json` を置きます。`id` は `<source name>/<component name>` です。そのほか、セマンティックバージョニングに従った `version`、`kind`（`core`、`engine-adapter`、`ui`、`template`、`asset-pack` のいずれか）、`engine`（`phaser`、`three`、`dom`、`none` のいずれか）、少なくとも `zh-Hant` と `en` で書いた `title` と `summary`、`rating`、`entry` ファイル、`requires` と `provides` のリスト、AI エージェント向けの `agentGuide` ファイルを記述します。すべての項目は[コンポーネントのスキーマ](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)にあり、`authors`、`cover`、`saveVersion` も必須です。
+2. 各コンポーネントのフォルダに `component.json` を置きます。`id` は `<source name>/<component name>` です。そのほか、セマンティックバージョニングに従った `version`、`kind`（`core`、`engine-adapter`、`ui`、`library`、`template`、`asset-pack` のいずれか。カードのスクリプトから呼び出す、画面を持たない機能は `library`）、`engine`（`phaser`、`three`、`dom`、`none` のいずれか）、少なくとも `zh-Hant` と `en` で書いた `title` と `summary`、`rating`、`entry` ファイル、`requires` と `provides` のリスト、AI エージェント向けの `agentGuide` ファイルを記述します。すべての項目は[コンポーネントのスキーマ](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)にあり、`authors`、`cover`、`saveVersion` も必須です。
 
 3. ソースページ用の `README.md` をルートに、コンポーネントページ用の `README.md` を各コンポーネントのフォルダに書きます。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md`、`README.ko.md` はその言語の訪問者に表示され、該当するものがなければ `README.md` が使われます。各ファイルは 64 KiB までです。サイトが表示するのは Markdown のみで、埋め込まれた HTML はテキストとして扱われます。相対リンクと相対パスの画像は、同じコミットの GitHub のアドレスに置き換えられます。ルートの README には、そのソースが何を受け入れ、どのように貢献できるかを書いてください。
 

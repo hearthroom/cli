@@ -48,6 +48,26 @@ it printed. Keep the same account, file and options so Arkolink can match the
 original request.
 
 
+## Hearthroom extension fields (`suki_*`)
+
+Put top-level `suki_*` fields beside `prompts` in a SillyTavern preset (or
+inside `data` for a version-1 prompt pack), and `suki_when` on individual
+authored entries in `prompts[]`.
+
+| Field | Placement | Type & default | Effect | Related macros |
+| --- | --- | --- | --- | --- |
+| `suki_response_slots` | Top-level (import) | `boolean`, `false` | Declares intent to expose player response preferences; compiled slots control the unlock | `{{writingStyleSlot}}`, `{{perspectiveSlot}}`, `{{lengthSlot}}`, `{{ruleSlot}}`, `{{turnInputInstructionSlot}}` |
+| `suki_tool_reply` | Top-level (import) | `boolean`, `false` | Starts import with `selection.toolReply: true` to request `submit_reply` delivery | `{{toolReplySlot}}` |
+| `suki_tool_reply_toggleable` | Top-level (import & native) | `boolean`, `false` | Lets players turn reply-tool delivery on or off per conversation; editable in the web preset editor | `{{toolReplySlot}}` |
+| `suki_takeover_last_user_message` | Top-level (import) | `boolean`, `false` | Omits the current player message from sent history when placed in an active tail entry | `{{lastUserMessage}}` |
+| `suki_material_roles` | Top-level (import) | `object`, omitted | Overrides roles for `personaDescription`, `charDescription`, `dialogueExamples`, `worldInfo`, `memory`, and `userHistory` | — |
+| `suki_cache_bust` | Top-level (import & native) | `"off"` \| `"on_retry"` \| `"always"`, `"off"` | Rotates the prompt prefix on Hearthroom-enabled Gemini routes | — |
+| `suki_cache_bust_toggleable` | Top-level (import & native) | `boolean`, `false` | Saved with the preset for future player toggle; author's mode applies during initial rollout | — |
+| `suki_when` | `prompts[]` entry (import & native) | `object`, omitted | Includes an enabled authored entry only on matching turns (see below) | — |
+
+See the [Hearthroom preset authoring reference](https://github.com/hearthroom/skills/blob/main/references/preset-authoring.md) for slot rules, material roles, reply-tool delivery, and macro behavior.
+
+
 ## Conditional prompt entries
 
 Add `suki_when` to an authored entry in `prompts[]` to include it only on

@@ -90,7 +90,7 @@ func (a *App) gameInit() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&opts.Engine, "engine", "dom", "game engine: dom, phaser or three")
+	cmd.Flags().StringVar(&opts.Engine, "engine", "dom", "game engine: dom, phaser, three or godot")
 	cmd.Flags().StringVar(&opts.Template, "template", "counter", "starter template")
 	cmd.Flags().StringVar(&opts.Language, "language", "en", "card content language")
 	cmd.Flags().StringVar(&method, "hosting", "library", "asset hosting: library or github")

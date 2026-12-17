@@ -21,6 +21,7 @@ var extensionTypes = map[string]string{
 	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
 	".js": "text/javascript", ".mjs": "text/javascript",
 	".wasm": "application/wasm",
+	".pck":  "application/x-godot-pck",
 	".json": "application/json",
 }
 

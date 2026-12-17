@@ -37,6 +37,7 @@
               "font",
               "script",
               "wasm",
+              "pck",
               "json"
             ]
           },

@@ -66,6 +66,7 @@
       "enum": [
         "phaser",
         "three",
+        "godot",
         "dom",
         "none"
       ]

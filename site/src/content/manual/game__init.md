@@ -18,7 +18,7 @@ hearthroom game init <dir> [flags]
 ## Options
 
 ```
-      --engine string     game engine: dom, phaser or three (default "dom")
+      --engine string     game engine: dom, phaser, three or godot (default "dom")
       --hosting string    asset hosting: library or github (default "library")
       --language string   card content language (default "en")
       --ref string        GitHub ref to pin on push (default "main")

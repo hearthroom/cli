@@ -12,7 +12,7 @@ title: ゲームカード
 hearthroom game init my-game --engine phaser
 ```
 
-`game init` は、小さな遊べるゲームが入った新しいフォルダを作成します。プレーンな Web ページなら `--engine dom`、2D なら `phaser`、3D なら `three` を選びます。フォルダの中身は次のとおりです。
+`game init` は、小さな遊べるゲームが入った新しいフォルダを作成します。プレーンな Web ページなら `--engine dom`、2D なら `phaser`、3D なら `three`、シングルスレッドの Godot 4 GDScript Web 出力なら `godot` を選びます。フォルダの中身は次のとおりです。
 
 - `card.json`：`game` 宣言とアセットのホスティング設定
 - `rules.json`：サンドボックスのページモードと、ゲームを読み込む起動ルール
@@ -34,7 +34,7 @@ hearthroom game init my-game --engine phaser
 }
 ```
 
-- `engine` には `dom`、`phaser`、`three`、`none` のいずれかを書きます。プレイヤーには表示されません。
+- `engine` には `dom`、`phaser`、`three`、`godot`、`none` のいずれかを書きます。プレイヤーには表示されません。
 - `tags` はゲームジャンル、`promoImages` はプロモ画像です。どちらも後述します。
 
 既存のカードをゲームとして投稿するには、その `card.json` に `game` 宣言を加えて push します。エンジンを使っていない場合は `"engine": "none"` と書きます。チャットページが従来のカードはそのままのモードで投稿でき、コンポーネント、カードツール、context、カード変数は必要ありません。このようなカードでは、`game check` と `card push` が検査するのはゲーム宣言、ジャンル、プロモ画像だけです。

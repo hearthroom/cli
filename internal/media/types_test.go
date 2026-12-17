@@ -57,6 +57,7 @@ func TestUploadDeclaresTypeFromExtension(t *testing.T) {
 		"app.js":       "text/javascript",
 		"mod.mjs":      "text/javascript",
 		"engine.wasm":  "application/wasm",
+		"game.pck":     "application/x-godot-pck",
 		"state.json":   "application/json",
 		"icon.svg":     "image/svg+xml",
 		"clip.mp4":     "video/mp4",

@@ -75,6 +75,22 @@ async function start() {
         onEvents: render,
       } });
       await adapter.mount(canvas, game);
+    } else if (config.engine === 'godot') {
+      const hasExport = manifest.assets['godot/game.js'] && manifest.assets['godot/game.wasm'] && manifest.assets['godot/game.pck'];
+      if (hasExport) {
+        const { createGodotAdapter } = await import(asset(config.adapter));
+        const files = {
+          loader: 'godot/game.js',
+          wasm: 'godot/game.wasm',
+          pck: 'godot/game.pck',
+          ...(manifest.assets['godot/game.audio.worklet.js'] ? { worklet: 'godot/game.audio.worklet.js' } : {}),
+          ...(manifest.assets['godot/game.audio.position.worklet.js'] ? { positionWorklet: 'godot/game.audio.position.worklet.js' } : {}),
+        };
+        adapter = createGodotAdapter({ sdk, files });
+        await adapter.mount(canvas, game);
+      } else {
+        canvas.hidden = true;
+      }
     } else {
       canvas.hidden = true;
     }

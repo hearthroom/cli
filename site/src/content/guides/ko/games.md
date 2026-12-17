@@ -12,7 +12,7 @@ title: 게임 카드
 hearthroom game init my-game --engine phaser
 ```
 
-`game init`은 작게나마 플레이할 수 있는 게임이 들어 있는 새 폴더를 만듭니다. 일반 웹 페이지라면 `--engine dom`, 2D라면 `phaser`, 3D라면 `three`를 고릅니다. 폴더에는 다음 파일이 들어 있습니다.
+`game init`은 작게나마 플레이할 수 있는 게임이 들어 있는 새 폴더를 만듭니다. 일반 웹 페이지라면 `--engine dom`, 2D라면 `phaser`, 3D라면 `three`, 싱글 스레드 Godot 4 GDScript 웹 내보내기라면 `godot`을 고릅니다. 폴더에는 다음 파일이 들어 있습니다.
 
 - `card.json`: `game` 선언과 에셋 호스팅 설정
 - `rules.json`: 샌드박스 페이지 모드와 게임을 불러오는 실행 규칙
@@ -34,7 +34,7 @@ hearthroom game init my-game --engine phaser
 }
 ```
 
-- `engine`에는 `dom`, `phaser`, `three`, `none` 중 하나를 적습니다. 플레이어에게는 보이지 않습니다.
+- `engine`에는 `dom`, `phaser`, `three`, `godot`, `none` 중 하나를 적습니다. 플레이어에게는 보이지 않습니다.
 - `tags`는 게임 장르, `promoImages`는 홍보 이미지입니다. 둘 다 아래에서 설명합니다.
 
 이미 있는 카드를 게임으로 제출하려면 그 카드의 `card.json`에 `game` 선언을 추가하고 push하십시오. 엔진을 쓰지 않는다면 `"engine": "none"`으로 적습니다. 채팅 페이지가 기존 모드인 카드는 그 모드를 그대로 유지하며, 컴포넌트, 카드 도구, context, 카드 변수가 필요하지 않습니다. 이런 카드에서는 `game check`와 `card push`가 게임 선언, 장르, 홍보 이미지만 검사합니다.

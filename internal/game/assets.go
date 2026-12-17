@@ -157,6 +157,8 @@ func assetKind(name string) string {
 		return "script"
 	case ".wasm":
 		return "wasm"
+	case ".pck":
+		return "pck"
 	case ".json":
 		return "json"
 	default:

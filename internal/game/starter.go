@@ -48,10 +48,10 @@ func Init(ctx context.Context, catalog component.Catalog, dir string, opts Start
 	refs := []string{"official/game-core"}
 	switch opts.Engine {
 	case "dom":
-	case "phaser", "three":
+	case "phaser", "three", "godot":
 		refs = append(refs, "official/engine-"+opts.Engine)
 	default:
-		return fmt.Errorf("select --engine dom, phaser or three")
+		return fmt.Errorf("select --engine dom, phaser, three or godot")
 	}
 	lock, packages, err := catalog.Plan(ctx, component.EmptyLock(), refs, false)
 	if err != nil {

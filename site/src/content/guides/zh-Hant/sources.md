@@ -48,7 +48,7 @@ hearthroom component source rm github:owner/repo
 
    `name` 是源的簡稱，由 2–32 個小寫英文字母、數字或連字號組成。`license` 是組件沒有自行指定授權時套用的 SPDX ID。`components` 列出每個組件資料夾，最多 200 個。
 
-2. 每個組件資料夾都要有一份 `component.json`。其中的 `id` 是 `<source name>/<component name>`，另外還有：語意化版本 `version`、類別 `kind`（`core`、`engine-adapter`、`ui`、`library`、`template` 或 `asset-pack`；給卡片程式呼叫、沒有自己畫面的功能用 `library`）、引擎 `engine`（`phaser`、`three`、`dom` 或 `none`）、至少包含 `zh-Hant` 和 `en` 的 `title` 與 `summary`、分級 `rating`、入口檔 `entry`、`requires` 與 `provides` 清單，以及給 AI Agent 看的 `agentGuide` 檔案。完整欄位請見[組件 schema](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)，其中必填的還有 `authors`、`cover` 與 `saveVersion`。
+2. 每個組件資料夾都要有一份 `component.json`。其中的 `id` 是 `<source name>/<component name>`，另外還有：語意化版本 `version`、類別 `kind`（`core`、`engine-adapter`、`ui`、`library`、`template` 或 `asset-pack`；給卡片程式呼叫、沒有自己畫面的功能用 `library`）、引擎 `engine`（`phaser`、`three`、`godot`、`dom` 或 `none`）、至少包含 `zh-Hant` 和 `en` 的 `title` 與 `summary`、分級 `rating`、入口檔 `entry`、`requires` 與 `provides` 清單，以及給 AI Agent 看的 `agentGuide` 檔案。完整欄位請見[組件 schema](https://github.com/hearthroom/components/blob/main/contracts/schemas/component.schema.json)，其中必填的還有 `authors`、`cover` 與 `saveVersion`。
 
 3. 在根目錄寫一份 `README.md` 作為源頁面，每個組件資料夾也各寫一份作為組件頁面。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md` 和 `README.ko.md` 會依訪客的語言顯示，沒有對應語言時改用 `README.md`。每個檔案上限 64 KiB。網站只顯示 Markdown，內嵌的 HTML 會當成純文字，相對連結與圖片會轉成同一個 commit 的 GitHub 網址。請在根目錄的 README 寫明這個源收錄什麼、要怎麼貢獻。
 

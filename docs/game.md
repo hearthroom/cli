@@ -78,7 +78,10 @@ To open a pull request, follow the target source's contribution notes and run `c
 
 Run `hearthroom game test my-game --log commands.json --replies tool-calls.json` with Node.js installed. The log can be a command array or an object with a string `seed` and a `commands` array. Each command has a `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`. The command runs the card's local game definition and returns the final state hash.
 
-
 ## Local preview
 
 Run `hearthroom game preview my-game` to render a full-page game card locally with a built-in synthetic SDK (offline, zero credits, no push required), capture phone (`390x844`, mobile touch emulated) and desktop (`1440x900`) screenshots under `preview/game-shots/`, and list console, exception and asset-request errors in `report.json`. Pass `--serve` to keep an interactive local URL open, `--theme both` for dark and light shots, or `--replies <file>` to supply custom mock AI replies (otherwise schema-valid mock replies are synthesized from `card.json` `tools`).
+
+## Godot 4 Web exports
+
+Use `--engine godot` with `official/engine-godot` to host single-threaded Godot 4.3+ GDScript Web exports (`variant/thread_support=false`, Compatibility Renderer). Place the exported `game.js`, `game.wasm`, `game.pck` (and optional `game.audio.worklet.js`) under `assets/godot/` and copy `addons/hearthroom/` from `official/engine-godot` into your Godot project so GDScript can call `Hearthroom.dispatch()`, `Hearthroom.run_turn()`, and `Hearthroom.checkpoint()` over `JavaScriptBridge`. Both `library` and `github` hosting accept `.wasm` and `.pck` up to 100 MiB per file (`github` hosting is recommended for large builds). C# and multi-threaded exports are not supported.

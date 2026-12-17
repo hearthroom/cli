@@ -12,7 +12,7 @@ Any card can be submitted as a game, whether its chat page is classic or sandbox
 hearthroom game init my-game --engine phaser
 ```
 
-`game init` creates a new folder with a small playable game. Choose `--engine dom` for a plain web page, `phaser` for 2D or `three` for 3D. The folder contains:
+`game init` creates a new folder with a small playable game. Choose `--engine dom` for a plain web page, `phaser` for 2D, `three` for 3D or `godot` for single-threaded Godot 4 GDScript Web exports. The folder contains:
 
 - `card.json` with the `game` declaration and the asset hosting;
 - `rules.json` with the sandbox page mode and a launch rule that loads the game;
@@ -34,7 +34,7 @@ Edit the definition, then run `hearthroom media manifest my-game` whenever you a
 }
 ```
 
-- `engine` is `dom`, `phaser`, `three` or `none`. Players do not see it.
+- `engine` is `dom`, `phaser`, `three`, `godot` or `none`. Players do not see it.
 - `tags` are the game's genres, `promoImages` its promo images. Both are described below.
 
 To submit a card you already have, add a `game` declaration to its `card.json` and push; use `"engine": "none"` if it has no engine. A classic card keeps its page mode, and no components, card tools, contexts or card variables are required. For a classic card, `game check` and `card push` check only the declaration, genres and promo images.

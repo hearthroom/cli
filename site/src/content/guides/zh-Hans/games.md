@@ -12,7 +12,7 @@ title: 游戏卡
 hearthroom game init my-game --engine phaser
 ```
 
-`game init` 会新建一个文件夹，里面是一个可以直接玩的小游戏。选 `--engine dom` 对应普通网页，`phaser` 对应 2D，`three` 对应 3D。文件夹包含：
+`game init` 会新建一个文件夹，里面是一个可以直接玩的小游戏。选 `--engine dom` 对应普通网页，`phaser` 对应 2D，`three` 对应 3D，`godot` 对应单线程 Godot 4 GDScript 网页导出游戏。文件夹包含：
 
 - `card.json`：`game` 声明和素材托管方式；
 - `rules.json`：把聊天页设为沙箱，并加上加载游戏的启动规则；
@@ -34,7 +34,7 @@ hearthroom game init my-game --engine phaser
 }
 ```
 
-- `engine` 可填 `dom`、`phaser`、`three` 或 `none`，玩家看不到这个字段。
+- `engine` 可填 `dom`、`phaser`、`three`、`godot` 或 `none`，玩家看不到这个字段。
 - `tags` 是游戏类型，`promoImages` 是宣传图，下文分别说明。
 
 要把现有卡片投稿为游戏，在它的 `card.json` 中加上 `game` 声明再推送；没有使用引擎就写 `"engine": "none"`。聊天页为传统的卡片保持原有设置，不需要组件、卡片工具、context 或卡片变量。对于这类卡片，`game check` 和 `card push` 只检查声明、游戏类型和宣传图。

@@ -26,4 +26,4 @@ hearthroom game check [dir]
 
 ## See also
 
-- [`hearthroom game`](/manual/game/) — Create and check Hearthroom game cards
+- [`hearthroom game`](/manual/game/) — Create, check, test and preview Hearthroom game cards

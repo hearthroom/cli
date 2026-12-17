@@ -266,7 +266,20 @@
         ]
       },
       "gesture": "save/fork/open/start/rename/remove run directly inside a user gesture; outside one the shell asks first",
-      "rateLimit": "archive.write 10/min"
+      "rateLimit": "archive.write 10/min",
+      "switchingActions": [
+        "save",
+        "open",
+        "start",
+        "fork"
+      ],
+      "saveReturns": [
+        "id",
+        "current"
+      ],
+      "switchClosesStage": "every conversation switch closes the author stage and emits stage:close before conversation:switch; the card must reopen the stage itself",
+      "busyCountsTowardRateLimit": true,
+      "concurrency": "only one archive action runs at a time; concurrent calls reject immediately with BUSY and still count toward archive.write 10/min; rename does not switch conversations"
     },
     "history": {
       "featureVersion": 1,
@@ -313,7 +326,12 @@
       "contentPageBytes": 524288,
       "foregroundPollMs": 15000,
       "revisions": "decimal strings; stale continuation rejects; only the final page is complete",
-      "lifecycle": "independent of mount/unmount; switch/dispose fences old responses"
+      "lifecycle": "independent of mount/unmount; switch/dispose fences old responses",
+      "initialCapabilities": {
+        "available": false,
+        "reason": "no_conversation"
+      },
+      "switchResetSequence": "on page load history.capabilities() starts unavailable (reason: no_conversation) until the first reset arrives; on conversation switch, history.onChange emits a reset without revision (final: true) followed by a reset with revision (final: true); subscribe before checking availability"
     },
     "share": {
       "properties": [

@@ -10,7 +10,10 @@ parent: "card"
 Serves the card folder to the community site's own sandbox shell on a local port,
 with this CLI playing the host: the opening, display rules and scripts run exactly as
 on the play page (the real sdk, sanitizer, Markdown and event order), without a push
-and without credits. The page streams sample replies from preview/replies.md (one per
+and without credits. For full-page game cards (card.json with "game"), use
+"hearthroom game preview" instead—it runs the card locally with a synthetic game SDK
+(zero credits) and outputs phone (390x844) and desktop (1440x900) screenshots plus
+console errors. The page streams sample replies from preview/replies.md (one per
 "## " heading), switches conversation, re-runs scripts, offers phone, landscape,
 unfolded, tablet and desktop sizes, both themes, and "rules off" (?rules=off) to read
 the card as plain text. It is not the host's own render path, the model or a device.

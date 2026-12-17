@@ -107,11 +107,14 @@ hearthroom component lock my-game
 ```sh
 hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
+hearthroom game preview my-game
 ```
 
 `game check`는 문제마다 파일과 코드를 함께 알려 줍니다. 검사 대상은 게임 선언과 장르, 컴포넌트에 필요한 기능, 잠금 파일과 파일 해시, 에셋 매니페스트, 홍보 이미지, 샌드박스에서 접근할 수 없는 호스트, GitHub 호스팅에서의 상대 경로 import, `sdk.save.set`에 리터럴로 넘긴 값 중 키당 제한인 64 KiB를 넘는 값, 그리고 월드 모드 카드에서 메인 채팅에 둔 카드 도구 단계(월드 모드 카드에서는 context 단계를 사용합니다)입니다. `card push`가 직접 막는 것은 게임 선언과 장르, 잠금 파일, 에셋 매니페스트, 홍보 이미지 문제입니다. 나머지는 `game check`만 검사하므로 push하기 전에 실행하십시오.
 
 `game test`에는 Node.js가 필요합니다. 브라우저 없이 명령 로그와 기록해 둔 모델의 도구 호출을 게임 정의에 대해 재생하고, 최종 상태의 해시를 출력합니다. 로그와 응답이 같으면 Node, Phaser, Three.js 어디에서든 같은 해시가 나옵니다. 로그는 명령 배열이거나, 문자열 `seed`와 `commands` 배열을 가진 객체입니다. 각 명령에는 `name`, `args`와 선택 항목인 `source`가 있습니다. 기록된 도구 호출에는 `name`, `args`, `valid: true`가 있습니다.
+
+`game preview`는 내장된 합성 SDK로 전체 화면 게임을 로컬 오프라인 환경에서 실행하고(AI 호출은 로컬 모의 응답으로 크레딧 미사용), `preview/game-shots/`에 모바일(`390x844`, 터치 에뮬레이션)과 데스크톱(`1440x900`) 스크린샷 및 `report.json`을 저장하며 콘솔 오류·예외·에셋 요청 실패를 출력합니다. `--serve`를 붙이면 직접 열어볼 수 있는 로컬 URL을 유지합니다.
 
 ## 공개
 

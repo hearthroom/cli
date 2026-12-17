@@ -382,11 +382,12 @@
   {
     "slug": "game",
     "command": "hearthroom game",
-    "short": "Create and check Hearthroom game cards",
+    "short": "Create, check, test and preview Hearthroom game cards",
     "parent": "hearthroom",
     "children": [
       "game/check",
       "game/init",
+      "game/preview",
       "game/test"
     ]
   },
@@ -400,6 +401,12 @@
     "slug": "game/init",
     "command": "hearthroom game init",
     "short": "Create a playable starter game card with pinned components and game tags",
+    "parent": "game"
+  },
+  {
+    "slug": "game/preview",
+    "command": "hearthroom game preview",
+    "short": "Preview a full-page game card locally with a synthetic SDK, screenshots and console errors",
     "parent": "game"
   },
   {

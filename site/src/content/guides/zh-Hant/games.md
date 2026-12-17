@@ -107,11 +107,14 @@ hearthroom component lock my-game
 ```sh
 hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
+hearthroom game preview my-game
 ```
 
 `game check` 會逐一列出問題，並註明所在檔案和問題代碼，檢查範圍包括：遊戲宣告與遊戲類型、組件需要的能力、鎖定檔與檔案雜湊、素材清單、宣傳圖、沙箱無法連線的主機、GitHub 託管下的相對匯入、以字面值傳給 `sdk.save.set` 且超過單一鍵 64 KiB 上限的值，以及世界模式卡片上屬於主聊天的卡片工具步驟（這種卡請改用 context 步驟）。`card push` 本身會擋下宣告與遊戲類型、鎖定檔、素材清單與宣傳圖的問題；其餘項目只有 `game check` 會查，推送前先跑一次。
 
 `game test` 需要 Node.js。它不經過瀏覽器，直接依遊戲定義重播指令紀錄與錄下的模型工具呼叫，並輸出最終狀態的雜湊。同一份紀錄與回覆，在 Node、Phaser 和 Three.js 裡得到的雜湊都相同。指令紀錄可以是指令陣列，也可以是包含字串 `seed` 和 `commands` 陣列的物件；每個指令有 `name`、`args`，`source` 則可省略。錄下的工具呼叫包含 `name`、`args` 與 `valid: true`。
+
+`game preview` 用內建的合成 SDK 在本機離線跑起全頁遊戲（AI 呼叫走本機假回應，不花點數），在 `preview/game-shots/` 產出手機（`390x844`，模擬觸控）與桌機（`1440x900`）截圖及 `report.json`，並列出 console 錯誤、未捕捉例外與素材請求失敗；加上 `--serve` 會保留可互動的本機網址。
 
 ## 發布
 

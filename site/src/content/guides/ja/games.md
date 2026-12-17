@@ -107,11 +107,14 @@ hearthroom component lock my-game
 ```sh
 hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
+hearthroom game preview my-game
 ```
 
 `game check` は、問題ごとにファイルとコードを添えて報告します。検査の対象は、ゲーム宣言とジャンル、コンポーネントが必要とする機能、ロックとファイルのハッシュ、アセットマニフェスト、プロモ画像、サンドボックスから到達できないホスト、GitHub ホスティングでの相対 import、`sdk.save.set` にリテラルで渡した値のうちキーごとの上限 64 KiB を超えるもの、そしてワールドモードのカードでメインチャットに置いたカードツールのステップ（ワールドモードのカードでは context のステップを使います）です。`card push` 自体が止めるのは、ゲーム宣言とジャンル、ロック、アセットマニフェスト、プロモ画像の問題です。それ以外は `game check` だけが検査するので、push の前に実行してください。
 
 `game test` には Node.js が必要です。ブラウザを使わずに、コマンドログと記録済みのモデルのツール呼び出しをゲーム定義に対してリプレイし、最終状態のハッシュを出力します。ログと応答が同じなら、Node、Phaser、Three.js のどれでも同じハッシュになります。ログはコマンドの配列か、文字列の `seed` と `commands` 配列を持つオブジェクトです。各コマンドには `name`、`args` と、省略可能な `source` があります。記録済みのツール呼び出しには `name`、`args`、`valid: true` があります。
+
+`game preview` は内蔵の合成 SDK でフルページゲームをローカルオフライン実行し（AI 呼び出しはローカルモック応答でクレジット消費なし）、`preview/game-shots/` にスマートフォン（`390x844`・タッチ擬似）とデスクトップ（`1440x900`）のスクリーンショットおよび `report.json` を出力し、コンソールエラー・未処理例外・アセット取得エラーを一覧表示します。`--serve` を付けると対話できるローカル URL を開いたまま保ちます。
 
 ## 公開
 

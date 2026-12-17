@@ -15,8 +15,8 @@ func init() {
 }
 
 func (a *App) gameCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: "game", Short: "Create and check Hearthroom game cards"}
-	cmd.AddCommand(a.gameInit(), a.gameTest())
+	cmd := &cobra.Command{Use: "game", Short: "Create, check, test and preview Hearthroom game cards"}
+	cmd.AddCommand(a.gameInit(), a.gameTest(), a.gamePreview())
 	cmd.AddCommand(&cobra.Command{
 		Use:   "check [dir]",
 		Short: "Check a game's declaration, installed component files and promotion images",

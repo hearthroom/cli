@@ -100,6 +100,7 @@ The import report lists every field that had no place to go. Nothing is dropped 
 | `card check [dir]` | Local checks against the sandbox contract: rules, markers, sdk use; `--replay file` measures the status protocol on real replies |
 | `card render [dir]` | An opening after the display rules, each rule's outcome and a static scan; `--opening N`, `--html file`, `--push` |
 | `card preview [dir]` | The folder in the site's real sandbox shell on a local port, offline; `--open`, `--port`, `--shell dir` |
+| `game preview [dir]` | Full-page game card locally with a synthetic SDK (zero credits): phone (390×844) & desktop (1440×900) screenshots + console errors, or `--serve` for an interactive URL |
 | `card pull <id> [dir]` | One of your cards → folder; `--download` fetches media |
 | `card status [dir]` | Linked card and changed sections |
 | `card rate [dir]` | Answer the content-rating questionnaire into `rating.json`; `--questions --json` and `--answers file` for agents |
@@ -141,7 +142,7 @@ Environment: `HEARTHROOM_TOKEN` (bearer for scripts and CI, skips the browser), 
 
 ## Using it with an AI agent
 
-Point Claude Code, Codex or any agent with a shell at a card folder and it can run the whole loop: `card import` → edit files → `card check` → `card push --validate --json` → `card render --json` → `card preview` → `play --new-session --json` → `card check --replay` → edit again. `card render` runs the display rules with the same engine as the play page and reports each rule's outcome, so an agent without a browser still sees what the player will. The folder format is documented, the JSON output is stable per command, and every paid action needs `--allow-spend`, so an agent cannot spend credits by accident. For unattended runs set `HEARTHROOM_TOKEN`.
+Point Claude Code, Codex or any agent with a shell at a card folder and it can run the whole loop: `card import` → edit files → `card check` → `card push --validate --json` → `card render --json` → `card preview` (or `game preview` for full-page game cards) → `play --new-session --json` → `card check --replay` → edit again. `card render` runs the display rules with the same engine as the play page and reports each rule's outcome, so an agent without a browser still sees what the player will. The folder format is documented, the JSON output is stable per command, and every paid action needs `--allow-spend`, so an agent cannot spend credits by accident. For unattended runs set `HEARTHROOM_TOKEN`.
 
 Agents should start at [sukisuki.ai/llms.txt](https://sukisuki.ai/llms.txt): it says what a card is, which actions need sign-in or spend credits, and where the Markdown sources of the authoring guide and API reference are. [llms-full.txt](https://sukisuki.ai/llms-full.txt) has all of it in one file.
 

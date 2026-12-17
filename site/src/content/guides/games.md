@@ -107,11 +107,14 @@ Leave `promoImages` out to keep the images already saved. To withdraw a game sub
 ```sh
 hearthroom game check my-game
 hearthroom game test my-game --log commands.json --replies tool-calls.json
+hearthroom game preview my-game
 ```
 
 `game check` reports each problem with its file and a code: the game declaration and genres, capabilities the components need, the lock and file hashes, the asset manifest, promo images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a literal value passed to `sdk.save.set` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). `card push` itself refuses problems with the declaration, genres, lock, manifest and promo images; the rest only `game check` finds, so run it before you push.
 
 `game test` needs Node.js. It replays a command log and recorded model tool calls against the game definition without a browser and prints the final state hash. The same log and replies give the same hash in Node, Phaser and Three.js. The log is a command array, or an object with a string `seed` and a `commands` array; each command has `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`.
+
+`game preview` renders the full-page game locally with a built-in synthetic SDK (zero credits, offline, mock AI replies), writes phone (`390x844`, touch emulated) and desktop (`1440x900`) screenshots plus `report.json` under `preview/game-shots/`, and exits non-zero if any console, exception or asset-request errors occurred. Pass `--serve` to keep an interactive local URL open.
 
 ## Publishing
 

@@ -228,3 +228,96 @@ func TestPullIgnoresLegacyGameInstructions(t *testing.T) {
 		t.Fatalf("unexpected pulled game: %s %v", data, err)
 	}
 }
+
+func TestPushRefreshManifestFlag(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "assets/game"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"card.json":                `{"formatVersion":1,"name":"Refresh game","language":"en","game":{"engine":"dom","tags":[19]},"hosting":{"assets":"library"}}`,
+		"rules.json":               `{"pageMode":"sandbox","rules":[{"id":"game-launch","name":"Launch","find":"⟦launch⟧","replace":"<script>/*hr:manifest*/{}/*/hr:manifest*/</script>","enabled":true}]}`,
+		"definition.md":            "A game",
+		"variables.json":           `{"convention":"plain","data":{"turn":0}}`,
+		"assets/game/definition.mjs": "export const v = 1;\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initial, err := game.Manifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := game.SaveAssets(dir, initial); err != nil {
+		t.Fatal(err)
+	}
+	beforeManifest, err := os.ReadFile(filepath.Join(dir, game.AssetFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Modify an asset file so assets/manifest.json becomes stale.
+	if err := os.WriteFile(filepath.Join(dir, "assets/game/definition.mjs"), []byte("export const v = 2;\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	client := api.New("https://provider.test", "", "fixture", func(context.Context) (string, error) { return "test", nil })
+	client.HTTP = &http.Client{Transport: gameRoundTrip(func(req *http.Request) (*http.Response, error) {
+		var response string
+		switch {
+		case req.Method == "PUT" && strings.HasPrefix(req.URL.Path, "/open/v1/trial-cards/"):
+			response = `{"roleId":"role-refresh","created":true}`
+		case req.Method == "GET" && req.URL.Path == "/open/v1/role/author-asset":
+			response = `{"version":1,"pageMode":"sandbox","rules":[{"id":"game-launch","name":"Launch","find":"⟦launch⟧","replace":"<script>/*hr:manifest*/{}/*/hr:manifest*/</script>","enabled":true}]}`
+		case req.Method == "POST" && req.URL.Path == "/open/v1/image/uploadIntent":
+			response = `{"data":{"uploadId":"u1","uploadUrl":"https://provider.test/put-asset","contentType":"text/javascript"}}`
+		case req.Method == "PUT" && req.URL.Path == "/put-asset":
+			io.Copy(io.Discard, req.Body)
+			response = ``
+		case req.Method == "POST" && req.URL.Path == "/open/v1/image/uploadComplete":
+			response = `{"data":{"imageId":"img1","imageUrl":"https://media.example.test/game-assets/def.mjs","fileName":"def.mjs"}}`
+		case req.Method == "PUT" && req.URL.Path == "/open/v1/role/role-refresh/author-asset":
+			response = `{"version":2,"gameContractVersion":2,"game":{"engine":"dom","tags":[19]},"componentLock":{"lock":1,"components":[],"hosting":{"assets":"library"}},"hosting":{"assets":"library"}}`
+		default:
+			t.Fatalf("unexpected %s %s", req.Method, req.URL)
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})}
+
+	// Without RefreshManifest: must fail due to stale assets/manifest.json.
+	f, err := card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Push(t.Context(), client, f, PushOptions{}); err == nil || !strings.Contains(err.Error(), "manifest") {
+		t.Fatalf("expected stale manifest error, got: %v", err)
+	}
+
+	// With RefreshManifest + DryRun: must succeed without writing assets/manifest.json.
+	f, err = card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Push(t.Context(), client, f, PushOptions{DryRun: true, RefreshManifest: true}); err != nil {
+		t.Fatalf("dry-run refresh manifest failed: %v", err)
+	}
+	afterDryRun, err := os.ReadFile(filepath.Join(dir, game.AssetFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(afterDryRun) != string(beforeManifest) {
+		t.Fatal("dry-run with RefreshManifest must not modify assets/manifest.json on disk")
+	}
+
+	// With RefreshManifest: updates assets/manifest.json on disk and succeeds.
+	f, err = card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Push(t.Context(), client, f, PushOptions{RefreshManifest: true}); err != nil {
+		t.Fatalf("push with RefreshManifest failed: %v", err)
+	}
+	if err := game.CheckAssetManifest(dir); err != nil {
+		t.Fatalf("expected refreshed assets/manifest.json to be valid: %v", err)
+	}
+}

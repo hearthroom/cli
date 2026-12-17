@@ -276,6 +276,7 @@
       "component/ls",
       "component/pack",
       "component/remove",
+      "component/restore",
       "component/search",
       "component/show",
       "component/source",
@@ -287,7 +288,7 @@
   {
     "slug": "component/add",
     "command": "hearthroom component add",
-    "short": "Install a published component at a pinned version",
+    "short": "Install a published component at a pinned version and sync game manifests",
     "parent": "component"
   },
   {
@@ -318,6 +319,12 @@
     "slug": "component/remove",
     "command": "hearthroom component remove",
     "short": "Remove a component from the lock and remove its verified installed files",
+    "parent": "component"
+  },
+  {
+    "slug": "component/restore",
+    "command": "hearthroom component restore",
+    "short": "Restore missing locked component files and cached manifests from pinned commits",
     "parent": "component"
   },
   {
@@ -370,7 +377,7 @@
   {
     "slug": "component/update",
     "command": "hearthroom component update",
-    "short": "Update locked components from their original source repositories",
+    "short": "Update locked components from their original source repositories and sync game manifests",
     "parent": "component"
   },
   {

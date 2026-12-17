@@ -12,7 +12,14 @@ Check a game's declaration, installed component files and promotion images
 ## Usage
 
 ```
-hearthroom game check [dir]
+hearthroom game check [dir] [flags]
+```
+
+## Options
+
+```
+      --offline             skip GitHub asset verification and automatic manifest cache restoration
+      --source-dir string   optional local component source repository for restoring missing cached component manifests
 ```
 
 ## Global options

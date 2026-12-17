@@ -229,6 +229,7 @@ an owned configuration requires --prune; untracked books are kept.`,
 	c.Flags().BoolVar(&opts.Prune, "prune", false, "delete removed CLI-managed entries and unbind removed tracked named Lorebooks")
 	c.Flags().BoolVar(&opts.Force, "force", false, "send every section even if unchanged, overwrite online Lorebook changes, and skip the readiness check")
 	c.Flags().BoolVar(&opts.SkipMedia, "skip-media", false, "do not upload assets; keep previously uploaded URLs")
+	c.Flags().BoolVar(&opts.RefreshManifest, "refresh-manifest", false, "regenerate assets/manifest.json from local game assets before pushing")
 	c.Flags().BoolVar(&validate, "validate", false, "run the server validation after pushing")
 	c.Flags().IntVar(&concurrency, "concurrency", media.DefaultConcurrency, fmt.Sprintf("files uploaded at once, 1 to %d; %s changes the default", media.MaxConcurrency, envUploadConcurrency))
 	return c

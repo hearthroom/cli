@@ -1,14 +1,19 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/hearthroom/cli/internal/component"
+	"github.com/hearthroom/cli/internal/game"
 	"github.com/hearthroom/cli/internal/output"
 )
 
@@ -123,9 +128,10 @@ func (a *App) componentShow() *cobra.Command {
 
 func (a *App) componentInstall(update bool) *cobra.Command {
 	var dir string
+	var noManifest bool
 	cmd := &cobra.Command{
 		Use:   "add <id[@version]>",
-		Short: "Install a published component at a pinned version",
+		Short: "Install a published component at a pinned version and sync game manifests",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f, err := loadFolder([]string{dir})
@@ -133,6 +139,8 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 				return err
 			}
 			var next component.Lock
+			var manifestEntries int
+			var manifestSynced bool
 			err = component.WithLock(f.Dir, func() error {
 				old, err := component.LoadLock(f.Dir)
 				if err != nil {
@@ -150,12 +158,30 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 						return nil
 					}
 				}
-				nextLock, packages, err := a.componentCatalog().Plan(cmd.Context(), old, args, update)
+				catalog := a.componentCatalog()
+				if _, err := catalog.EnsureManifestCaches(cmd.Context(), f.Dir, old, component.RestoreOptions{}); err != nil {
+					return err
+				}
+				nextLock, packages, err := catalog.Plan(cmd.Context(), old, args, update)
 				if err != nil {
 					return err
 				}
-				if err := component.InstallWithTemplates(f.Dir, nextLock, packages, !update); err != nil {
+				if err := component.InstallWithOptions(f.Dir, nextLock, packages, !update, !noManifest); err != nil {
 					return err
+				}
+				if !noManifest {
+					_, statErr := os.Lstat(filepath.Join(f.Dir, game.AssetFile))
+					if len(nextLock.Components) > 0 || statErr == nil {
+						manifest, err := game.Manifest(f.Dir)
+						if err != nil {
+							return fmt.Errorf("sync %s: %w", game.AssetFile, err)
+						}
+						if err := game.SaveAssets(f.Dir, manifest); err != nil {
+							return fmt.Errorf("write %s: %w", game.AssetFile, err)
+						}
+						manifestEntries = len(manifest.Assets)
+						manifestSynced = true
+					}
 				}
 				next = nextLock
 				return nil
@@ -163,15 +189,22 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.printInstalled(next)
+			if err := a.printInstalled(next); err != nil {
+				return err
+			}
+			if !a.Out.JSON && manifestSynced {
+				a.Out.Line("Updated %s (%d entries).", game.AssetFile, manifestEntries)
+			}
+			return nil
 		},
 	}
 	if update {
 		cmd.Use = "update [id]"
-		cmd.Short = "Update locked components from their original source repositories"
+		cmd.Short = "Update locked components from their original source repositories and sync game manifests"
 		cmd.Args = cobra.MaximumNArgs(1)
 	}
 	cmd.Flags().StringVar(&dir, "dir", ".", "card folder")
+	cmd.Flags().BoolVar(&noManifest, "no-manifest", false, "do not update assets/manifest.json after changing components")
 	return cmd
 }
 
@@ -223,6 +256,7 @@ func (a *App) componentInspect(action string) *cobra.Command {
 
 func (a *App) componentRemove() *cobra.Command {
 	var dir string
+	var noManifest bool
 	cmd := &cobra.Command{
 		Use:   "remove <id>",
 		Short: "Remove a component from the lock and remove its verified installed files",
@@ -240,15 +274,113 @@ func (a *App) componentRemove() *cobra.Command {
 				return fmt.Errorf("remove expects a component ID without a version")
 			}
 			var result component.Lock
+			var manifestEntries int
+			var manifestSynced bool
 			if err := component.WithLock(f.Dir, func() error {
 				result, err = component.Remove(f.Dir, id)
-				return err
+				if err != nil {
+					return err
+				}
+				if !noManifest {
+					if _, statErr := os.Lstat(filepath.Join(f.Dir, game.AssetFile)); statErr == nil {
+						manifest, err := game.Manifest(f.Dir)
+						if err != nil {
+							return fmt.Errorf("sync %s: %w", game.AssetFile, err)
+						}
+						if err := game.SaveAssets(f.Dir, manifest); err != nil {
+							return fmt.Errorf("write %s: %w", game.AssetFile, err)
+						}
+						manifestEntries = len(manifest.Assets)
+						manifestSynced = true
+					}
+				}
+				return nil
 			}); err != nil {
 				return err
 			}
-			return a.printInstalled(result)
+			if err := a.printInstalled(result); err != nil {
+				return err
+			}
+			if !a.Out.JSON && manifestSynced {
+				a.Out.Line("Updated %s (%d entries).", game.AssetFile, manifestEntries)
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&dir, "dir", ".", "card folder")
+	cmd.Flags().BoolVar(&noManifest, "no-manifest", false, "do not update assets/manifest.json after removing the component")
+	return cmd
+}
+
+func (a *App) componentRestore() *cobra.Command {
+	var sourceDir string
+	var offline, noManifest bool
+	cmd := &cobra.Command{
+		Use:   "restore [dir]",
+		Short: "Restore missing locked component files and cached manifests from pinned commits",
+		Long: `Restores missing component files under assets/components/ and missing
+cached component manifests under .hearthroom/component-manifests/ using the
+commits and SHA-256 digests recorded in hearthroom.lock.json. Existing locally
+modified files are never overwritten.
+
+Pass --source-dir to restore offline from a local component source repository
+(reads both the working tree and committed Git objects matching the lock).`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := dirArg(args)
+			var res component.RestoreResult
+			var manifestSynced bool
+			err := component.WithLock(dir, func() error {
+				lock, err := component.LoadLock(dir)
+				if err != nil {
+					return err
+				}
+				res, err = a.componentCatalog().RestoreAll(cmd.Context(), dir, lock, component.RestoreOptions{
+					SourceDir: sourceDir,
+					Offline:   offline,
+				})
+				if err != nil {
+					return err
+				}
+				if !noManifest {
+					_, statErr := os.Lstat(filepath.Join(dir, game.AssetFile))
+					if statErr == nil || (errors.Is(statErr, fs.ErrNotExist) && res.RestoredComponents > 0) {
+						if err := game.CheckAssetManifest(dir); err != nil || errors.Is(statErr, fs.ErrNotExist) {
+							manifest, err := game.Manifest(dir)
+							if err != nil {
+								return fmt.Errorf("sync %s: %w", game.AssetFile, err)
+							}
+							if err := game.SaveAssets(dir, manifest); err != nil {
+								return fmt.Errorf("write %s: %w", game.AssetFile, err)
+							}
+							manifestSynced = true
+						}
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+			if a.Out.JSON {
+				return a.Out.JSONValue(struct {
+					component.RestoreResult
+					ManifestSynced bool `json:"manifestSynced"`
+				}{res, manifestSynced})
+			}
+			if res.RestoredComponents == 0 && res.RestoredManifests == 0 {
+				a.Out.Line("All %d locked component(s) and cached manifests are already present.", res.Components)
+			} else {
+				a.Out.Line("Restored %d component(s) and %d cached manifest(s).", res.RestoredComponents, res.RestoredManifests)
+			}
+			if manifestSynced {
+				a.Out.Line("Updated %s.", game.AssetFile)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&sourceDir, "source-dir", "", "optional local component source repository to read manifests and files from")
+	cmd.Flags().BoolVar(&offline, "offline", false, "do not contact GitHub (requires --source-dir when anything is missing)")
+	cmd.Flags().BoolVar(&noManifest, "no-manifest", false, "do not update assets/manifest.json after restoring components")
 	return cmd
 }

@@ -59,9 +59,9 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` downloads the component at a pinned commit, checks every file against its SHA-256, copies it into `assets/components/` and records it in `hearthroom.lock.json`. Without a version it takes the newest one. Its dependencies on components in the official or community source are installed with it. Once added, the files belong to the card and follow its hosting.
+`component add <id>[@version]` downloads the component at a pinned commit, checks every file against its SHA-256, copies it into `assets/components/`, caches its verified manifest under `.hearthroom/component-manifests/`, records it in `hearthroom.lock.json` and refreshes `assets/manifest.json` (pass `--no-manifest` to skip). Without a version it takes the newest one. Its dependencies on components in the official or community source are installed with it. Once added, the files belong to the card and follow its hosting.
 
-Versions change only when you run `hearthroom component update`. `component verify` checks the installed files against the lock without going online, and `component remove <id>` takes a component out. Each component has an agent guide, named in its `component.json`, with the details of its interface.
+Versions change only when you run `hearthroom component update`, which also refreshes cached manifests and `assets/manifest.json`. `component verify` checks the installed files against the lock without going online, `component remove <id>` takes a component out and updates `assets/manifest.json`, and `component restore` refills missing locked files or cached manifests from their pinned commits (or `--source-dir` offline). Each component has an agent guide, named in its `component.json`, with the details of its interface.
 
 Components are added when the card is built. Their code runs as part of the card's own scripts, and nothing is loaded from a component source while a player plays.
 
@@ -110,7 +110,7 @@ hearthroom game test my-game --log commands.json --replies tool-calls.json
 hearthroom game preview my-game
 ```
 
-`game check` reports each problem with its file and a code: the game declaration and genres, capabilities the components need, the lock and file hashes, the asset manifest, promo images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a literal value passed to `sdk.save.set` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). `card push` itself refuses problems with the declaration, genres, lock, manifest and promo images; the rest only `game check` finds, so run it before you push.
+`game check` reports each problem with its file and a code: the game declaration and genres, capabilities the components need, the lock and file hashes, the asset manifest, promo images, hosts the sandbox cannot reach, relative imports under GitHub hosting, a literal value passed to `sdk.save.set` that is over the 64 KiB limit per key, and main-chat card tool steps on a card in world mode (use a context step there). When `.hearthroom/component-manifests/` is missing after cloning a repository, `game check` automatically refills it from the pinned commits in `hearthroom.lock.json` (use `--offline` to disable network calls or `--source-dir` for a local component repository). `card push` itself refuses problems with the declaration, genres, lock, manifest and promo images (pass `--refresh-manifest` to update `assets/manifest.json` before pushing); the rest only `game check` finds, so run it before you push.
 
 `game test` needs Node.js. It replays a command log and recorded model tool calls against the game definition without a browser and prints the final state hash. The same log and replies give the same hash in Node, Phaser and Three.js. The log is a command array, or an object with a string `seed` and a `commands` array; each command has `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`.
 
@@ -124,7 +124,7 @@ hearthroom card rate my-game
 hearthroom card submit my-game
 ```
 
-A plain push lands on a private trial card you can play right away. `--create` keeps it as your own card, which a submission needs. `card submit` sends the last pushed version.
+A plain push lands on a private trial card you can play right away. `--create` keeps it as your own card, which a submission needs. `--to <roleId>` updates an existing card you own; when updating a public card in place, set a new `media.folder` in `card.json` so uploaded assets do not overwrite files the published version is reading, set `"contexts": []` if you want to clear old contexts, and supply at least one path in `game.promoImages` to replace old promo images. `card submit` sends the last pushed version.
 
 The game label is reviewed alongside the card. The reviewer plays the card and decides whether it is a game. A card whose game label is not confirmed is still reviewed and published under the usual rules, just not listed on the Games board. Each new version is confirmed again; until then, the public version keeps its label.
 

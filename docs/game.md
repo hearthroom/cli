@@ -25,10 +25,11 @@ To use the counter template, run the following commands.
 
 ```sh
 hearthroom game init my-game --engine dom
-hearthroom media manifest my-game
 hearthroom game check my-game
 hearthroom card push my-game
 ```
+
+After editing your own files under `assets/`, run `hearthroom media manifest my-game` or pass `--refresh-manifest` to `hearthroom card push`. Adding, updating or removing components refreshes `assets/manifest.json` automatically (pass `--no-manifest` to skip).
 
 The starter includes a local game definition, a launch rule, a context preset and a card tool. The sample plays through local commands. Connecting a model call to the context is an author step.
 
@@ -54,7 +55,12 @@ hearthroom component show official/game-core --lang ja --json
 hearthroom component add official/game-core --dir my-game
 hearthroom component verify my-game
 hearthroom component update --dir my-game
+hearthroom component restore my-game
 ```
+
+`component add`, `component update` and `component remove` keep `.hearthroom/component-manifests/` and `assets/manifest.json` in sync automatically. When `.hearthroom/` is absent (for example after cloning a card repository), `hearthroom game check` or `hearthroom component restore` refills the cached component manifests from the commits recorded in `hearthroom.lock.json` (pass `--source-dir <repo>` to restore offline from a local component source checkout).
+
+When pushing an updated version over an existing public card with `hearthroom card push --to <roleId> --validate`, set a new `media.folder` in `card.json` so uploaded files do not overwrite assets the published version reads. Omitting `contexts/` keeps the card's existing contexts (set `"contexts": []` in `card.json` to clear them), and omitting `game.promoImages` keeps existing promo images (provide at least one image path to replace them).
 
 `official` and `community` resolve through the platform catalog. Other sources use the signed-in account's source list. Join other public GitHub sources by repository or by pasting their source page URL.
 

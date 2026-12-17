@@ -1,6 +1,13 @@
 package cli
 
 import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"time"
+
 	"github.com/spf13/cobra"
 
 	"github.com/hearthroom/cli/internal/component"
@@ -17,7 +24,9 @@ func init() {
 func (a *App) gameCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "game", Short: "Create, check, test and preview Hearthroom game cards"}
 	cmd.AddCommand(a.gameInit(), a.gameTest(), a.gamePreview())
-	cmd.AddCommand(&cobra.Command{
+	var offline bool
+	var sourceDir string
+	checkCmd := &cobra.Command{
 		Use:   "check [dir]",
 		Short: "Check a game's declaration, installed component files and promotion images",
 		Args:  cobra.MaximumNArgs(1),
@@ -26,8 +35,36 @@ func (a *App) gameCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if (!offline || sourceDir != "") && folder.Rules != nil && folder.Rules.PageMode == "sandbox" {
+				if _, statErr := os.Lstat(filepath.Join(folder.Dir, component.LockFile)); statErr == nil {
+					if lock, lerr := component.LoadLock(folder.Dir); lerr == nil && len(lock.Components) > 0 && component.VerifyLock(folder.Dir, lock) == nil {
+						needsCache := false
+						for _, item := range lock.Components {
+							if _, merr := component.ReadInstalledManifest(folder.Dir, item); errors.Is(merr, fs.ErrNotExist) {
+								needsCache = true
+								break
+							}
+						}
+						if needsCache {
+							_ = component.WithLock(folder.Dir, func() error {
+								locked, lerr := component.LoadLock(folder.Dir)
+								if lerr != nil || len(locked.Components) == 0 || component.VerifyLock(folder.Dir, locked) != nil {
+									return lerr
+								}
+								hydrateCtx, cancel := context.WithTimeout(cmd.Context(), 15*time.Second)
+								defer cancel()
+								_, err := a.componentCatalog().EnsureManifestCaches(hydrateCtx, folder.Dir, locked, component.RestoreOptions{
+									SourceDir: sourceDir,
+									Offline:   offline,
+								})
+								return err
+							})
+						}
+					}
+				}
+			}
 			meta, findings := game.Check(folder, true)
-			if len(findings) == 0 && meta.Hosting != nil && meta.Hosting.GitHub != nil {
+			if !offline && len(findings) == 0 && meta.Hosting != nil && meta.Hosting.GitHub != nil {
 				manifest, err := game.Manifest(folder.Dir)
 				if err == nil {
 					_, err = game.VerifyGitHub(cmd.Context(), a.componentCatalog().GitHub, manifest, *meta.Hosting.GitHub)
@@ -56,7 +93,10 @@ func (a *App) gameCommand() *cobra.Command {
 			}
 			return nil
 		},
-	})
+	}
+	checkCmd.Flags().BoolVar(&offline, "offline", false, "skip GitHub asset verification and automatic manifest cache restoration")
+	checkCmd.Flags().StringVar(&sourceDir, "source-dir", "", "optional local component source repository for restoring missing cached component manifests")
+	cmd.AddCommand(checkCmd)
 	return cmd
 }
 

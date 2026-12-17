@@ -1,13 +1,13 @@
 ---
 slug: "component/add"
 command: "hearthroom component add"
-short: "Install a published component at a pinned version"
+short: "Install a published component at a pinned version and sync game manifests"
 parent: "component"
 ---
 
 # hearthroom component add
 
-Install a published component at a pinned version
+Install a published component at a pinned version and sync game manifests
 
 ## Usage
 
@@ -18,7 +18,8 @@ hearthroom component add <id[@version]> [flags]
 ## Options
 
 ```
-      --dir string   card folder (default ".")
+      --dir string    card folder (default ".")
+      --no-manifest   do not update assets/manifest.json after changing components
 ```
 
 ## Global options

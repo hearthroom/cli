@@ -59,9 +59,9 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고 `hearthroom.lock.json`에 기록합니다. 버전을 지정하지 않으면 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
+`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고, 검증된 매니페스트를 `.hearthroom/component-manifests/`에 캐시하며 `hearthroom.lock.json`에 기록하고 `assets/manifest.json`을 자동으로 갱신합니다(`--no-manifest`로 생략 가능). 버전을 지정하지 않으면 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
 
-버전은 `hearthroom component update`를 실행할 때만 바뀝니다. `component verify`는 온라인에 접속하지 않고 설치된 파일을 잠금 파일과 대조하며, `component remove <id>`는 컴포넌트를 제거합니다. 컴포넌트마다 인터페이스를 자세히 설명하는 Agent 가이드가 있고, 그 파일은 `component.json`에 지정되어 있습니다.
+버전은 `hearthroom component update`를 실행할 때만 바뀌며 캐시와 `assets/manifest.json`도 함께 갱신됩니다. `component verify`는 온라인에 접속하지 않고 설치된 파일을 잠금 파일과 대조하고, `component remove <id>`는 컴포넌트를 제거한 뒤 `assets/manifest.json`을 갱신하며, `component restore`는 잠금 파일의 커밋(오프라인에서는 `--source-dir`)에서 빠진 파일이나 매니페스트 캐시를 복구합니다. 컴포넌트마다 인터페이스를 자세히 설명하는 Agent 가이드가 있고, 그 파일은 `component.json`에 지정되어 있습니다.
 
 컴포넌트는 카드를 빌드할 때 추가됩니다. 컴포넌트의 코드는 카드 자체 스크립트의 일부로 실행되며, 플레이 중에 컴포넌트 소스에서 무언가를 불러오는 일은 없습니다.
 
@@ -110,7 +110,7 @@ hearthroom game test my-game --log commands.json --replies tool-calls.json
 hearthroom game preview my-game
 ```
 
-`game check`는 문제마다 파일과 코드를 함께 알려 줍니다. 검사 대상은 게임 선언과 장르, 컴포넌트에 필요한 기능, 잠금 파일과 파일 해시, 에셋 매니페스트, 홍보 이미지, 샌드박스에서 접근할 수 없는 호스트, GitHub 호스팅에서의 상대 경로 import, `sdk.save.set`에 리터럴로 넘긴 값 중 키당 제한인 64 KiB를 넘는 값, 그리고 월드 모드 카드에서 메인 채팅에 둔 카드 도구 단계(월드 모드 카드에서는 context 단계를 사용합니다)입니다. `card push`가 직접 막는 것은 게임 선언과 장르, 잠금 파일, 에셋 매니페스트, 홍보 이미지 문제입니다. 나머지는 `game check`만 검사하므로 push하기 전에 실행하십시오.
+`game check`는 문제마다 파일과 코드를 함께 알려 줍니다. 검사 대상은 게임 선언과 장르, 컴포넌트에 필요한 기능, 잠금 파일과 파일 해시, 에셋 매니페스트, 홍보 이미지, 샌드박스에서 접근할 수 없는 호스트, GitHub 호스팅에서의 상대 경로 import, `sdk.save.set`에 리터럴로 넘긴 값 중 키당 제한인 64 KiB를 넘는 값, 그리고 월드 모드 카드에서 메인 채팅에 둔 카드 도구 단계(월드 모드 카드에서는 context 단계를 사용합니다)입니다. 저장소를 복제한 직후처럼 `.hearthroom/component-manifests/`가 비어 있으면 `game check`가 `hearthroom.lock.json`의 고정 커밋에서 캐시를 자동으로 채웁니다(`--offline`으로 네트워크 호출을 끌 수 있으며 로컬 소스는 `--source-dir` 사용). `card push`가 직접 막는 것은 게임 선언과 장르, 잠금 파일, 에셋 매니페스트, 홍보 이미지 문제입니다(`--refresh-manifest`를 주면 push 전에 `assets/manifest.json`을 자동으로 갱신). 나머지는 `game check`만 검사하므로 push하기 전에 실행하십시오.
 
 `game test`에는 Node.js가 필요합니다. 브라우저 없이 명령 로그와 기록해 둔 모델의 도구 호출을 게임 정의에 대해 재생하고, 최종 상태의 해시를 출력합니다. 로그와 응답이 같으면 Node, Phaser, Three.js 어디에서든 같은 해시가 나옵니다. 로그는 명령 배열이거나, 문자열 `seed`와 `commands` 배열을 가진 객체입니다. 각 명령에는 `name`, `args`와 선택 항목인 `source`가 있습니다. 기록된 도구 호출에는 `name`, `args`, `valid: true`가 있습니다.
 
@@ -124,7 +124,7 @@ hearthroom card rate my-game
 hearthroom card submit my-game
 ```
 
-옵션 없이 push하면 바로 플레이할 수 있는 비공개 체험 카드에 올라갑니다. `--create`를 붙이면 이 카드가 내 카드로 남으며, 심사를 신청하려면 이렇게 해야 합니다. `card submit`은 마지막으로 push한 버전을 제출합니다.
+옵션 없이 push하면 바로 플레이할 수 있는 비공개 체험 카드에 올라갑니다. `--create`를 붙이면 이 카드가 내 카드로 남으며, 심사를 신청하려면 이렇게 해야 합니다. `--to <roleId>`는 이미 보유한 카드를 덮어써 갱신합니다. 공개된 카드를 갱신할 때는 기존 공개 버전이 읽는 파일을 덮어쓰지 않도록 `card.json`에 새 `media.folder`를 지정하고, 이전 contexts를 비우려면 `"contexts": []`를 적으며, 홍보 이미지를 교체하려면 `game.promoImages`에 이미지를 1장 이상 지정하십시오. `card submit`은 마지막으로 push한 버전을 제출합니다.
 
 게임 표시는 카드와 함께 심사됩니다. 심사자는 직접 플레이해 보고 게임인지 판단합니다. 게임 표시가 확인되지 않은 카드도 평소의 규칙에 따라 심사되고 공개되며, '게임' 목록에만 올라가지 않습니다. 새 버전은 매번 다시 확인을 거치며, 확인이 끝날 때까지는 공개 중인 버전이 게임 표시를 유지합니다.
 

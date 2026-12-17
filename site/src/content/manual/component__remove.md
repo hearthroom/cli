@@ -18,7 +18,8 @@ hearthroom component remove <id> [flags]
 ## Options
 
 ```
-      --dir string   card folder (default ".")
+      --dir string    card folder (default ".")
+      --no-manifest   do not update assets/manifest.json after removing the component
 ```
 
 ## Global options

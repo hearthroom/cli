@@ -1,13 +1,13 @@
 ---
 slug: "component/update"
 command: "hearthroom component update"
-short: "Update locked components from their original source repositories"
+short: "Update locked components from their original source repositories and sync game manifests"
 parent: "component"
 ---
 
 # hearthroom component update
 
-Update locked components from their original source repositories
+Update locked components from their original source repositories and sync game manifests
 
 ## Usage
 
@@ -18,7 +18,8 @@ hearthroom component update [id] [flags]
 ## Options
 
 ```
-      --dir string   card folder (default ".")
+      --dir string    card folder (default ".")
+      --no-manifest   do not update assets/manifest.json after changing components
 ```
 
 ## Global options

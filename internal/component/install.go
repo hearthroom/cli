@@ -231,18 +231,22 @@ func WithLock(dir string, fn func() error) error {
 // Install validates the lock and every planned file before writing. Existing
 // package directories are verified in place and local edits stop the install.
 func Install(dir string, lock Lock, packages []Package) error {
-	return installPackages(dir, lock, packages, false, false)
+	return installPackages(dir, lock, packages, false, false, true)
 }
 
 func RestoreInstall(dir string, lock Lock, packages []Package) error {
-	return installPackages(dir, lock, packages, false, true)
+	return installPackages(dir, lock, packages, false, true, true)
 }
 
 func InstallWithTemplates(dir string, lock Lock, packages []Package, templates bool) error {
-	return installPackages(dir, lock, packages, templates, false)
+	return installPackages(dir, lock, packages, templates, false, true)
 }
 
-func installPackages(dir string, lock Lock, packages []Package, templates, existing bool) error {
+func InstallWithOptions(dir string, lock Lock, packages []Package, templates, updateAssets bool) error {
+	return installPackages(dir, lock, packages, templates, false, updateAssets)
+}
+
+func installPackages(dir string, lock Lock, packages []Package, templates, existing, updateAssets bool) error {
 	raw, err := gamecontract.Encode(lock)
 	if err != nil {
 		return err
@@ -279,7 +283,7 @@ func installPackages(dir string, lock Lock, packages []Package, templates, exist
 	if err != nil {
 		return err
 	}
-	retired, versionEdits, err := planVersionChange(root, previous, lock, packages)
+	retired, versionEdits, err := planVersionChange(root, previous, lock, packages, updateAssets)
 	if err != nil {
 		return err
 	}

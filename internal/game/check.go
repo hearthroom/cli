@@ -151,7 +151,7 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 		for _, item := range meta.Lock.Components {
 			manifest, err := component.ReadInstalledManifest(folder.Dir, item)
 			if err != nil {
-				add(item.Dir, "COMPONENT_REQUIREMENTS_UNAVAILABLE", "Could not verify the cached component manifest. Restore this component at its locked version.")
+				add(item.Dir, "COMPONENT_REQUIREMENTS_UNAVAILABLE", "Could not verify the cached component manifest. Run hearthroom component restore (or pass --source-dir for a local component repository).")
 				continue
 			}
 			facts := check.ContractFacts()

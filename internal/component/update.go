@@ -71,7 +71,7 @@ func checkRetire(root *os.Root, item Locked) error {
 
 // planVersionChange keeps the keys in a saved asset manifest stable. Game
 // scripts refer to keys, and the new component may live in a different dir.
-func planVersionChange(root *os.Root, old, next Lock, packages []Package) ([]Locked, []localEdit, error) {
+func planVersionChange(root *os.Root, old, next Lock, packages []Package, updateAssets bool) ([]Locked, []localEdit, error) {
 	var retired []Locked
 	moved := map[string]string{}
 	updated := map[string]Package{}
@@ -95,49 +95,51 @@ func planVersionChange(root *os.Root, old, next Lock, packages []Package) ([]Loc
 		return retired, nil, nil
 	}
 	var edits []localEdit
-	const assets = "assets/manifest.json"
-	manifest, err := readLocal(root, assets, FileLimit)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, err
-	}
-	if manifest != nil {
-		var fields struct {
-			Version int                       `json:"version"`
-			Assets  map[string]map[string]any `json:"assets"`
-		}
-		if err := json.Unmarshal(manifest, &fields); err != nil {
+	if updateAssets {
+		const assets = "assets/manifest.json"
+		manifest, err := readLocal(root, assets, FileLimit)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, nil, err
 		}
-		for key, metadata := range fields.Assets {
-			name, _ := metadata["path"].(string)
-			nextPath, ok := moved["assets/"+name]
-			if !ok {
-				continue
+		if manifest != nil {
+			var fields struct {
+				Version int                       `json:"version"`
+				Assets  map[string]map[string]any `json:"assets"`
 			}
-			for _, pkg := range updated {
-				fileName, ok := strings.CutPrefix(nextPath, pkg.Lock.Dir+"/")
+			if err := json.Unmarshal(manifest, &fields); err != nil {
+				return nil, nil, err
+			}
+			for key, metadata := range fields.Assets {
+				name, _ := metadata["path"].(string)
+				nextPath, ok := moved["assets/"+name]
 				if !ok {
 					continue
 				}
-				data, exists := pkg.Files[fileName]
-				if !exists {
-					return nil, nil, fmt.Errorf("the new %s no longer provides %s; update the game asset manifest first", pkg.Lock.ID, key)
+				for _, pkg := range updated {
+					fileName, ok := strings.CutPrefix(nextPath, pkg.Lock.Dir+"/")
+					if !ok {
+						continue
+					}
+					data, exists := pkg.Files[fileName]
+					if !exists {
+						return nil, nil, fmt.Errorf("the new %s no longer provides %s; update the game asset manifest first", pkg.Lock.ID, key)
+					}
+					metadata["path"] = strings.TrimPrefix(nextPath, "assets/")
+					metadata["sha256"] = digest(data)
+					metadata["bytes"] = len(data)
+					delete(metadata, "url")
+					break
 				}
-				metadata["path"] = strings.TrimPrefix(nextPath, "assets/")
-				metadata["sha256"] = digest(data)
-				metadata["bytes"] = len(data)
-				delete(metadata, "url")
-				break
 			}
+			nextJSON, err := gamecontract.Encode(fields)
+			if err != nil {
+				return nil, nil, err
+			}
+			if err := gamecontract.Validate("assets-manifest", nextJSON); err != nil {
+				return nil, nil, err
+			}
+			edits = append(edits, localEdit{assets, manifest, nextJSON})
 		}
-		nextJSON, err := gamecontract.Encode(fields)
-		if err != nil {
-			return nil, nil, err
-		}
-		if err := gamecontract.Validate("assets-manifest", nextJSON); err != nil {
-			return nil, nil, err
-		}
-		edits = append(edits, localEdit{assets, manifest, nextJSON})
 	}
 	const rulesFile = "rules.json"
 	rules, err := readLocal(root, rulesFile, FileLimit)

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"runtime"
@@ -45,6 +46,7 @@ type App struct {
 
 	flagAPI, flagSite, flagConfigDir string
 	client                           *api.Client
+	httpClient                       *http.Client
 	communityGrantContext            context.Context
 	implicitAPI                      bool
 	updates                          <-chan update.Result
@@ -197,6 +199,9 @@ func (a *App) init(cmd *cobra.Command) error {
 func (a *App) Client() *api.Client {
 	if a.client == nil {
 		a.client = api.New(a.API, a.Site, a.userAgent(), nil)
+		if a.httpClient != nil {
+			a.client.HTTP = a.httpClient
+		}
 		if a.API == config.DefaultAPI {
 			if a.communityGrantContext != nil {
 				a.moveCommunityGrant()

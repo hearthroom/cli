@@ -59,9 +59,9 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` 會下載固定 commit 的組件，逐一用 SHA-256 核對檔案，複製到 `assets/components/`，並記錄在 `hearthroom.lock.json`。沒有指定版本時，取用最新版。它依賴的官方源或社群源組件會一併安裝。加入之後，這些檔案就屬於這張卡，跟著卡片的託管方式走。
+`component add <id>[@version]` 會下載固定 commit 的組件，逐一用 SHA-256 核對檔案，複製到 `assets/components/`，把已驗證的 manifest 快取到 `.hearthroom/component-manifests/`，記錄在 `hearthroom.lock.json` 並自動更新 `assets/manifest.json`（加 `--no-manifest` 可略過）。沒有指定版本時，取用最新版。它依賴的官方源或社群源組件會一併安裝。加入之後，這些檔案就屬於這張卡，跟著卡片的託管方式走。
 
-只有執行 `hearthroom component update` 時，版本才會變動。`component verify` 不需連網，依鎖定檔核對已安裝的檔案；`component remove <id>` 用來移除組件。每個組件都附有一份 AI Agent 指南，檔名寫在它的 `component.json` 裡，說明該組件介面的細節。
+只有執行 `hearthroom component update` 時，版本才會變動，並一併刷新 manifest 快取與 `assets/manifest.json`。`component verify` 不需連網，依鎖定檔核對已安裝的檔案；`component remove <id>` 移除組件並同步更新 `assets/manifest.json`；`component restore` 可依鎖檔固定 commit（或離線搭配 `--source-dir`）補回缺少的組件檔與 manifest 快取。每個組件都附有一份 AI Agent 指南，檔名寫在它的 `component.json` 裡，說明該組件介面的細節。
 
 組件在製作卡片時就加進卡片。組件的程式碼是卡片自身腳本的一部分，玩家遊玩時不會從組件源載入任何東西。
 
@@ -110,7 +110,7 @@ hearthroom game test my-game --log commands.json --replies tool-calls.json
 hearthroom game preview my-game
 ```
 
-`game check` 會逐一列出問題，並註明所在檔案和問題代碼，檢查範圍包括：遊戲宣告與遊戲類型、組件需要的能力、鎖定檔與檔案雜湊、素材清單、宣傳圖、沙箱無法連線的主機、GitHub 託管下的相對匯入、以字面值傳給 `sdk.save.set` 且超過單一鍵 64 KiB 上限的值，以及世界模式卡片上屬於主聊天的卡片工具步驟（這種卡請改用 context 步驟）。`card push` 本身會擋下宣告與遊戲類型、鎖定檔、素材清單與宣傳圖的問題；其餘項目只有 `game check` 會查，推送前先跑一次。
+`game check` 會逐一列出問題，並註明所在檔案和問題代碼，檢查範圍包括：遊戲宣告與遊戲類型、組件需要的能力、鎖定檔與檔案雜湊、素材清單、宣傳圖、沙箱無法連線的主機、GitHub 託管下的相對匯入、以字面值傳給 `sdk.save.set` 且超過單一鍵 64 KiB 上限的值，以及世界模式卡片上屬於主聊天的卡片工具步驟（這種卡請改用 context 步驟）。如果從 Git 複製後缺少 `.hearthroom/component-manifests/`，`game check` 會依 `hearthroom.lock.json` 的固定 commit 自動補齊快取（加 `--offline` 可停用連網，或加 `--source-dir` 改從本機組件倉補齊）。`card push` 本身會擋下宣告與遊戲類型、鎖定檔、素材清單與宣傳圖的問題（加 `--refresh-manifest` 可在推送前自動重算 `assets/manifest.json`）；其餘項目只有 `game check` 會查，推送前先跑一次。
 
 `game test` 需要 Node.js。它不經過瀏覽器，直接依遊戲定義重播指令紀錄與錄下的模型工具呼叫，並輸出最終狀態的雜湊。同一份紀錄與回覆，在 Node、Phaser 和 Three.js 裡得到的雜湊都相同。指令紀錄可以是指令陣列，也可以是包含字串 `seed` 和 `commands` 陣列的物件；每個指令有 `name`、`args`，`source` 則可省略。錄下的工具呼叫包含 `name`、`args` 與 `valid: true`。
 
@@ -124,7 +124,7 @@ hearthroom card rate my-game
 hearthroom card submit my-game
 ```
 
-一般推送會放到一張私人試玩卡，馬上就能玩。`--create` 會把它保留成你自己的卡，送審需要這張卡。`card submit` 會送出最後一次推送的版本。
+一般推送會放到一張私人試玩卡，馬上就能玩。`--create` 會把它保留成你自己的卡，送審需要這張卡。`--to <roleId>` 可直接寫回既有的自有卡片；原號更新已公開的卡時，請在 `card.json` 改用新的 `media.folder` 以免覆蓋公開舊版正在讀的素材，不需要舊對話設定時寫 `"contexts": []` 清空，要替換舊宣傳圖則在 `game.promoImages` 放入至少一張新圖。`card submit` 會送出最後一次推送的版本。
 
 遊戲標記和卡片一起審核。審核員實際玩過後，判斷這張卡是不是遊戲。沒有確認遊戲標記的卡片，仍依一般規則審核與發布，只是不會列入遊戲榜。每個新版本都要重新確認；確認之前，公開版本保留原本的標記。
 

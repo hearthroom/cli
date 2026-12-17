@@ -40,6 +40,8 @@ type PushOptions struct {
 	Prune bool
 	// SkipMedia leaves assets alone and keeps previously recorded URLs.
 	SkipMedia bool
+	// RefreshManifest regenerates assets/manifest.json before checking and pushing a game card.
+	RefreshManifest bool
 	// Concurrency is the number of parallel media uploads (0: the default).
 	Concurrency int
 	// Progress, when set, is told about every finished media upload.
@@ -188,12 +190,27 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		return nil, errors.Join(errs...)
 	}
 	if !opts.game.DeclarationOnly && (opts.game.Game != nil || opts.game.ClearGame || opts.game.Hosting != nil || opts.game.HasLock) {
-		if err := game.CheckAssetManifest(f.Dir); err != nil {
-			return nil, fmt.Errorf("verify game asset manifest: %w", err)
-		}
-		manifest, err := game.Manifest(f.Dir)
-		if err != nil {
-			return nil, fmt.Errorf("prepare game asset manifest: %w", err)
+		var manifest game.AssetManifest
+		if opts.RefreshManifest {
+			var err error
+			manifest, err = game.Manifest(f.Dir)
+			if err != nil {
+				return nil, fmt.Errorf("prepare game asset manifest: %w", err)
+			}
+			if !opts.DryRun {
+				if err := game.SaveAssets(f.Dir, manifest); err != nil {
+					return nil, fmt.Errorf("save game asset manifest: %w", err)
+				}
+			}
+		} else {
+			if err := game.CheckAssetManifest(f.Dir); err != nil {
+				return nil, fmt.Errorf("verify game asset manifest: %w", err)
+			}
+			var err error
+			manifest, err = game.Manifest(f.Dir)
+			if err != nil {
+				return nil, fmt.Errorf("prepare game asset manifest: %w", err)
+			}
 		}
 		opts.gameManifest = manifest
 		opts.gameHosting = component.Hosting{Assets: "library"}

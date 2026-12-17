@@ -174,11 +174,21 @@ func (a *App) printGuideMarkdown(g component.Guide) {
 	}
 
 	if g.Kind != "component" {
-		a.Out.Line("## Verify locally")
+		a.Out.Line("## Verify & publish")
 		a.Out.Line("")
-		a.Out.Line("1. `hearthroom media manifest my-game`")
-		a.Out.Line("2. `hearthroom game check my-game`")
-		a.Out.Line("3. `hearthroom game test my-game`")
+		a.Out.Line("`component add` / `update` / `remove` automatically update `assets/manifest.json` and cache locked component manifests under `.hearthroom/component-manifests/`. If `.hearthroom/` is missing (for example after cloning a repository), `game check` or `component restore` refills it from `hearthroom.lock.json` without manual hashing.")
+		a.Out.Line("")
+		a.Out.Line("1. `hearthroom game check my-game` (after editing your own files under `assets/`, run `hearthroom media manifest my-game` first or pass `--refresh-manifest` to `card push`)")
+		a.Out.Line("2. `hearthroom game preview my-game` (offline phone + desktop screenshots with synthetic SDK)")
+		a.Out.Line("3. `hearthroom game test my-game` (deterministic Node replay when using `assets/game/definition.mjs`)")
+		a.Out.Line("4. `hearthroom card push my-game` (private trial card) or `hearthroom card push my-game --to <roleId> --validate` (update an existing owned card)")
+		a.Out.Line("")
+		a.Out.Line("### Updating an existing public card in place (`--to <roleId>`)")
+		a.Out.Line("")
+		a.Out.Line("- Use a new `media.folder` in `card.json` so updated files do not overwrite assets the published version is reading.")
+		a.Out.Line("- Omitting `contexts/` keeps the existing card's contexts; set `\"contexts\": []` in `card.json` to clear them.")
+		a.Out.Line("- Omitting `game.promoImages` keeps existing promo images; supply at least 1 image path to replace them.")
+		a.Out.Line("- Finish with `hearthroom card rate my-game` (if rating changed), `hearthroom card push my-game --to <roleId> --validate`, and `hearthroom card submit my-game`.")
 	}
 
 	for _, w := range g.Warnings {

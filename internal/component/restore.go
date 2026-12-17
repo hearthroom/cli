@@ -69,8 +69,9 @@ func (c Catalog) EnsureManifestCaches(ctx context.Context, dir string, lock Lock
 	return hydrated, nil
 }
 
-// RestoreAll restores any missing locked component directories and missing cached
-// component manifests without overwriting locally modified files.
+// RestoreAll restores any missing locked component directories, missing files inside
+// existing component directories, and missing cached component manifests without
+// overwriting locally modified files.
 func (c Catalog) RestoreAll(ctx context.Context, dir string, lock Lock, opts RestoreOptions) (RestoreResult, error) {
 	res := RestoreResult{Components: len(lock.Components)}
 	if len(lock.Components) == 0 {
@@ -82,7 +83,14 @@ func (c Catalog) RestoreAll(ctx context.Context, dir string, lock Lock, opts Res
 	}
 	defer root.Close()
 
+	type partialRestore struct {
+		item    Locked
+		pkg     Package
+		missing []LockFileEntry
+	}
+
 	var missingPkgs []Package
+	var partials []partialRestore
 	missingManifestForPkg := 0
 	for _, item := range lock.Components {
 		_, statErr := root.Lstat(item.Dir)
@@ -100,8 +108,16 @@ func (c Catalog) RestoreAll(ctx context.Context, dir string, lock Lock, opts Res
 		if statErr != nil {
 			return res, statErr
 		}
-		if err := VerifyLock(dir, Lock{Components: []Locked{item}}); err != nil {
+		missingFiles, err := inspectInstalledComponent(root, item)
+		if err != nil {
 			return res, err
+		}
+		if len(missingFiles) > 0 {
+			pkg, err := c.restorePackage(ctx, item, opts)
+			if err != nil {
+				return res, err
+			}
+			partials = append(partials, partialRestore{item: item, pkg: pkg, missing: missingFiles})
 		}
 	}
 
@@ -109,8 +125,30 @@ func (c Catalog) RestoreAll(ctx context.Context, dir string, lock Lock, opts Res
 		if err := RestoreInstall(dir, lock, missingPkgs); err != nil {
 			return res, err
 		}
-		res.RestoredComponents = len(missingPkgs)
+		res.RestoredComponents += len(missingPkgs)
 		res.RestoredManifests += missingManifestForPkg
+	}
+
+	for _, partial := range partials {
+		if err := writeMissingComponentFiles(root, partial.item, partial.pkg, partial.missing); err != nil {
+			return res, err
+		}
+		if len(partial.pkg.RawManifest) > 0 {
+			if _, merr := ReadInstalledManifest(dir, partial.item); errors.Is(merr, fs.ErrNotExist) {
+				if err := ensureHearthroomManifestDir(root); err != nil {
+					return res, err
+				}
+				name := path.Join(".hearthroom/component-manifests", partial.item.ManifestSHA256+".json")
+				if err := replaceLocal(root, plannedFile{name, partial.pkg.RawManifest}); err != nil {
+					return res, err
+				}
+				res.RestoredManifests++
+			}
+		}
+		if err := VerifyLock(dir, Lock{Components: []Locked{partial.item}}); err != nil {
+			return res, err
+		}
+		res.RestoredComponents++
 	}
 
 	hydrated, err := c.EnsureManifestCaches(ctx, dir, lock, opts)
@@ -119,6 +157,89 @@ func (c Catalog) RestoreAll(ctx context.Context, dir string, lock Lock, opts Res
 	}
 	res.RestoredManifests += hydrated
 	return res, nil
+}
+
+// inspectInstalledComponent verifies every present locked file in an existing
+// component directory and returns locked files that are missing on disk.
+func inspectInstalledComponent(root *os.Root, item Locked) ([]LockFileEntry, error) {
+	if !gamecontract.RelativePath(item.Dir) {
+		return nil, fmt.Errorf("%q is not a portable relative path", item.Dir)
+	}
+	for i, ch := range item.Dir {
+		if ch == '/' {
+			stat, err := root.Lstat(item.Dir[:i])
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", item.Dir[:i], err)
+			}
+			if !stat.IsDir() {
+				return nil, fmt.Errorf("%s must be a regular directory", item.Dir[:i])
+			}
+		}
+	}
+	stat, err := root.Lstat(item.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", item.Dir, err)
+	}
+	if !stat.IsDir() {
+		return nil, fmt.Errorf("%s must be a regular directory", item.Dir)
+	}
+
+	remaining := int64(FileLimit)
+	var missing []LockFileEntry
+	for _, file := range item.Files {
+		name := item.Dir + "/" + file.Path
+		data, err := readLocal(root, name, remaining)
+		if errors.Is(err, fs.ErrNotExist) {
+			missing = append(missing, file)
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		remaining -= int64(len(data))
+		if digest(data) != file.SHA256 {
+			return nil, fmt.Errorf("%s: SHA-256 differs from %s", name, LockFile)
+		}
+	}
+	return missing, nil
+}
+
+func writeMissingComponentFiles(root *os.Root, item Locked, pkg Package, missing []LockFileEntry) error {
+	var created []string
+	rollback := func() {
+		for _, name := range slices.Backward(created) {
+			_ = root.Remove(name)
+		}
+	}
+	for _, file := range missing {
+		data, ok := pkg.Files[file.Path]
+		if !ok || digest(data) != file.SHA256 {
+			rollback()
+			return fmt.Errorf("%s: restored package missing verified file %s", item.ID, file.Path)
+		}
+		name := item.Dir + "/" + file.Path
+		if !gamecontract.RelativePath(name) {
+			rollback()
+			return fmt.Errorf("%q is not a portable relative path", name)
+		}
+		if err := root.MkdirAll(path.Dir(name), 0o755); err != nil {
+			rollback()
+			return err
+		}
+		f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			rollback()
+			return fmt.Errorf("restore %s: %w", name, err)
+		}
+		_, writeErr := f.Write(data)
+		if err := errors.Join(writeErr, f.Close()); err != nil {
+			_ = root.Remove(name)
+			rollback()
+			return fmt.Errorf("restore %s: %w", name, err)
+		}
+		created = append(created, name)
+	}
+	return nil
 }
 
 func ensureHearthroomManifestDir(root *os.Root) error {

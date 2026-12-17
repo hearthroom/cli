@@ -536,3 +536,78 @@ func TestComponentUpdateEnforcesSiblingDepsAfterCacheWipeAndHonorsNoManifest(t *
 		t.Fatal("component update --no-manifest modified assets/manifest.json")
 	}
 }
+
+func TestComponentRestoreSingleMissingFileCLIOffline(t *testing.T) {
+	cfg := authTestEnv(t)
+	fixtures := []fixtureComponent{
+		{
+			ID: "official/game-core", Version: "1.0.0", Kind: "core", Dir: "components/game-core",
+			Commit: strings.Repeat("1", 40),
+			Files: map[string]string{
+				"dist/index.mjs":   "export const createGame = () => ({});\n",
+				"media/cover.webp": "RIFF\x04\x00\x00\x00WEBP",
+				"AGENTS.md":        "# Core\n",
+			},
+		},
+		{
+			ID: "official/virtual-input", Version: "1.0.0", Kind: "ui", Dir: "components/virtual-input",
+			Commit: strings.Repeat("2", 40),
+			Files: map[string]string{
+				"dist/index.mjs":   "export const createVirtualInput = () => ({});\n",
+				"media/cover.webp": "RIFF\x04\x00\x00\x00WEBP",
+				"AGENTS.md":        "# Input\n",
+			},
+		},
+	}
+	client := newComponentFixtureClient(t, fixtures)
+	cardDir := filepath.Join(t.TempDir(), "single-file-restore")
+	if _, _, err := runCLIWithClient(t, client, cfg, "game", "init", cardDir, "--engine", "dom"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runCLIWithClient(t, client, cfg, "component", "add", "official/virtual-input@1.0.0", "--dir", cardDir); err != nil {
+		t.Fatal(err)
+	}
+
+	// Build local source mirror for offline restore.
+	sourceDir := t.TempDir()
+	for _, fc := range fixtures {
+		raw, _ := fc.manifestBytes(t)
+		base := filepath.Join(sourceDir, filepath.FromSlash(fc.Dir))
+		if err := os.MkdirAll(base, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(base, "component.json"), raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for rel, body := range fc.Files {
+			dst := filepath.Join(base, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dst, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	// Reproduce QA observation: delete ONLY dist/index.mjs inside existing component dir.
+	target := filepath.Join(cardDir, "assets/components/official/virtual-input@1.0.0/dist/index.mjs")
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	offlineClient := api.New("https://provider.test", "https://site.test", "test", nil)
+	offlineClient.HTTP = &http.Client{Transport: cliRoundTrip(func(req *http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("unexpected network call: %s", req.URL)
+	})}
+
+	out, stderr, err := runCLIWithClient(t, offlineClient, cfg, "component", "restore", cardDir, "--offline", "--source-dir", sourceDir)
+	if err != nil {
+		t.Fatalf("component restore failed for single missing file: %v\nstdout=%s\nstderr=%s", err, out, stderr)
+	}
+	if !strings.Contains(out, "Restored 1 component(s)") {
+		t.Fatalf("unexpected restore output: %s", out)
+	}
+	if out, stderr, err := runCLIWithClient(t, offlineClient, cfg, "game", "check", cardDir, "--offline"); err != nil {
+		t.Fatalf("game check after single-file restore failed: %v\nstdout=%s\nstderr=%s", err, out, stderr)
+	}
+}

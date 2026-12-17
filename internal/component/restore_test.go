@@ -346,3 +346,105 @@ func TestGitShowFileRejectsOversizedBlobWithoutDeadlock(t *testing.T) {
 		t.Fatalf("expected size-exceeded error, got: %v", err)
 	}
 }
+
+func TestRestoreAllRestoresMissingSingleFileAndSubdirWithoutClobberingEdits(t *testing.T) {
+	files := map[string]string{
+		"dist/index.mjs":   "export const ok = true;\n",
+		"media/cover.webp": "RIFF\x04\x00\x00\x00WEBP",
+		"AGENTS.md":        "# Input\n",
+	}
+	raw, itemLock := makeTestManifest(t, "official/virtual-input", "1.0.0", files)
+
+	sourceDir := t.TempDir()
+	writeSource := func(rel string, data []byte) {
+		t.Helper()
+		full := filepath.Join(sourceDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSource("components/virtual-input/component.json", raw)
+	for p, body := range files {
+		writeSource("components/virtual-input/"+p, []byte(body))
+	}
+
+	dir := t.TempDir()
+	lock := EmptyLock()
+	lock.Set([]Locked{itemLock})
+	if err := SaveLock(dir, lock); err != nil {
+		t.Fatal(err)
+	}
+
+	catalog := Catalog{}
+	opts := RestoreOptions{SourceDir: sourceDir, Offline: true}
+	if _, err := catalog.RestoreAll(context.Background(), dir, lock, opts); err != nil {
+		t.Fatalf("initial restore: %v", err)
+	}
+
+	// Place an untracked note inside the component dir to verify it is preserved.
+	untracked := filepath.Join(dir, itemLock.Dir, "notes.txt")
+	if err := os.WriteFile(untracked, []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Delete a single locked file while keeping directory and sibling files intact.
+	singleFile := filepath.Join(dir, itemLock.Dir, "dist/index.mjs")
+	if err := os.Remove(singleFile); err != nil {
+		t.Fatal(err)
+	}
+	res, err := catalog.RestoreAll(context.Background(), dir, lock, opts)
+	if err != nil {
+		t.Fatalf("RestoreAll (single missing file): %v", err)
+	}
+	if res.RestoredComponents != 1 || res.RestoredManifests != 0 {
+		t.Fatalf("unexpected single-file restore result: %+v", res)
+	}
+	if err := VerifyLock(dir, lock); err != nil {
+		t.Fatalf("VerifyLock after single-file restore: %v", err)
+	}
+	if note, err := os.ReadFile(untracked); err != nil || string(note) != "keep me" {
+		t.Fatalf("untracked file was not preserved: %q %v", note, err)
+	}
+
+	// 2. Delete an entire subdirectory (dist/) AND the cached manifest.
+	if err := os.RemoveAll(filepath.Join(dir, itemLock.Dir, "dist")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, ".hearthroom", "component-manifests")); err != nil {
+		t.Fatal(err)
+	}
+	res2, err := catalog.RestoreAll(context.Background(), dir, lock, opts)
+	if err != nil {
+		t.Fatalf("RestoreAll (missing subdir + manifest): %v", err)
+	}
+	if res2.RestoredComponents != 1 || res2.RestoredManifests != 1 {
+		t.Fatalf("unexpected subdir+manifest restore result: %+v", res2)
+	}
+	if err := VerifyLock(dir, lock); err != nil {
+		t.Fatalf("VerifyLock after subdir restore: %v", err)
+	}
+	if _, err := ReadInstalledManifest(dir, itemLock); err != nil {
+		t.Fatalf("ReadInstalledManifest after subdir restore: %v", err)
+	}
+
+	// 3. Delete one file AND modify another locked file locally -> must refuse without writing.
+	if err := os.Remove(singleFile); err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(dir, itemLock.Dir, "AGENTS.md")
+	if err := os.WriteFile(edited, []byte("author edit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalog.RestoreAll(context.Background(), dir, lock, opts); err == nil {
+		t.Fatal("expected error when another locked file is modified locally")
+	}
+	if _, err := os.Stat(singleFile); !os.IsNotExist(err) {
+		t.Fatalf("missing file should not be written when sibling file was edited: %v", err)
+	}
+	if got, err := os.ReadFile(edited); err != nil || string(got) != "author edit" {
+		t.Fatalf("local edit was clobbered: %q %v", got, err)
+	}
+}

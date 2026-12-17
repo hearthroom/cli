@@ -51,6 +51,7 @@ func TestContextPreflightRejectionNamesFileAndField(t *testing.T) {
 		want   []string
 	}{
 		{`{"index":0,"context":"settle","field":"history","reason":"invalid"}`, []string{"contexts/settle.json", "history"}},
+		{`{"index":0,"context":"settle","field":"voice","reason":"invalid"}`, []string{"contexts/settle.json", "voice", "dialogue", "narrative", "none"}},
 		{`{"index":1,"field":"id","reason":"invalid"}`, []string{"contexts/advisor.json", "id"}},
 		{`{"index":0,"context":"settle","field":"contextBudget","reason":"over_budget"}`, []string{"contexts/settle.json", "contextBudget", "maxOutputTokens"}},
 		{`{"index":0,"context":"settle","field":"worldbooks","reason":"not_found"}`, []string{"contexts/settle.json", "worldbooks", "Lorebook"}},

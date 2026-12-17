@@ -79,3 +79,69 @@ func TestContextPresetCannotEscapeFolder(t *testing.T) {
 		})
 	}
 }
+
+func TestContextVoiceValidationAndRoundTrip(t *testing.T) {
+	validPreset := `{"schemaVersion":"hearthroom.st-preset.v1","st":{"prompts":[],"prompt_order":[]},"selection":{"profileId":0}}`
+	for _, tc := range []struct {
+		name    string
+		present bool
+		value   any
+		ok      bool
+	}{
+		{"omitted", false, nil, true},
+		{"dialogue", true, "dialogue", true},
+		{"narrative", true, "narrative", true},
+		{"none", true, "none", true},
+		{"empty string", true, "", false},
+		{"null", true, nil, false},
+		{"unknown", true, "vivid", false},
+		{"bool", true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			_ = os.WriteFile(filepath.Join(dir, "card.json"), []byte(`{"formatVersion":1,"name":"Synthetic"}`), 0600)
+			_ = os.Mkdir(filepath.Join(dir, "contexts"), 0700)
+			_ = os.WriteFile(filepath.Join(dir, "contexts", "seat.preset.json"), []byte(validPreset), 0600)
+			decl := map[string]any{"id": "seat", "name": "Seat", "preset": "contexts/seat.preset.json"}
+			if tc.present {
+				decl["voice"] = tc.value
+			}
+			raw, _ := json.Marshal(decl)
+			_ = os.WriteFile(filepath.Join(dir, "contexts", "seat.json"), raw, 0600)
+
+			f, err := Load(dir)
+			if !tc.ok {
+				if err == nil {
+					t.Fatalf("voice %v accepted", tc.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("voice %v rejected: %v", tc.value, err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal(f.Contexts[0], &got); err != nil {
+				t.Fatal(err)
+			}
+			if !tc.present {
+				if _, exists := got["voice"]; exists {
+					t.Fatalf("omitted voice injected: %v", got)
+				}
+			} else if got["voice"] != tc.value {
+				t.Fatalf("voice = %v, want %v", got["voice"], tc.value)
+			}
+			if err := f.Save(); err != nil {
+				t.Fatal(err)
+			}
+			again, err := Load(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got2 map[string]any
+			_ = json.Unmarshal(again.Contexts[0], &got2)
+			if tc.present && got2["voice"] != tc.value {
+				t.Fatalf("round-trip lost voice: %v", got2)
+			}
+		})
+	}
+}

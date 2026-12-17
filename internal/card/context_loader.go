@@ -78,6 +78,12 @@ func expandContextDeclaration(root string, raw json.RawMessage, label, expectedI
 	if json.Unmarshal(c["name"], &name) != nil || strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 100 || strings.ContainsAny(name, "\x00\r\n") {
 		return nil, "", fmt.Errorf("%s: name must contain 1–100 characters on one line.", label)
 	}
+	if rawVoice, ok := c["voice"]; ok {
+		var voice string
+		if json.Unmarshal(rawVoice, &voice) != nil || (voice != "dialogue" && voice != "narrative" && voice != "none") {
+			return nil, "", fmt.Errorf(`%s: voice must be "dialogue", "narrative", or "none".`, label)
+		}
+	}
 	var ref string
 	preset := c["preset"]
 	if json.Unmarshal(preset, &ref) == nil {

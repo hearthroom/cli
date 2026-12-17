@@ -203,9 +203,12 @@ func ContextRejection(declarations []json.RawMessage, err error, place func(id s
 	case "too_large":
 		what = "is too large"
 	default:
-		if field == "input.schema" {
+		switch field {
+		case "input.schema":
 			what = "input.schema uses a keyword, pattern or size outside the subset contexts accept (the same subset as card tools, with tighter size limits)"
-		} else {
+		case "voice":
+			what = `voice must be "dialogue", "narrative", or "none"`
+		default:
 			what = subject + " has a value the provider does not accept"
 		}
 	}

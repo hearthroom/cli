@@ -35,6 +35,9 @@
     "summary": {
       "$ref": "shared.schema.json#/definitions/localizedText"
     },
+    "keywords": {
+      "$ref": "shared.schema.json#/definitions/keywords"
+    },
     "rating": {
       "$ref": "shared.schema.json#/definitions/rating"
     },

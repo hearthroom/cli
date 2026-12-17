@@ -272,6 +272,19 @@
         "template",
         "asset-pack"
       ]
+    },
+    "keywords": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40,
+        "not": {
+          "pattern": "[\\r\\n]"
+        }
+      },
+      "maxItems": 20,
+      "uniqueItems": true
     }
   }
 }

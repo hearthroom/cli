@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -17,34 +18,58 @@ func (a *App) componentCatalog() component.Catalog {
 }
 
 func (a *App) componentSearch() *cobra.Command {
-	var kind, engine, source string
+	var kind, engine, source, lang string
 	var limit, offset int
 	cmd := &cobra.Command{
-		Use:   "search [query]",
-		Short: "Search the component catalog by text, kind, engine, or source",
-		Args:  cobra.MaximumNArgs(1),
+		Use:   "search [query...]",
+		Short: "Search game components and recipes by author wish, keywords, kind, engine, or source",
+		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			q := url.Values{"limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset)}}
-			for key, value := range map[string]string{"kind": kind, "engine": engine, "source": source} {
+			for key, value := range map[string]string{"kind": kind, "engine": engine, "source": source, "lang": lang} {
 				if value != "" {
 					q.Set(key, value)
 				}
 			}
-			if len(args) != 0 {
-				q.Set("q", args[0])
+			if joined := strings.TrimSpace(strings.Join(args, " ")); joined != "" {
+				q.Set("q", joined)
 			}
-			page, err := a.componentCatalog().Search(cmd.Context(), q)
+			catalog := a.componentCatalog()
+			catalog.Lang = lang
+			page, err := catalog.Search(cmd.Context(), q)
 			if err != nil {
 				return err
 			}
 			if a.Out.JSON {
 				return a.Out.JSONValue(page)
 			}
-			var rows [][]string
-			for _, item := range page.Items {
-				rows = append(rows, []string{item.ID, item.Version, item.Title})
+			if len(page.Items) > 0 {
+				var rows [][]string
+				for _, item := range page.Items {
+					rows = append(rows, []string{item.ID, item.Version, item.Title})
+				}
+				a.Out.Table([]string{"ID", "VERSION", "TITLE"}, rows)
 			}
-			a.Out.Table([]string{"ID", "VERSION", "TITLE"}, rows)
+			if len(page.Recipes) > 0 {
+				if len(page.Items) > 0 {
+					a.Out.Line("")
+				}
+				a.Out.Line("Matching recipes:")
+				var rows [][]string
+				for _, rec := range page.Recipes {
+					rows = append(rows, []string{rec.ID, rec.Engine, rec.Title})
+				}
+				a.Out.Table([]string{"RECIPE", "ENGINE", "TITLE"}, rows)
+			}
+			if len(page.Items) == 0 && len(page.Recipes) == 0 {
+				a.Out.Line("No matching components or recipes. Run \"hearthroom component guide --list\" to browse recipes.")
+			} else if len(page.Recipes) > 0 {
+				a.Out.Line("")
+				a.Out.Line("Run \"hearthroom component guide %s\" for wiring and minimal examples.", page.Recipes[0].ID)
+			} else if len(page.Items) > 0 && q.Get("q") != "" {
+				a.Out.Line("")
+				a.Out.Line("Run \"hearthroom component guide %s\" to read its agent guide and minimal example.", page.Items[0].ID)
+			}
 			for _, warning := range page.Warnings {
 				a.Out.Note("%s", warning)
 			}
@@ -54,6 +79,7 @@ func (a *App) componentSearch() *cobra.Command {
 	cmd.Flags().StringVar(&kind, "kind", "", "component kind")
 	cmd.Flags().StringVar(&engine, "engine", "", "game engine")
 	cmd.Flags().StringVar(&source, "source", "", "component source name")
+	cmd.Flags().StringVar(&lang, "lang", "", "language for titles and recipes (zh-Hant, zh-Hans, en, ja, ko)")
 	cmd.Flags().IntVar(&limit, "limit", 24, "number of entries to return")
 	cmd.Flags().IntVar(&offset, "offset", 0, "number of entries to skip")
 	return cmd

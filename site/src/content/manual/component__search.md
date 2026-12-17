@@ -1,18 +1,18 @@
 ---
 slug: "component/search"
 command: "hearthroom component search"
-short: "Search the component catalog by text, kind, engine, or source"
+short: "Search game components and recipes by author wish, keywords, kind, engine, or source"
 parent: "component"
 ---
 
 # hearthroom component search
 
-Search the component catalog by text, kind, engine, or source
+Search game components and recipes by author wish, keywords, kind, engine, or source
 
 ## Usage
 
 ```
-hearthroom component search [query] [flags]
+hearthroom component search [query...] [flags]
 ```
 
 ## Options
@@ -20,6 +20,7 @@ hearthroom component search [query] [flags]
 ```
       --engine string   game engine
       --kind string     component kind
+      --lang string     language for titles and recipes (zh-Hant, zh-Hans, en, ja, ko)
       --limit int       number of entries to return (default 24)
       --offset int      number of entries to skip
       --source string   component source name

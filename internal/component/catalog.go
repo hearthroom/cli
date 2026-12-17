@@ -29,6 +29,7 @@ type CatalogEntry struct {
 	License        string          `json:"license"`
 	Title          string          `json:"title"`
 	Summary        string          `json:"summary"`
+	Keywords       []string        `json:"keywords,omitempty"`
 	Manifest       json.RawMessage `json:"manifest,omitempty"`
 	Versions       []struct {
 		Version string `json:"version"`
@@ -44,6 +45,7 @@ type CatalogDetail struct {
 
 type CatalogPage struct {
 	Items    []CatalogEntry `json:"items"`
+	Recipes  []RecipeMatch  `json:"recipes,omitempty"`
 	Limit    int            `json:"limit"`
 	Offset   int            `json:"offset"`
 	HasNext  bool           `json:"hasNext"`
@@ -124,44 +126,102 @@ func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constrai
 }
 
 func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, error) {
+	rawQ := strings.TrimSpace(query.Get("q"))
 	name := query.Get("source")
 	if name != "" && name != "official" && name != "community" {
 		source, _, err := c.findSource(ctx, name)
 		if err != nil {
 			return CatalogPage{}, err
 		}
-		return c.personalPage(ctx, source, query)
-	}
-	var page CatalogPage
-	if err := c.Site.SiteGet(ctx, "/components", query, &page, true); err != nil {
-		return page, err
-	}
-	if name != "" || c.Site.Token == nil {
-		return page, nil
-	}
-	token, err := c.Site.Token(ctx)
-	if errors.Is(err, api.ErrNoToken) || token == "" && err == nil {
-		return page, nil
-	}
-	if err != nil {
-		return page, err
-	}
-	sources, err := c.Sources(ctx)
-	if err != nil {
-		page.Warnings = append(page.Warnings, "Other sources could not be read: "+err.Error())
-		return page, nil
-	}
-	for _, source := range sources.Items {
-		if source.Blocked {
-			continue
-		}
-		items, err := c.personalPage(ctx, source, query)
+		page, err := c.personalPage(ctx, source, query)
 		if err != nil {
-			page.Warnings = append(page.Warnings, source.Name+": "+err.Error())
-			continue
+			return page, err
 		}
-		page.Items = append(page.Items, items.Items...)
-		page.HasNext = page.HasNext || items.HasNext
+		if rawQ != "" {
+			return RankSearch(rawQ, page.Items, nil, parseLimit(query.Get("limit"), 24), parseOffset(query.Get("offset")), page.Warnings), nil
+		}
+		return page, nil
+	}
+
+	var page CatalogPage
+	offset := parseOffset(query.Get("offset"))
+	limit := parseLimit(query.Get("limit"), 24)
+	if rawQ != "" {
+		// Fetch the full catalog page without naive server-side substring filtering
+		// so bilingual/CJK colloquial wishes, pagination, and recipe boosts stay consistent.
+		broad := url.Values{}
+		for _, k := range []string{"kind", "engine", "source", "lang"} {
+			if v := query.Get(k); v != "" {
+				broad.Set(k, v)
+			}
+		}
+		broad.Set("limit", "100")
+		broad.Set("offset", "0")
+		if err := c.Site.SiteGet(ctx, "/components", broad, &page, true); err != nil {
+			return page, err
+		}
+		if page.HasNext {
+			var narrowed CatalogPage
+			if err := c.Site.SiteGet(ctx, "/components", query, &narrowed, true); err == nil {
+				seen := make(map[string]bool, len(page.Items))
+				for _, item := range page.Items {
+					seen[item.ID] = true
+				}
+				for _, item := range narrowed.Items {
+					if !seen[item.ID] {
+						page.Items = append(page.Items, item)
+					}
+				}
+			}
+		}
+	} else {
+		if err := c.Site.SiteGet(ctx, "/components", query, &page, true); err != nil {
+			return page, err
+		}
+	}
+
+	if name == "" && c.Site.Token != nil {
+		token, err := c.Site.Token(ctx)
+		if err != nil && !errors.Is(err, api.ErrNoToken) {
+			return page, err
+		}
+		if token != "" {
+			sources, err := c.Sources(ctx)
+			if err != nil {
+				page.Warnings = append(page.Warnings, "Other sources could not be read: "+err.Error())
+			} else {
+				for _, source := range sources.Items {
+					if source.Blocked {
+						continue
+					}
+					items, err := c.personalPage(ctx, source, query)
+					if err != nil {
+						page.Warnings = append(page.Warnings, source.Name+": "+err.Error())
+						continue
+					}
+					page.Items = append(page.Items, items.Items...)
+					page.HasNext = page.HasNext || items.HasNext
+				}
+			}
+		}
+	}
+
+	if rawQ != "" {
+		var recipes []RecipeMatch
+		if name != "community" {
+			recipes = MatchRecipes(rawQ, 3, c.Lang)
+			if query.Get("engine") != "" {
+				wantEngine := query.Get("engine")
+				filtered := recipes[:0]
+				for _, r := range recipes {
+					if r.Engine == wantEngine {
+						filtered = append(filtered, r)
+					}
+				}
+				recipes = filtered
+			}
+		}
+		return RankSearch(rawQ, page.Items, recipes, limit, offset, page.Warnings), nil
 	}
 	return page, nil
 }

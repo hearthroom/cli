@@ -83,6 +83,7 @@ func (c Catalog) findSource(ctx context.Context, namespace string) (AccountSourc
 type personalComponent struct {
 	Title      json.RawMessage `json:"title"`
 	Summary    json.RawMessage `json:"summary"`
+	Keywords   []string        `json:"keywords,omitempty"`
 	Readme     *string         `json:"readme"`
 	ReadmeLang *string         `json:"readmeLang"`
 	ID         string          `json:"id"`
@@ -122,6 +123,7 @@ func (d personalComponent) catalogDetail(repo string) CatalogDetail {
 			ID: d.ID, Source: "github:" + repo, Version: d.Version, Directory: d.Dir,
 			Commit: d.Commit, Rating: d.Rating, License: d.License, Manifest: d.Manifest,
 			Title: localizedCatalogText(d.Title), Summary: localizedCatalogText(d.Summary),
+			Keywords: d.Keywords,
 		},
 		Readme: d.Readme, ReadmeLang: d.ReadmeLang,
 	}
@@ -204,7 +206,7 @@ func (c Catalog) personalPage(ctx context.Context, source AccountSource, query u
 		return page, err
 	}
 	params := url.Values{}
-	for _, name := range []string{"kind", "engine", "q", "limit", "offset"} {
+	for _, name := range []string{"kind", "engine", "q", "lang", "limit", "offset"} {
 		if value := query.Get(name); value != "" {
 			params.Set(name, value)
 		}
@@ -225,12 +227,12 @@ func (c Catalog) personalPage(ctx context.Context, source AccountSource, query u
 			return page, fmt.Errorf("unexpected component %s in source %s", item.ID, source.Name)
 		}
 		title, summary := localizedCatalogText(item.Title), localizedCatalogText(item.Summary)
-		search := strings.ToLower(query.Get("q"))
-		if search != "" && !strings.Contains(strings.ToLower(item.ID+" "+title+" "+summary), search) {
+		entry := CatalogEntry{ID: item.ID, Version: item.Version, Source: "github:" + repo, Directory: item.Dir,
+			Commit: item.Commit, Rating: item.Rating, License: item.License, Title: title, Summary: summary, Keywords: item.Keywords}
+		if search := strings.TrimSpace(query.Get("q")); search != "" && ScoreEntry(search, entry, nil, 0) == 0 {
 			continue
 		}
-		page.Items = append(page.Items, CatalogEntry{ID: item.ID, Version: item.Version, Source: "github:" + repo, Directory: item.Dir,
-			Commit: item.Commit, Rating: item.Rating, License: item.License, Title: title, Summary: summary})
+		page.Items = append(page.Items, entry)
 	}
 	return page, nil
 }

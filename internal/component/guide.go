@@ -1,0 +1,461 @@
+package component
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/hearthroom/cli/internal/gamecontract"
+)
+
+const agentGuideLimit = 64 << 10
+
+type GuideOptions struct {
+	Lang      string
+	CardDir   string
+	SourceDir string
+	Offline   bool
+}
+
+type GuideComponent struct {
+	ID               string   `json:"id"`
+	Version          string   `json:"version,omitempty"`
+	Title            string   `json:"title,omitempty"`
+	Summary          string   `json:"summary,omitempty"`
+	Keywords         []string `json:"keywords,omitempty"`
+	Role             string   `json:"role,omitempty"`
+	Optional         bool     `json:"optional,omitempty"`
+	Ready            bool     `json:"ready"`
+	InstallCmd       string   `json:"installCmd,omitempty"`
+	AgentGuidePath   string   `json:"agentGuidePath,omitempty"`
+	AgentGuide       string   `json:"agentGuide,omitempty"`
+	AgentGuideSource string   `json:"agentGuideSource,omitempty"`
+	AgentGuideError  string   `json:"agentGuideError,omitempty"`
+}
+
+type Guide struct {
+	Query    string           `json:"query"`
+	Kind     string           `json:"kind"` // "component" | "recipe" | "components"
+	Recipe   *RecipeMatch     `json:"recipe,omitempty"`
+	Engine   string           `json:"engine,omitempty"`
+	InitCmd  string           `json:"initCmd,omitempty"`
+	Wiring   string           `json:"wiring,omitempty"`
+	Ready    []GuideComponent `json:"ready"`
+	Planned  []GuideComponent `json:"planned,omitempty"`
+	Warnings []string         `json:"warnings,omitempty"`
+}
+
+// BuildGuide resolves a component ID, recipe ID, or natural-language author idea into
+// a unified guide whose wiring comes from the canonical recipe catalog and whose
+// per-component examples come live from each component's own AGENTS.md.
+func (c Catalog) BuildGuide(ctx context.Context, query string, opts GuideOptions) (Guide, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return Guide{}, errors.New("pass a component ID, recipe ID, or game idea (or --list to browse recipes)")
+	}
+	c.Lang = opts.Lang
+
+	// 1. Direct component ID lookup (e.g. "official/virtual-input[@1.0.0]" or bare "virtual-input").
+	if id, version, explicit, ok := resolveComponentQuery(query); ok {
+		guide, err := c.buildComponentGuide(ctx, query, id, version, opts)
+		if err == nil {
+			return guide, nil
+		}
+		// Only surface lookup errors immediately for explicit non-planned refs (or pinned @version).
+		// Bare/planned component names (like "collection" or "ai-judge") fall through to recipes.
+		cat, _ := Recipes()
+		_, isKnownOfficial := cat.ComponentKeywords[id]
+		if explicit && (version != "" || !isKnownOfficial) {
+			return Guide{}, err
+		}
+	}
+
+	// 2. Match canonical recipe by exact ID, planned component membership, or natural-language wish.
+	cat, err := Recipes()
+	if err != nil {
+		return Guide{}, err
+	}
+	matchedRecipe, matchMeta := findBestRecipe(cat, query, opts.Lang)
+	liveMap, warnings := c.loadCatalogMap(ctx, opts)
+
+	if matchedRecipe != nil {
+		guide := Guide{
+			Query:    query,
+			Kind:     "recipe",
+			Recipe:   matchMeta,
+			Engine:   matchedRecipe.Engine,
+			InitCmd:  fmt.Sprintf("hearthroom game init my-game --engine %s", matchedRecipe.Engine),
+			Wiring:   matchedRecipe.Wiring.Pick(opts.Lang),
+			Ready:    []GuideComponent{},
+			Warnings: warnings,
+		}
+		for _, rc := range matchedRecipe.Components {
+			item := GuideComponent{
+				ID:       rc.ID,
+				Role:     rc.Role.Pick(opts.Lang),
+				Optional: rc.Optional,
+				Keywords: cat.ComponentKeywords[rc.ID],
+			}
+			if live, ok := liveMap[rc.ID]; ok {
+				item.Ready = true
+				item.Version = live.Version
+				item.Title = live.Title
+				item.Summary = live.Summary
+				if len(live.Keywords) > 0 {
+					item.Keywords = live.Keywords
+				}
+				item.InstallCmd = fmt.Sprintf("hearthroom component add %s --dir my-game", live.ID)
+				guide.Ready = append(guide.Ready, item)
+			} else {
+				guide.Planned = append(guide.Planned, item)
+			}
+		}
+		c.populateAgentGuides(ctx, guide.Ready, liveMap, opts)
+		return guide, nil
+	}
+
+	// 3. Fallback: match top components directly if query didn't match a named recipe.
+	items := make([]CatalogEntry, 0, len(liveMap))
+	for _, e := range liveMap {
+		items = append(items, e)
+	}
+	ranked := RankSearch(query, items, nil, 3, 0, warnings)
+	if len(ranked.Items) == 0 {
+		return Guide{}, fmt.Errorf("no matching recipe or component for %q; run \"hearthroom component guide --list\" to see available recipes", query)
+	}
+	guide := Guide{
+		Query:    query,
+		Kind:     "components",
+		Ready:    make([]GuideComponent, 0, len(ranked.Items)),
+		Warnings: ranked.Warnings,
+	}
+	for _, live := range ranked.Items {
+		guide.Ready = append(guide.Ready, GuideComponent{
+			ID:         live.ID,
+			Version:    live.Version,
+			Title:      live.Title,
+			Summary:    live.Summary,
+			Keywords:   live.Keywords,
+			Ready:      true,
+			InstallCmd: fmt.Sprintf("hearthroom component add %s --dir my-game", live.ID),
+		})
+	}
+	c.populateAgentGuides(ctx, guide.Ready, liveMap, opts)
+	return guide, nil
+}
+
+func findBestRecipe(cat RecipeCatalog, query, lang string) (*Recipe, *RecipeMatch) {
+	normQ := NormalizeQuery(query)
+	toMatch := func(r *Recipe) *RecipeMatch {
+		ids := make([]string, 0, len(r.Components))
+		for _, rc := range r.Components {
+			ids = append(ids, rc.ID)
+		}
+		return &RecipeMatch{
+			ID: r.ID, Title: r.Title.Pick(lang), Wish: r.Wish.Pick(lang),
+			Engine: r.Engine, GuideCmd: "hearthroom component guide " + r.ID, Components: ids,
+		}
+	}
+	for i := range cat.Recipes {
+		if cat.Recipes[i].ID == normQ {
+			return &cat.Recipes[i], toMatch(&cat.Recipes[i])
+		}
+	}
+	if matches := MatchRecipes(query, 1, lang); len(matches) > 0 {
+		m := matches[0]
+		for i := range cat.Recipes {
+			if cat.Recipes[i].ID == m.ID {
+				return &cat.Recipes[i], &m
+			}
+		}
+	}
+	// If the user asked for a planned component name (e.g. "ai-judge" or "official/ai-judge"),
+	// find the first recipe that uses it so they still receive concrete guidance & fallback wiring.
+	targetID := strings.ToLower(strings.TrimSpace(query))
+	if !strings.Contains(targetID, "/") {
+		targetID = "official/" + targetID
+	}
+	for i := range cat.Recipes {
+		for _, rc := range cat.Recipes[i].Components {
+			if rc.ID == targetID {
+				return &cat.Recipes[i], toMatch(&cat.Recipes[i])
+			}
+		}
+	}
+	return nil, nil
+}
+
+func resolveComponentQuery(query string) (id, version string, explicit, ok bool) {
+	id, version, err := ParseReference(query)
+	if err == nil {
+		return id, version, true, true
+	}
+	cat, err := Recipes()
+	if err == nil {
+		candidate := "official/" + strings.ToLower(query)
+		if _, exists := cat.ComponentKeywords[candidate]; exists {
+			return candidate, "", false, true
+		}
+	}
+	return "", "", false, false
+}
+
+func (c Catalog) buildComponentGuide(ctx context.Context, query, id, version string, opts GuideOptions) (Guide, error) {
+	var entry CatalogEntry
+	var agentGuidePath string
+
+	if opts.SourceDir != "" && version == "" {
+		if e, guidePath, ok := readLocalSourceEntry(opts.SourceDir, id, opts.Lang); ok {
+			entry, agentGuidePath = e, guidePath
+		}
+	}
+	if entry.ID == "" && !opts.Offline && c.Site != nil {
+		var detail CatalogDetail
+		var err error
+		if Curated(id) {
+			detail, err = c.Lookup(ctx, id, version, nil)
+		} else if version == "" {
+			detail, err = c.ShowPersonal(ctx, id)
+		} else {
+			detail, err = c.LookupPersonal(ctx, id, version, nil, nil)
+		}
+		if err != nil {
+			return Guide{}, err
+		}
+		entry = detail.CatalogEntry
+		if len(detail.Manifest) > 0 {
+			var m Manifest
+			if json.Unmarshal(detail.Manifest, &m) == nil && m.AgentGuide != "" {
+				if !gamecontract.RelativePath(m.AgentGuide) {
+					return Guide{}, fmt.Errorf("%s: invalid agentGuide path %q", id, m.AgentGuide)
+				}
+				agentGuidePath = m.AgentGuide
+			}
+		}
+	}
+	if entry.ID == "" {
+		return Guide{}, fmt.Errorf("component %s not found in catalog or local source", id)
+	}
+	if agentGuidePath == "" {
+		agentGuidePath = "AGENTS.md"
+	}
+
+	comp := GuideComponent{
+		ID:             entry.ID,
+		Version:        entry.Version,
+		Title:          entry.Title,
+		Summary:        entry.Summary,
+		Keywords:       entry.Keywords,
+		Ready:          true,
+		InstallCmd:     fmt.Sprintf("hearthroom component add %s --dir my-game", entry.ID),
+		AgentGuidePath: agentGuidePath,
+	}
+	c.fetchOneAgentGuide(ctx, &comp, entry, opts)
+	return Guide{
+		Query: query,
+		Kind:  "component",
+		Ready: []GuideComponent{comp},
+	}, nil
+}
+
+func (c Catalog) loadCatalogMap(ctx context.Context, opts GuideOptions) (map[string]CatalogEntry, []string) {
+	result := map[string]CatalogEntry{}
+	var warnings []string
+
+	if opts.SourceDir != "" {
+		for id, entry := range readLocalSourceMap(opts.SourceDir, opts.Lang) {
+			result[id] = entry
+		}
+	}
+	if !opts.Offline && c.Site != nil {
+		q := url.Values{"limit": {"100"}, "offset": {"0"}}
+		if opts.Lang != "" {
+			q.Set("lang", opts.Lang)
+		}
+		var page CatalogPage
+		if err := c.Site.SiteGet(ctx, "/components", q, &page, true); err != nil {
+			if len(result) == 0 {
+				warnings = append(warnings, "Catalog could not be reached ("+err.Error()+"); showing recipe blueprint without live availability.")
+			}
+		} else {
+			for _, item := range page.Items {
+				result[item.ID] = item
+			}
+		}
+	}
+	return result, warnings
+}
+
+func (c Catalog) populateAgentGuides(ctx context.Context, items []GuideComponent, liveMap map[string]CatalogEntry, opts GuideOptions) {
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 4)
+	for i := range items {
+		entry, ok := liveMap[items[i].ID]
+		if !ok {
+			continue
+		}
+		wg.Add(1)
+		go func(idx int, e CatalogEntry) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			fetchCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			c.fetchOneAgentGuide(fetchCtx, &items[idx], e, opts)
+		}(i, entry)
+	}
+	wg.Wait()
+}
+
+func safeJoinedRelative(dir, rel string) (string, bool) {
+	if !gamecontract.RelativePath(dir) || !gamecontract.RelativePath(rel) {
+		return "", false
+	}
+	joined := path.Join(dir, rel)
+	if !gamecontract.RelativePath(joined) {
+		return "", false
+	}
+	return joined, true
+}
+
+func readBoundedLocal(rootDir, rel string, max int64) ([]byte, error) {
+	if !gamecontract.RelativePath(rel) {
+		return nil, fmt.Errorf("invalid relative path %q", rel)
+	}
+	root, err := os.OpenRoot(rootDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return readLocal(root, rel, max)
+}
+
+func (c Catalog) fetchOneAgentGuide(ctx context.Context, item *GuideComponent, entry CatalogEntry, opts GuideOptions) {
+	guidePath := item.AgentGuidePath
+	if guidePath == "" {
+		guidePath = "AGENTS.md"
+	}
+	item.AgentGuidePath = guidePath
+	if !gamecontract.RelativePath(guidePath) {
+		item.AgentGuideError = fmt.Sprintf("invalid agentGuide path %q", guidePath)
+		return
+	}
+
+	// 1. Local source checkout if provided (--source-dir), confined via os.OpenRoot + 64 KiB cap.
+	if opts.SourceDir != "" && entry.Directory != "" {
+		if rel, ok := safeJoinedRelative(entry.Directory, guidePath); ok {
+			if data, err := readBoundedLocal(opts.SourceDir, rel, agentGuideLimit); err == nil {
+				item.AgentGuide = strings.TrimSpace(string(data))
+				item.AgentGuideSource = rel
+				return
+			}
+		}
+	}
+
+	// 2. Installed card folder if provided (--dir), confined via os.OpenRoot + 64 KiB cap.
+	if opts.CardDir != "" {
+		if lock, err := LoadLock(opts.CardDir); err == nil {
+			if locked := existingItem(lock, entry.ID); locked != nil {
+				if rel, ok := safeJoinedRelative(locked.Dir, guidePath); ok {
+					if data, err := readBoundedLocal(opts.CardDir, rel, agentGuideLimit); err == nil {
+						item.AgentGuide = strings.TrimSpace(string(data))
+						item.AgentGuideSource = rel
+						return
+					}
+				}
+			}
+		}
+	}
+
+	if opts.Offline {
+		item.AgentGuideError = "offline mode: pass --source-dir to read AGENTS.md locally"
+		return
+	}
+
+	// 3. Live GitHub raw fetch at the catalog's exact pinned commit (no duplicate copy).
+	if entry.Source != "" && entry.Commit != "" && entry.Directory != "" {
+		rel, ok := safeJoinedRelative(entry.Directory, guidePath)
+		if !ok {
+			item.AgentGuideError = fmt.Sprintf("invalid component path %q/%q", entry.Directory, guidePath)
+			return
+		}
+		data, err := c.GitHub.File(ctx, entry.Source, entry.Commit, rel, agentGuideLimit)
+		if err == nil {
+			item.AgentGuide = strings.TrimSpace(string(data))
+			item.AgentGuideSource = fmt.Sprintf("%s@%s/%s", entry.Source, entry.Commit[:min(len(entry.Commit), 7)], rel)
+			return
+		}
+		// If default AGENTS.md was not found, look up manifest.agentGuide via catalog detail once.
+		if guidePath == "AGENTS.md" && c.Site != nil && Curated(entry.ID) {
+			if detail, derr := c.Lookup(ctx, entry.ID, entry.Version, nil); derr == nil && len(detail.Manifest) > 0 {
+				var m Manifest
+				if json.Unmarshal(detail.Manifest, &m) == nil && m.AgentGuide != "" && m.AgentGuide != "AGENTS.md" {
+					if rel2, ok2 := safeJoinedRelative(entry.Directory, m.AgentGuide); ok2 {
+						item.AgentGuidePath = m.AgentGuide
+						if data2, err2 := c.GitHub.File(ctx, entry.Source, entry.Commit, rel2, agentGuideLimit); err2 == nil {
+							item.AgentGuide = strings.TrimSpace(string(data2))
+							item.AgentGuideSource = fmt.Sprintf("%s@%s/%s", entry.Source, entry.Commit[:min(len(entry.Commit), 7)], rel2)
+							return
+						}
+					}
+				}
+			}
+		}
+		item.AgentGuideError = err.Error()
+		return
+	}
+	item.AgentGuideError = "component source commit unavailable"
+}
+
+func readLocalSourceMap(sourceDir, lang string) map[string]CatalogEntry {
+	out := map[string]CatalogEntry{}
+	raw, err := readBoundedLocal(sourceDir, IndexFile, IndexLimit)
+	if err != nil {
+		return out
+	}
+	var idx Index
+	if json.Unmarshal(raw, &idx) != nil {
+		return out
+	}
+	for _, item := range idx.Components {
+		if !gamecontract.RelativePath(item.Dir) {
+			continue
+		}
+		out[item.ID] = CatalogEntry{
+			ID:        item.ID,
+			Version:   item.Version,
+			Directory: item.Dir,
+			Rating:    item.Rating,
+			License:   item.License,
+			Title:     LocalizedText(item.Title).Pick(lang),
+			Summary:   LocalizedText(item.Summary).Pick(lang),
+			Keywords:  item.Keywords,
+		}
+	}
+	return out
+}
+
+func readLocalSourceEntry(sourceDir, id, lang string) (CatalogEntry, string, bool) {
+	entries := readLocalSourceMap(sourceDir, lang)
+	entry, ok := entries[id]
+	if !ok {
+		return CatalogEntry{}, "", false
+	}
+	guidePath := "AGENTS.md"
+	if rel, ok := safeJoinedRelative(entry.Directory, ComponentFile); ok {
+		if raw, err := readBoundedLocal(sourceDir, rel, IndexLimit); err == nil {
+			var m Manifest
+			if json.Unmarshal(raw, &m) == nil && m.AgentGuide != "" && gamecontract.RelativePath(m.AgentGuide) {
+				guidePath = m.AgentGuide
+			}
+		}
+	}
+	return entry, guidePath, true
+}

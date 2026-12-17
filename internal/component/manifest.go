@@ -34,15 +34,16 @@ type Source struct {
 }
 
 type IndexEntry struct {
-	ID      string            `json:"id"`
-	Version string            `json:"version"`
-	Kind    string            `json:"kind"`
-	Engine  string            `json:"engine"`
-	Title   map[string]string `json:"title"`
-	Summary map[string]string `json:"summary"`
-	Rating  string            `json:"rating"`
-	License string            `json:"license"`
-	Dir     string            `json:"dir"`
+	ID       string            `json:"id"`
+	Version  string            `json:"version"`
+	Kind     string            `json:"kind"`
+	Engine   string            `json:"engine"`
+	Title    map[string]string `json:"title"`
+	Summary  map[string]string `json:"summary"`
+	Keywords []string          `json:"keywords,omitempty"`
+	Rating   string            `json:"rating"`
+	License  string            `json:"license"`
+	Dir      string            `json:"dir"`
 }
 
 type Index struct {

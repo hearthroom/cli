@@ -37,7 +37,7 @@ func TestComponentPackChecksFilesAndIndex(t *testing.T) {
 	const manifest = "components/replay/component.json"
 	const index = "hearthroom-index.json"
 	write("hearthroom-source.json", `{"protocol":1,"name":"community","owner":"hearthroom","contact":"https://github.com/hearthroom/components-community/issues","license":"MIT","title":{"zh-Hant":"社群","en":"Community"},"components":["components/replay"]}`)
-	write(manifest, `{"id":"community/replay","version":"1.0.0","kind":"core","engine":"none","title":{"zh-Hant":"重播","en":"Replay"},"summary":{"zh-Hant":"重播紀錄","en":"Replay a log"},"rating":"R","authors":["sample"],"cover":"media/cover.webp","requires":{"protocol":1,"capabilities":[],"components":{}},"entry":"dist/index.mjs","provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`)
+	write(manifest, `{"id":"community/replay","version":"1.0.0","kind":"core","engine":"none","title":{"zh-Hant":"重播","en":"Replay"},"summary":{"zh-Hant":"重播紀錄","en":"Replay a log"},"keywords":["重播","replay"],"rating":"R","authors":["sample"],"cover":"media/cover.webp","requires":{"protocol":1,"capabilities":[],"components":{}},"entry":"dist/index.mjs","provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`)
 	write("components/replay/dist/index.mjs", "export const replay = () => []\n")
 	write("components/replay/media/cover.webp", "RIFF\x04\x00\x00\x00WEBP")
 	write("components/replay/AGENTS.md", "Replay guide\n")
@@ -54,7 +54,7 @@ func TestComponentPackChecksFilesAndIndex(t *testing.T) {
 	if _, err := run("pack", root, "--repo", "hearthroom/components-community"); err != nil {
 		t.Fatal(err)
 	}
-	if !json.Valid(read(index)) || !bytes.Contains(read(index), []byte(`"rating": "R"`)) {
+	if !json.Valid(read(index)) || !bytes.Contains(read(index), []byte(`"rating": "R"`)) || !bytes.Contains(read(index), []byte(`"keywords"`)) {
 		t.Fatalf("incorrect index: %s", read(index))
 	}
 	beforeManifest, beforeIndex := read(manifest), read(index)
@@ -122,5 +122,79 @@ func TestComponentShowLocalizedReadme(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestComponentSearchAndGuideCLI(t *testing.T) {
+	cfg := authTestEnv(t)
+	sourceDir := t.TempDir()
+	mustWrite := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(sourceDir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite("components/game-core/AGENTS.md", "# Game Core\n\n    createGame(def, sdk)\n")
+	mustWrite("components/virtual-input/AGENTS.md", "# Virtual Input\n\n    createVirtualInput({ container })\n")
+
+	commit := strings.Repeat("c", 40)
+	catalogBody := `{"items":[
+		{"id":"official/game-core","version":"1.0.3","source":"github:hearthroom/components","directory":"components/game-core","commit":"` + commit + `","title":"遊戲規則與存檔核心","summary":"管規則與存檔","keywords":["規則引擎","存檔"]},
+		{"id":"official/virtual-input","version":"1.0.0","source":"github:hearthroom/components","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}
+	],"limit":100,"offset":0,"hasNext":false}`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/components":
+			_, _ = w.Write([]byte(catalogBody))
+		case "/v1/components/official/virtual-input":
+			_, _ = w.Write([]byte(`{"id":"official/virtual-input","version":"1.0.0","source":"github:hearthroom/components","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	// Search by colloquial phrase (table output includes recipe + guide hint)
+	out, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "search", "海龜湯")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "official/game-core") || !strings.Contains(out, "turtle-soup") || !strings.Contains(out, "hearthroom component guide turtle-soup") {
+		t.Fatalf("unexpected search output:\n%s", out)
+	}
+
+	// Guide --list
+	listOut, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "guide", "--list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(listOut, "turtle-soup") || !strings.Contains(listOut, "werewolf-table") {
+		t.Fatalf("unexpected guide --list output:\n%s", listOut)
+	}
+
+	// Guide by idea reads live AGENTS.md from sourceDir and labels planned components
+	guideOut, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "guide", "海龜湯", "--source-dir", sourceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"turtle-soup", "hearthroom component add official/game-core", "createGame(def, sdk)", "official/ai-judge", "[planned]"} {
+		if !strings.Contains(guideOut, want) {
+			t.Fatalf("guide output missing %q:\n%s", want, guideOut)
+		}
+	}
+
+	// Guide by component ID
+	compOut, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "guide", "official/virtual-input", "--source-dir", sourceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(compOut, "createVirtualInput({ container })") {
+		t.Fatalf("component guide missing live AGENTS.md:\n%s", compOut)
 	}
 }

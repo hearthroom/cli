@@ -271,6 +271,7 @@
     "parent": "hearthroom",
     "children": [
       "component/add",
+      "component/guide",
       "component/lock",
       "component/ls",
       "component/pack",
@@ -287,6 +288,12 @@
     "slug": "component/add",
     "command": "hearthroom component add",
     "short": "Install a published component at a pinned version",
+    "parent": "component"
+  },
+  {
+    "slug": "component/guide",
+    "command": "hearthroom component guide",
+    "short": "Show which components to install, how to wire them, and live AGENTS.md examples",
     "parent": "component"
   },
   {
@@ -316,7 +323,7 @@
   {
     "slug": "component/search",
     "command": "hearthroom component search",
-    "short": "Search the component catalog by text, kind, engine, or source",
+    "short": "Search game components and recipes by author wish, keywords, kind, engine, or source",
     "parent": "component"
   },
   {

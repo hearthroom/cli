@@ -17,6 +17,12 @@ import (
 //go:embed schemas/*.json
 var schemas embed.FS
 
+//go:embed recipes.json
+var recipesJSON []byte
+
+// RecipesJSON returns the pinned canonical recipes catalog from hearthroom/components.
+func RecipesJSON() []byte { return recipesJSON }
+
 const schemaURL = "https://hearthroom.github.io/components/contracts/schemas/"
 
 var compiler = sync.OnceValues(func() (*jsonschema.Compiler, error) {

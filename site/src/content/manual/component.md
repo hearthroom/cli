@@ -12,11 +12,12 @@ Manage Hearthroom game components and sources
 ## Commands
 
 - [`hearthroom component add`](/manual/component/add/) — Install a published component at a pinned version
+- [`hearthroom component guide`](/manual/component/guide/) — Show which components to install, how to wire them, and live AGENTS.md examples
 - [`hearthroom component lock`](/manual/component/lock/) — Print the verified card lock
 - [`hearthroom component ls`](/manual/component/ls/) — List the components recorded in the card lock
 - [`hearthroom component pack`](/manual/component/pack/) — Calculate component digests and generate the source index
 - [`hearthroom component remove`](/manual/component/remove/) — Remove a component from the lock and remove its verified installed files
-- [`hearthroom component search`](/manual/component/search/) — Search the component catalog by text, kind, engine, or source
+- [`hearthroom component search`](/manual/component/search/) — Search game components and recipes by author wish, keywords, kind, engine, or source
 - [`hearthroom component show`](/manual/component/show/) — Show a published component manifest and its pinned source
 - [`hearthroom component source`](/manual/component/source/) — Manage component sources saved to your account
 - [`hearthroom component submit`](/manual/component/submit/) — Run the source checks and prepare a link to submit a pull request

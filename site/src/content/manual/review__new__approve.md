@@ -7,7 +7,7 @@ parent: "review/new"
 
 # hearthroom review new approve
 
-Approve the claimed new card. If the submission has a game field, approving also lists the card in Games; use --not-game to publish the card without listing it.
+Approve the claimed new card. If the author submitted the card as a game, approving also lists the card in Games; use --not-game to publish the card without listing it.
 
 ## Usage
 

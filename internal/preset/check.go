@@ -328,6 +328,11 @@ func checkSlots(root object, order []any, prompts map[string]object, excluded ma
 				if !afterHistory {
 					report.Warnings = append(report.Warnings, "Arkolink may move an entry that uses lastUserMessage after chatHistory")
 				}
+			case macro == "voiceSlot":
+				counts[macro]++
+				if !beforeHistory {
+					report.Warnings = append(report.Warnings, "voiceSlot after chatHistory may reduce prompt-cache reuse; place it before chatHistory when possible")
+				}
 			}
 		}
 	}
@@ -340,6 +345,9 @@ func checkSlots(root object, order []any, prompts map[string]object, excluded ma
 	}
 	if total != 0 && (total != len(responseSlots) || distinct != len(responseSlots)) {
 		return errors.New("include each of the five response slots exactly once in the enabled entries")
+	}
+	if counts["voiceSlot"] > 1 {
+		report.Warnings = append(report.Warnings, "voiceSlot appears more than once; keep a single {{voiceSlot}} so the voice guide is not repeated")
 	}
 	if root["suki_response_slots"] == true && total == 0 {
 		report.Warnings = append(report.Warnings, "suki_response_slots is true, but no usable response slots were found")

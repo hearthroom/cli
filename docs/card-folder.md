@@ -460,7 +460,7 @@ the most recently bound book for a missing named source.
 | `contextBudget` | Input/output context budget in tokens; default 64000 |
 | `maxOutputTokens` | Output allowance; default 2048, within the context budget |
 | `thinking` | `default` (omitted) keeps the model's own setting; `off` runs without thinking on models that can turn it off, and models that decide for themselves keep theirs |
-| `voice` | `dialogue` (default when omitted) injects the platform spoken-line guide (table talk, quips, NPC replies, judge verdicts; applies only to spoken fields and leaves JSON/tool arguments intact); `narrative` uses `main`'s default prose writing guide; `none` injects no platform voice guide (pure compute/JSON). Skipped when the preset includes `{{writingStyleSlot}}` |
+| `voice` | `dialogue` (default when omitted) injects the platform spoken-line guide (table talk, quips, NPC replies, judge verdicts; applies only to spoken fields and leaves JSON/tool arguments intact); `narrative` uses `main`'s default prose writing guide; `none` injects no platform voice guide (pure compute/JSON). Optional `{{voiceSlot}}` in the preset controls placement (empty when `none`); skipped when the preset includes `{{writingStyleSlot}}` |
 | `maxChargePerCall` | Optional admission-estimate ceiling in credits; not a guarantee of the final usage charge |
 
 A configuration can declare up to 32 contexts and bind up to 64 named Lorebooks.

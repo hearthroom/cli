@@ -3,6 +3,7 @@ package game
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -36,5 +37,16 @@ func TestManifestIncludesGodotPCK(t *testing.T) {
 	}
 	if loaded.Assets["godot/game.pck"].Kind != "pck" {
 		t.Fatalf("reloaded kind = %q, want pck", loaded.Assets["godot/game.pck"].Kind)
+	}
+}
+
+func TestStarterLaunchRestoresSavedStateBeforeMount(t *testing.T) {
+	restoreIdx := strings.Index(launch, "game.save?.restore")
+	mountIdx := strings.Index(launch, "adapter.mount(")
+	if restoreIdx < 0 {
+		t.Fatalf("starter launch.mjs must await game.save?.restore?.() on boot so saves survive page reload")
+	}
+	if mountIdx < 0 || restoreIdx > mountIdx {
+		t.Fatalf("starter launch.mjs must restore saved state before adapter.mount() (restore=%d, mount=%d)", restoreIdx, mountIdx)
 	}
 }

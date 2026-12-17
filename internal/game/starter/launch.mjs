@@ -42,6 +42,7 @@ async function start() {
     const { createGame } = await import(asset(config.core));
     const { default: definition } = await import(asset(config.definition));
     const game = createGame(definition, sdk, { assetManifest: manifest });
+    await game.save?.restore?.();
     const draw = () => {
       const n = game.state.count;
       status.textContent = n === 5 ? ' 5 / 5 · ' + copy[1] : ' ' + n + ' / 5';

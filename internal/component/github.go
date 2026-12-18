@@ -83,6 +83,37 @@ func (g GitHub) File(ctx context.Context, source, commit, file string, max int64
 	return data, err
 }
 
+// PublicIndex reads and validates a curated repository's main hearthroom-index.json
+// directly from raw.githubusercontent.com without sending platform credentials.
+func (g GitHub) PublicIndex(ctx context.Context, repo string) (Index, error) {
+	normalized, err := Repository(repo, "")
+	if err != nil {
+		return Index{}, err
+	}
+	data, err := g.get(ctx, "raw.githubusercontent.com", "/"+normalized+"/main/"+IndexFile, IndexLimit)
+	if err != nil {
+		return Index{}, fmt.Errorf("read %s %s: %w", normalized, IndexFile, err)
+	}
+	if err := gamecontract.Validate("hearthroom-index", data); err != nil {
+		return Index{}, fmt.Errorf("invalid %s %s: %w", normalized, IndexFile, err)
+	}
+	var index Index
+	if err := json.Unmarshal(data, &index); err != nil {
+		return Index{}, fmt.Errorf("decode %s %s: %w", normalized, IndexFile, err)
+	}
+	seen := make(map[string]struct{}, len(index.Components))
+	for _, entry := range index.Components {
+		if _, dup := seen[entry.ID]; dup {
+			return Index{}, fmt.Errorf("invalid %s %s: duplicate component %s", normalized, IndexFile, entry.ID)
+		}
+		seen[entry.ID] = struct{}{}
+		if _, err := semver.StrictNewVersion(entry.Version); err != nil {
+			return Index{}, fmt.Errorf("invalid %s %s version for %s (%q): %w", normalized, IndexFile, entry.ID, entry.Version, err)
+		}
+	}
+	return index, nil
+}
+
 func (g GitHub) ResolveRef(ctx context.Context, source, ref string) (string, error) {
 	repo, err := Repository(source, "")
 	if err != nil {

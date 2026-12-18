@@ -85,6 +85,17 @@ func Curated(id string) bool {
 	return ns == "official" || ns == "community"
 }
 
+func CuratedRepository(source string) (string, error) {
+	switch source {
+	case "official":
+		return "hearthroom/components", nil
+	case "community":
+		return "hearthroom/components-community", nil
+	default:
+		return "", fmt.Errorf("unsupported curated source %q", source)
+	}
+}
+
 func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semver.Constraints) (CatalogDetail, error) {
 	if !Curated(id) {
 		return CatalogDetail{}, fmt.Errorf("%s requires an account source and tag authorization", id)
@@ -227,7 +238,10 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 }
 
 // CheckDependencies confirms that every curated dependency resolves to a
-// currently published version. The local checker also runs without a catalog.
+// currently published version in the target curated repository's public
+// hearthroom-index.json (falling back to GitHub release tags when main has
+// advanced past the requested SemVer range). It does not depend on gated
+// platform endpoints so anonymous CI and external fork PRs can run it.
 func (c Catalog) CheckDependencies(ctx context.Context, dir string) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -238,18 +252,56 @@ func (c Catalog) CheckDependencies(ctx context.Context, dir string) error {
 	if err := readManifest(root, SourceFile, "hearthroom-source", &source); err != nil {
 		return err
 	}
+	indices := map[string]map[string]*semver.Version{}
 	for _, componentDir := range source.Components {
 		var manifest Manifest
 		if err := readManifest(root, componentDir+"/"+ComponentFile, "component", &manifest); err != nil {
 			return err
 		}
-		for id, version := range manifest.Requires.Components {
+		depIDs := make([]string, 0, len(manifest.Requires.Components))
+		for id := range manifest.Requires.Components {
+			depIDs = append(depIDs, id)
+		}
+		slices.Sort(depIDs)
+		for _, id := range depIDs {
+			version := manifest.Requires.Components[id]
 			rule, err := semver.NewConstraint(version)
 			if err != nil {
-				return err
-			}
-			if _, err := c.Lookup(ctx, id, "", rule); err != nil {
 				return fmt.Errorf("%s dependency %s: %w", manifest.ID, id, err)
+			}
+			if !Curated(id) {
+				return fmt.Errorf("%s dependency %s: only official and community dependencies are allowed", manifest.ID, id)
+			}
+			depSource, depName, _ := strings.Cut(id, "/")
+			repo, err := CuratedRepository(depSource)
+			if err != nil {
+				return fmt.Errorf("%s dependency %s: %w", manifest.ID, id, err)
+			}
+			indexVersions, loaded := indices[depSource]
+			if !loaded {
+				idx, err := c.GitHub.PublicIndex(ctx, repo)
+				if err != nil {
+					return fmt.Errorf("%s dependency %s: %w", manifest.ID, id, err)
+				}
+				indexVersions = make(map[string]*semver.Version, len(idx.Components))
+				for _, entry := range idx.Components {
+					v, err := semver.StrictNewVersion(entry.Version)
+					if err != nil {
+						return fmt.Errorf("%s dependency %s: invalid version %q in %s %s: %w", manifest.ID, id, entry.Version, repo, IndexFile, err)
+					}
+					indexVersions[entry.ID] = v
+				}
+				indices[depSource] = indexVersions
+			}
+			latest, found := indexVersions[id]
+			if !found {
+				return fmt.Errorf("%s dependency %s: not published in %s (%s)", manifest.ID, id, repo, IndexFile)
+			}
+			if rule.Check(latest) {
+				continue
+			}
+			if _, _, err := c.GitHub.ComponentTag(ctx, repo, depName, "", rule); err != nil {
+				return fmt.Errorf("%s dependency %s: latest %s in %s does not match %s; tag fallback failed: %w", manifest.ID, id, latest.Original(), repo, version, err)
 			}
 		}
 	}

@@ -275,3 +275,56 @@ func TestPlanRejectsDualSourceSameComponentConflict(t *testing.T) {
 		t.Fatalf("expected transitive dual-source conflict error, got: %v", err)
 	}
 }
+
+func TestBuildGuideBareNameSurfacesNon404Errors(t *testing.T) {
+	// 1. A 5xx error on official/game-core must NOT silently fall back to community/game-core.
+	client500 := api.New("https://provider.test", "https://site.test", "test", nil)
+	client500.HTTP = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Path {
+		case "/v1/components/official/game-core":
+			return &http.Response{
+				StatusCode: http.StatusInternalServerError,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"error":"catalog_unavailable"}`)),
+			}, nil
+		case "/v1/components/community/game-core":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"id":"community/game-core","version":"1.0.9","title":"Game Core","summary":"Community core"}`)),
+			}, nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"not_found"}`))}, nil
+		}
+	})}
+	cat500 := component.Catalog{Site: client500}
+	if guide, err := cat500.BuildGuide(context.Background(), "game-core", component.GuideOptions{Lang: "en"}); err == nil {
+		t.Fatalf("expected HTTP 500 error instead of silent fallback to %v", guide.Ready)
+	}
+
+	// 2. An invalid agentGuide path on official/<name> must be surfaced rather than falling through to community/<name>.
+	clientBadGuide := api.New("https://provider.test", "https://site.test", "test", nil)
+	clientBadGuide.HTTP = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Path {
+		case "/v1/components/official/evil":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"id":"official/evil","version":"1.0.0","title":"Evil","manifest":{"agentGuide":"../secret.md"}}`)),
+			}, nil
+		case "/v1/components/community/evil":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"id":"community/evil","version":"1.0.0","title":"Community Evil"}`)),
+			}, nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"error":"not_found"}`))}, nil
+		}
+	})}
+	catBadGuide := component.Catalog{Site: clientBadGuide}
+	if _, err := catBadGuide.BuildGuide(context.Background(), "evil", component.GuideOptions{Lang: "en"}); err == nil ||
+		!strings.Contains(err.Error(), "invalid agentGuide") {
+		t.Fatalf("expected invalid agentGuide error, got: %v", err)
+	}
+}

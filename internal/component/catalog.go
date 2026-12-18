@@ -235,9 +235,6 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 				}
 			}
 			recipes = filtered
-		} else if name != "" {
-			// Personal sources are not indexed in canonical curated recipes.
-			recipes = nil
 		}
 		if query.Get("engine") != "" {
 			wantEngine := query.Get("engine")

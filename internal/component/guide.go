@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path"
@@ -13,12 +14,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/gamecontract"
 )
 
 const agentGuideLimit = 64 << 10
 
-var bareComponentName = regexp.MustCompile(`^[a-z0-9-]{2,48}$`)
+var (
+	bareComponentName    = regexp.MustCompile(`^[a-z0-9-]{2,48}$`)
+	errComponentNotFound = errors.New("component not found")
+)
 
 type GuideOptions struct {
 	Lang      string
@@ -79,7 +84,11 @@ func (c Catalog) BuildGuide(ctx context.Context, query string, opts GuideOptions
 			return Guide{}, err
 		}
 	} else if bare := strings.ToLower(query); bareComponentName.MatchString(bare) && !isExactRecipeID(cat, bare) {
-		if guide, ok := c.resolveBareComponentGuide(ctx, query, bare, opts); ok {
+		guide, ok, err := c.resolveBareComponentGuide(ctx, query, bare, opts)
+		if err != nil {
+			return Guide{}, err
+		}
+		if ok {
 			return guide, nil
 		}
 	}
@@ -210,19 +219,31 @@ func isExactRecipeID(cat RecipeCatalog, norm string) bool {
 	return false
 }
 
-func (c Catalog) resolveBareComponentGuide(ctx context.Context, query, bare string, opts GuideOptions) (Guide, bool) {
+func isComponentNotFound(err error) bool {
+	return errors.Is(err, errComponentNotFound) || api.IsStatus(err, http.StatusNotFound)
+}
+
+func (c Catalog) resolveBareComponentGuide(ctx context.Context, query, bare string, opts GuideOptions) (Guide, bool, error) {
 	officialID := "official/" + bare
 	communityID := "community/" + bare
-	if guide, err := c.buildComponentGuide(ctx, query, officialID, "", opts); err == nil {
+	guide, err := c.buildComponentGuide(ctx, query, officialID, "", opts)
+	if err == nil {
 		if c.hasComponentEntry(ctx, communityID, opts) {
 			guide.Warnings = append(guide.Warnings, fmt.Sprintf("Community source also provides %s (latest iteration line); pass %s explicitly to inspect or install it.", communityID, communityID))
 		}
-		return guide, true
+		return guide, true, nil
 	}
-	if guide, err := c.buildComponentGuide(ctx, query, communityID, "", opts); err == nil {
-		return guide, true
+	if !isComponentNotFound(err) {
+		return Guide{}, false, err
 	}
-	return Guide{}, false
+	guide, err = c.buildComponentGuide(ctx, query, communityID, "", opts)
+	if err == nil {
+		return guide, true, nil
+	}
+	if !isComponentNotFound(err) {
+		return Guide{}, false, err
+	}
+	return Guide{}, false, nil
 }
 
 func (c Catalog) hasComponentEntry(ctx context.Context, id string, opts GuideOptions) bool {
@@ -273,7 +294,7 @@ func (c Catalog) buildComponentGuide(ctx context.Context, query, id, version str
 		}
 	}
 	if entry.ID == "" {
-		return Guide{}, fmt.Errorf("component %s not found in catalog or local source", id)
+		return Guide{}, fmt.Errorf("%w: %s in catalog or local source", errComponentNotFound, id)
 	}
 	if agentGuidePath == "" {
 		agentGuidePath = "AGENTS.md"

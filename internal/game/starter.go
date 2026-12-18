@@ -181,12 +181,12 @@ func Replay(ctx context.Context, dir, log, replies string) (ReplayResult, error)
 	}
 	core := ""
 	for _, item := range lock.Components {
-		if item.ID == "official/game-core" {
+		if item.ID == "official/game-core" || item.ID == "community/game-core" {
 			core = path.Join(item.Dir, "dist/index.mjs")
 		}
 	}
 	if core == "" {
-		return result, errors.New("install official/game-core before running game test")
+		return result, errors.New("install official/game-core (or community/game-core) before running game test")
 	}
 	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-", dir, core, log, replies)
 	cmd.Stdin = bytes.NewReader(replayScript)

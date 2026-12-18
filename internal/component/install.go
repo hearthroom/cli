@@ -183,7 +183,7 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 			otherNS = "official"
 		}
 		otherID := otherNS + "/" + name
-		if _, loaded := p.loaded[otherID]; loaded || existingItem(p.lock, otherID) != nil {
+		if _, loaded := p.loaded[otherID]; loaded || p.waiting[otherID] || existingItem(p.lock, otherID) != nil {
 			return fmt.Errorf("conflicting sources for %s: cannot lock both official/%s and community/%s in the same card; keep official/%s for the stable line or switch to community/%s for the latest community line (remove one first with \"hearthroom component remove\")", name, name, name, name, name)
 		}
 	}

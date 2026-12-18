@@ -676,7 +676,7 @@
   },
   "rateLimits": {
     "save.set": {
-      "count": 20,
+      "count": 60,
       "windowMs": 60000
     },
     "message.send.gesture": {
@@ -1654,5 +1654,5 @@
       ]
     }
   },
-  "stageCommit": "fd88ec231516a16ef9aff6f974398d01d7e148bf"
+  "stageCommit": "530a6ed69f8fd92a268094b33ccdc33f93a357ce"
 }

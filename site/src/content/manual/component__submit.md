@@ -18,7 +18,7 @@ hearthroom component submit [component-dir] [flags]
 ## Options
 
 ```
-      --to string   submission destination: official or community
+      --to string   submission destination: community (new components and iterations) or official (core promotions)
 ```
 
 ## Global options

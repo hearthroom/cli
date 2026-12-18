@@ -50,16 +50,18 @@ hearthroom game init my-game --engine phaser
 
 ## 组件
 
-组件是可复用的部件，包括游戏核心、引擎适配、界面、模板和素材包。组件来自源，详见[组件源](/zh-Hans/guides/sources/)。
+组件是可复用的部件：5 个核心组件的稳定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`）位于 `official/*`，其余功能组件（界面、输入、AI 辅助、模板、音效特效，以及核心组件在同一条版本线上的迭代版）都位于 `community/*`。详见[组件源](/zh-Hans/guides/sources/)。
 
 ```sh
 hearthroom component search --source official
+hearthroom component search --source community
 hearthroom component add official/engine-three --dir my-game
+hearthroom component add community/virtual-input --dir my-game
 hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` 会下载固定 commit 的组件，逐个用 SHA-256 校验文件，复制到 `assets/components/`，将已校验的 manifest 缓存到 `.hearthroom/component-manifests/`，记录到 `hearthroom.lock.json` 并自动更新 `assets/manifest.json`（加 `--no-manifest` 可跳过）。不指定版本时，使用最新版本。它依赖的官方源或社区源组件会一起安装。加入后，这些文件就归这张卡所有，随卡片的托管方式一起处理。
+`component add <id>[@version]` 会下载固定 commit 的组件，逐个用 SHA-256 校验文件，复制到 `assets/components/`，将已校验的 manifest 缓存到 `.hearthroom/component-manifests/`，记录到 `hearthroom.lock.json` 并自动更新 `assets/manifest.json`（加 `--no-manifest` 可跳过）。不指定版本时，使用最新版本。它依赖的官方源或社区源组件会一起安装。同一张卡不能同时锁入同一个核心组件的 `official/<name>` 与 `community/<name>`——稳定线选 `official/*`，需要前沿特性再选 `community/*`。加入后，这些文件就归这张卡所有，随卡片的托管方式一起处理。
 
 只有运行 `hearthroom component update` 时，版本才会变化，并一并刷新 manifest 缓存和 `assets/manifest.json`。`component verify` 无需联网，按锁定文件校验已安装的文件；`component remove <id>` 移除组件并同步更新 `assets/manifest.json`；`component restore` 可按锁定文件的固定 commit（或离线搭配 `--source-dir`）补回缺失的组件文件和 manifest 缓存。每个组件都附带一份 AI Agent 指南，文件名写在它的 `component.json` 中，说明该组件接口的细节。
 

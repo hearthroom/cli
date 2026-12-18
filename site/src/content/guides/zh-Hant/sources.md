@@ -6,11 +6,11 @@ title: 組件源
 
 源是存放遊戲組件的公開 GitHub 倉庫。遊戲專區的組件目錄依源分類列出組件，`hearthroom component` 也從源安裝組件。
 
-| 源 | 維護方 | 可見範圍 |
+| 源 | 定位與維護方 | 可見範圍 |
 | --- | --- | --- |
-| 官方源 | Hearthroom 團隊 | 所有人，預設顯示在目錄中 |
-| 社群源 | 各組件的作者；由團隊合併 | 所有人，預設顯示在目錄中 |
-| 其他源 | 倉庫擁有者 | 已加入這個源的帳號 |
+| 官方源（`official/*`） | 5 個核心組件的穩定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`），由 Hearthroom 團隊從社群源已驗證版本手動升格 | 所有人，預設顯示在目錄中 |
+| 社群源（`community/*`） | 所有組件的主迭代源（介面、輸入、AI 輔助、範本、音效特效，以及 5 核心在同一條版本線上的迭代版）；由社群管理員審核合併並自動打標上架 | 所有人，預設顯示在目錄中 |
+| 其他源 | 倉庫擁有者自行維護的組件 | 已加入這個源的帳號 |
 
 每個源在自己的 README 和貢獻說明裡訂定收錄規則。目錄會標示每個組件來自哪個源。
 
@@ -64,19 +64,20 @@ hearthroom component source rm github:owner/repo
 
 <a id="submit"></a>
 
-## 提交到官方源或社群源
+## 提交到社群源或官方源
 
-兩個源都接受 Pull Request。各倉庫的貢獻說明寫有各自的要求，開始之前請先讀過。
+新組件與日常迭代一律提交到**社群源**（`hearthroom/components-community`）。動手前請先閱讀社群源的 [AI 投稿指南（`AGENTS.md`）](https://github.com/hearthroom/components-community/blob/main/AGENTS.md) 與[貢獻說明（`CONTRIBUTING.md`）](https://github.com/hearthroom/components-community/blob/main/CONTRIBUTING.md)。**官方源**（`hearthroom/components`）僅保留 5 個核心組件的穩定版，由團隊從社群源已驗證的 tag 手動升格。
 
-| | 官方源 | 社群源 |
+| | 官方源（`official/*`） | 社群源（`community/*`） |
 | --- | --- | --- |
 | 程式碼庫 | [hearthroom/components](https://github.com/hearthroom/components) | [hearthroom/components-community](https://github.com/hearthroom/components-community) |
+| 收錄範圍 | 5 個核心組件穩定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`） | 所有組件與日常高速迭代（含 5 核心同版本線的迭代版） |
 | 授權 | MIT；內附素材各自標明授權 | MIT、Apache-2.0、BSD-2-Clause 或 BSD-3-Clause |
-| 審查 | 團隊審查設計、相容性、測試與文件 | 維護者檢查分級、網路使用、授權與署名、目錄圖片，並確認沒有取用別人卡片的內容 |
-| 維護 | 團隊 | 組件作者 |
+| 審查與上架 | 團隊從社群源已驗證的核心版本手動升格 | 社群管理員審核核准 PR；合併後自動打 `<name>@<version>` 標籤並索引上架 |
+| 維護 | Hearthroom 團隊 | 組件作者與社群管理員 |
 
-1. Fork 倉庫，把你的組件資料夾加到 `components/` 底下，並在 `hearthroom-source.json` 裡列出。
-2. 在倉庫根目錄執行 `hearthroom component submit --to official components/<name>`，或改用 `--to community`。它會執行與倉庫 CI 相同的檢查，並輸出後續步驟和開啟 Pull Request 的網址。
+1. Fork [hearthroom/components-community](https://github.com/hearthroom/components-community)，把你的組件資料夾加到 `components/` 底下，並在 `hearthroom-source.json` 裡列出。
+2. 在倉庫根目錄執行 `hearthroom component submit --to community components/<name>`。它會執行與倉庫 CI 相同的檢查，並輸出後續步驟和開啟 Pull Request 的網址。
 3. commit 更新後的 `component.json` 和 `hearthroom-index.json`，再開啟 Pull Request。
 
-合併之後，維護者會為該版本打上標籤，組件隨即出現在目錄中。每個新版本都要開一個新的 Pull Request；同一個版本號不能用於不同的內容。某個版本撤回後，已經包含其檔案的卡片仍會保留這些檔案。
+CI 通過且社群管理員核准合併後，工作流會自動打上 `<name>@<version>` 標籤並上架到目錄中。每個新版本都要開一個新的 Pull Request；同一個版本號不能用於不同的內容。某個版本撤回後，已經包含其檔案的卡片仍會保留這些檔案。

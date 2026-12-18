@@ -50,16 +50,18 @@ Players who have played the card can vote on its genres too, so the genres shown
 
 ## Components
 
-Components are reusable parts: the game core, engine adapters, UI, templates and asset packs. They come from sources; see [Component sources](/guides/sources/).
+Components are reusable parts: the 5 stable core components (`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`) live in `official/*`, while all other functional components (UI kits, input, AI helpers, templates, FX — plus faster-moving core versions on the same SemVer line) live in `community/*`. See [Component sources](/guides/sources/).
 
 ```sh
 hearthroom component search --source official
+hearthroom component search --source community
 hearthroom component add official/engine-three --dir my-game
+hearthroom component add community/virtual-input --dir my-game
 hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` downloads the component at a pinned commit, checks every file against its SHA-256, copies it into `assets/components/`, caches its verified manifest under `.hearthroom/component-manifests/`, records it in `hearthroom.lock.json` and refreshes `assets/manifest.json` (pass `--no-manifest` to skip). Without a version it takes the newest one. Its dependencies on components in the official or community source are installed with it. Once added, the files belong to the card and follow its hosting.
+`component add <id>[@version]` downloads the component at a pinned commit, checks every file against its SHA-256, copies it into `assets/components/`, caches its verified manifest under `.hearthroom/component-manifests/`, records it in `hearthroom.lock.json` and refreshes `assets/manifest.json` (pass `--no-manifest` to skip). Without a version it takes the newest one. Its dependencies on components in the official or community source are installed with it. A card cannot lock both `official/<name>` and `community/<name>` for the same core component at once — pick `official/*` for the stable line or `community/*` for the latest community line. Once added, the files belong to the card and follow its hosting.
 
 Versions change only when you run `hearthroom component update`, which also refreshes cached manifests and `assets/manifest.json`. `component verify` checks the installed files against the lock without going online, `component remove <id>` takes a component out and updates `assets/manifest.json`, and `component restore` refills missing locked files or cached manifests from their pinned commits (or `--source-dir` offline). Each component has an agent guide, named in its `component.json`, with the details of its interface.
 

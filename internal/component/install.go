@@ -128,7 +128,38 @@ func (c Catalog) Plan(ctx context.Context, lock Lock, refs []string, update bool
 	slices.SortFunc(packages, func(a, b Package) int { return strings.Compare(a.Lock.ID, b.Lock.ID) })
 	lock.Components = slices.Clone(lock.Components)
 	lock.Set(entries)
+	if err := checkCuratedSourceConflicts(lock.Components); err != nil {
+		return lock, nil, err
+	}
 	return lock, packages, nil
+}
+
+func checkCuratedSourceConflicts(items []Locked) error {
+	officialNames := make(map[string]bool)
+	communityNames := make(map[string]bool)
+	for _, item := range items {
+		ns, name, ok := strings.Cut(item.ID, "/")
+		if !ok || name == "" {
+			continue
+		}
+		if ns == "official" {
+			officialNames[name] = true
+		} else if ns == "community" {
+			communityNames[name] = true
+		}
+	}
+	var conflicts []string
+	for name := range officialNames {
+		if communityNames[name] {
+			conflicts = append(conflicts, name)
+		}
+	}
+	if len(conflicts) == 0 {
+		return nil
+	}
+	slices.Sort(conflicts)
+	name := conflicts[0]
+	return fmt.Errorf("conflicting sources for %s: cannot lock both official/%s and community/%s in the same card; keep official/%s for the stable line or switch to community/%s for the latest community line (remove one first with \"hearthroom component remove\")", name, name, name, name, name)
 }
 
 func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *semver.Constraints, parent *Locked) error {
@@ -144,6 +175,18 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 	}
 	p.waiting[id] = true
 	defer delete(p.waiting, id)
+
+	if Curated(id) {
+		ns, name, _ := strings.Cut(id, "/")
+		otherNS := "community"
+		if ns == "community" {
+			otherNS = "official"
+		}
+		otherID := otherNS + "/" + name
+		if _, loaded := p.loaded[otherID]; loaded || existingItem(p.lock, otherID) != nil {
+			return fmt.Errorf("conflicting sources for %s: cannot lock both official/%s and community/%s in the same card; keep official/%s for the stable line or switch to community/%s for the latest community line (remove one first with \"hearthroom component remove\")", name, name, name, name, name)
+		}
+	}
 
 	old := existingItem(p.lock, id)
 	if parent != nil && !Curated(id) {

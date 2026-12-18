@@ -6,11 +6,11 @@ title: 컴포넌트 소스
 
 소스는 게임 컴포넌트를 모아 둔 공개 GitHub 저장소입니다. '게임' 페이지의 컴포넌트 목록은 컴포넌트를 소스별로 보여 주고, `hearthroom component`는 소스에서 컴포넌트를 설치합니다.
 
-| 소스 | 관리 주체 | 표시 대상 |
+| 소스 | 범위 및 관리 | 표시 대상 |
 | --- | --- | --- |
-| 공식 소스 | Hearthroom 팀 | 모든 사용자. 컴포넌트 목록에 기본으로 표시됩니다 |
-| 커뮤니티 소스 | 각 컴포넌트의 작성자. 병합은 팀이 합니다 | 모든 사용자. 컴포넌트 목록에 기본으로 표시됩니다 |
-| 기타 소스 | 저장소 소유자 | 해당 소스를 추가한 계정 |
+| 공식 소스(`official/*`) | 핵심 컴포넌트 5종(`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`)의 안정 버전. Hearthroom 팀이 검증된 커뮤니티 릴리스에서 수동 승격 | 모든 사용자. 컴포넌트 목록에 기본으로 표시됩니다 |
+| 커뮤니티 소스(`community/*`) | 모든 컴포넌트의 기본 반복 개발 소스(UI, 입력, AI 보조, 템플릿, 사운드·효과 및 동일 SemVer 라인의 핵심 5종 최신 개발 버전). 커뮤니티 메인테이너가 검토·병합 후 자동 태그·등록 | 모든 사용자. 컴포넌트 목록에 기본으로 표시됩니다 |
+| 기타 소스 | 저장소 소유자가 관리하는 컴포넌트 | 해당 소스를 추가한 계정 |
 
 무엇을 받아들일지는 소스마다 정하며, README와 기여 안내에 적어 둡니다. 컴포넌트 목록에는 각 컴포넌트가 어느 소스에서 왔는지 표시됩니다.
 
@@ -64,19 +64,20 @@ hearthroom component source rm github:owner/repo
 
 <a id="submit"></a>
 
-## 공식 소스와 커뮤니티 소스에 제출
+## 커뮤니티 소스와 공식 소스에 제출
 
-두 소스 모두 Pull Request로 기여를 받습니다. 저장소마다 기여 안내에 고유한 요건이 있으니, 시작하기 전에 읽어 보십시오.
+새 컴포넌트와 일상적인 업데이트는 **커뮤니티 소스**(`hearthroom/components-community`)에 제출합니다. 시작하기 전에 [AI 제출 가이드(`AGENTS.md`)](https://github.com/hearthroom/components-community/blob/main/AGENTS.md)와 [기여 안내(`CONTRIBUTING.md`)](https://github.com/hearthroom/components-community/blob/main/CONTRIBUTING.md)를 읽어 보십시오. **공식 소스**(`hearthroom/components`)는 검증된 커뮤니티 태그에서 수동 승격한 핵심 컴포넌트 5종의 안정 버전만 유지합니다.
 
-| | 공식 소스 | 커뮤니티 소스 |
+| | 공식 소스(`official/*`) | 커뮤니티 소스(`community/*`) |
 | --- | --- | --- |
 | 저장소 | [hearthroom/components](https://github.com/hearthroom/components) | [hearthroom/components-community](https://github.com/hearthroom/components-community) |
+| 범위 | 핵심 컴포넌트 5종 안정 버전(`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`) | 모든 컴포넌트와 활발한 반복 개발(동일 SemVer 라인의 핵심 5종 포함) |
 | 라이선스 | MIT. 함께 넣은 에셋은 각자의 라이선스를 명시합니다 | MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause 중 하나 |
-| 검토 | 팀이 설계, 호환성, 테스트, 문서를 검토합니다 | 메인테이너가 등급, 네트워크 사용, 라이선스와 출처 표기, 컴포넌트 목록용 이미지, 다른 사람의 카드에서 가져온 것이 없는지를 확인합니다 |
-| 유지 관리 | 팀 | 컴포넌트 작성자 |
+| 검토 및 게시 | 팀이 검증된 커뮤니티 핵심 태그를 수동 승격 | 커뮤니티 메인테이너 승인·병합 후 워크플로가 자동으로 `<name>@<version>` 태그 생성 및 목록 등록 |
+| 유지 관리 | Hearthroom 팀 | 컴포넌트 작성자와 커뮤니티 메인테이너 |
 
-1. 저장소를 포크하고 `components/` 아래에 컴포넌트 폴더를 추가한 다음 `hearthroom-source.json`에 등록합니다.
-2. 저장소 루트에서 `hearthroom component submit --to official components/<name>` 또는 `--to community`를 실행합니다. 저장소의 CI와 같은 검사를 실행하고, 다음 단계와 Pull Request를 열 주소를 출력합니다.
+1. [hearthroom/components-community](https://github.com/hearthroom/components-community)를 포크하고 `components/` 아래에 컴포넌트 폴더를 추가한 다음 `hearthroom-source.json`에 등록합니다.
+2. 저장소 루트에서 `hearthroom component submit --to community components/<name>`을 실행합니다. 저장소의 CI와 같은 검사를 실행하고, 다음 단계와 Pull Request를 열 주소를 출력합니다.
 3. 갱신된 `component.json`과 `hearthroom-index.json`을 커밋하고 Pull Request를 엽니다.
 
-병합 후 메인테이너가 릴리스에 태그를 붙이면 컴포넌트가 컴포넌트 목록에 나타납니다. 새 버전은 매번 새 Pull Request로 제출합니다. 같은 버전 번호를 다른 내용에 다시 쓸 수는 없습니다. 버전이 철회되더라도 이미 그 파일을 포함한 카드에는 파일이 그대로 남습니다.
+CI를 통과하고 커뮤니티 메인테이너가 승인·병합하면 워크플로가 자동으로 `<name>@<version>` 태그를 붙이고 컴포넌트 목록에 게시합니다. 새 버전은 매번 새 Pull Request로 제출합니다. 같은 버전 번호를 다른 내용에 다시 쓸 수는 없습니다. 버전이 철회되더라도 이미 그 파일을 포함한 카드에는 파일이 그대로 남습니다.

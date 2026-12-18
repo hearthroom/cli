@@ -4,31 +4,31 @@
     "official/game-core": ["規則引擎", "存檔", "重播", "回合制", "AI呼叫", "狀態機", "確定性", "隨機數", "核心", "game rules", "save", "replay", "turn", "state", "deterministic"],
     "official/engine-phaser": ["2D遊戲", "Phaser", "像素", "動作", "割草", "地牢", "彈幕", "物理碰撞", "鏡頭震動", "震動", "打擊感", "橫版", "戰棋", "2d", "arcade", "physics", "shake", "canvas"],
     "official/engine-three": ["3D遊戲", "Three.js", "3D場景", "鏡頭", "點擊拾取", "立體", "拍賣桌", "模型", "WebGL", "3d", "scene", "camera", "raycast", "picking"],
-    "official/game-barrier": ["返回對話", "退出遊戲", "回到遊戲", "存檔遺失", "還原提示", "全頁遊戲", "邊界", "back button", "return", "barrier", "restore notice", "full-page"],
-    "official/virtual-input": ["手機搖桿", "虛擬搖桿", "搖桿", "觸控", "動作鍵", "方向鍵", "左右滑卡", "滑動", "改鍵", "鍵盤提示", "手把", "joystick", "touch", "swipe", "gamepad", "keybind"],
-    "official/ai-player-roster": ["AI席位", "多人AI", "觀戰", "開局大廳", "選模型", "狼人殺", "桌遊", "拍賣", "對戰", "人格", "lobby", "seats", "multi-ai", "spectate", "roster", "bots"],
-    "official/game-hud-kit": ["頂欄", "遊戲頂欄", "階段橫幅", "引導條", "組件抽屜", "暫停", "HUD", "header", "banner", "tip", "drawer", "overlay"],
-    "official/adv-kit": ["視覺小說", "AVG", "GAL", "立繪", "眨眼", "轉場", "CG圖鑑", "回溯", "存檔槽", "劇情", "戀愛", "visual novel", "portrait", "gallery", "rewind", "transition"],
-    "official/map-render": ["地區地圖", "行政區", "世界地圖", "策略地圖", "可拖曳", "縮放", "點選區域", "地名", "多邊形地圖", "region map", "world map", "pan", "zoom", "polygon", "territory"],
-    "official/adaptive-music": ["背景音樂", "動態配樂", "BGM", "懸疑配樂", "等待音樂", "作曲", "音階", "配樂", "adaptive music", "bgm", "soundtrack", "procedural music"],
-    "official/collection": ["圖鑑", "收集", "解鎖", "成就", "結局收集", "怪咖圖鑑", "破案卷", "gallery", "collection", "unlocks", "achievements", "codex"],
-    "official/changelog": ["更新日誌", "版本提示", "有更新", "改版說明", "changelog", "version", "semver", "whats new"],
-    "official/game-turn-ux": ["AI思考中", "狀態條", "冷卻倒數", "積分不足", "等待回饋", "核對進度", "turn status", "thinking", "cooldown", "status bar"],
+    "community/game-barrier": ["返回對話", "退出遊戲", "回到遊戲", "存檔遺失", "還原提示", "全頁遊戲", "邊界", "back button", "return", "barrier", "restore notice", "full-page"],
+    "community/virtual-input": ["手機搖桿", "虛擬搖桿", "搖桿", "觸控", "動作鍵", "方向鍵", "左右滑卡", "滑動", "改鍵", "鍵盤提示", "手把", "joystick", "touch", "swipe", "gamepad", "keybind"],
+    "community/ai-player-roster": ["AI席位", "多人AI", "觀戰", "開局大廳", "選模型", "狼人殺", "桌遊", "拍賣", "對戰", "人格", "lobby", "seats", "multi-ai", "spectate", "roster", "bots"],
+    "community/game-hud-kit": ["頂欄", "遊戲頂欄", "階段橫幅", "引導條", "組件抽屜", "暫停", "HUD", "header", "banner", "tip", "drawer", "overlay"],
+    "community/adv-kit": ["視覺小說", "AVG", "GAL", "立繪", "眨眼", "轉場", "CG圖鑑", "回溯", "存檔槽", "劇情", "戀愛", "visual novel", "portrait", "gallery", "rewind", "transition"],
+    "community/map-render": ["地區地圖", "行政區", "世界地圖", "策略地圖", "可拖曳", "縮放", "點選區域", "地名", "多邊形地圖", "region map", "world map", "pan", "zoom", "polygon", "territory"],
+    "community/adaptive-music": ["背景音樂", "動態配樂", "BGM", "懸疑配樂", "等待音樂", "作曲", "音階", "配樂", "adaptive music", "bgm", "soundtrack", "procedural music"],
+    "community/collection": ["圖鑑", "收集", "解鎖", "成就", "結局收集", "怪咖圖鑑", "破案卷", "gallery", "collection", "unlocks", "achievements", "codex"],
+    "community/changelog": ["更新日誌", "版本提示", "有更新", "改版說明", "changelog", "version", "semver", "whats new"],
+    "community/game-turn-ux": ["AI思考中", "狀態條", "冷卻倒數", "積分不足", "等待回饋", "核對進度", "turn status", "thinking", "cooldown", "status bar"],
     "official/multi-context-table": ["狼人殺", "圓桌", "私密頻道", "隱藏身分", "多人桌遊", "秘密資訊", "拍賣", "投票", "發言輪次", "werewolf", "hidden role", "tabletop", "private channel", "mafia"],
     "official/engine-godot": ["Godot", "Godot匯出", "Web匯出", "WASM", "跨引擎", "獨立遊戲引擎", "godot", "godot export", "wasm", "html5"],
-    "official/game-juice": ["震動", "打擊感", "頓幀", "閃白", "飄字", "暴擊數字", "補間", "轉場", "screen shake", "hitstop", "flash", "floating text", "juice", "tween"],
-    "official/particle-fx": ["粒子", "火花", "爆炸", "彩帶", "煙火", "金幣雨", "刀光", "衝擊波", "特效", "particles", "explosion", "confetti", "vfx", "spark"],
-    "official/sfx-synth": ["音效", "參數音效", "sfxr", "文字生成音效", "復古音效", "打擊音效", "金幣聲", "翻牌聲", "木槌聲", "sfx", "sound effects", "procedural audio", "web audio"],
-    "official/game-flow-shell": ["標題畫面", "開始畫面", "暫停選單", "結算畫面", "戰報", "載入進度條", "title screen", "pause menu", "result screen", "loading"],
-    "official/game-rng-kit": ["抽卡", "加權隨機", "保底", "洗牌", "牌堆", "骰子", "每日挑戰", "每日種子", "rng", "deck", "dice", "pity", "gacha", "daily seed"],
-    "official/game-fsm": ["狀態機", "回合階段", "技能冷卻", "倒數計時", "防重入", "fsm", "state machine", "phases", "cooldown"],
-    "official/grid-board": ["格子棋盤", "戰棋", "六角格", "尋路", "A*", "BFS", "戰爭迷霧", "三消", "消消樂", "推箱子", "地牢迷宮", "grid", "hex", "pathfinding", "fov", "match3"],
-    "official/ai-judge": ["海龜湯", "自由輸入裁判", "評分", "說服", "嘴砲", "咒語判定", "隱藏謎底", "防偷看湯底", "推理問答", "turtle soup", "rubric", "judge", "secret truth"],
-    "official/ai-npc-memory": ["NPC記憶", "好感度", "記仇", "承諾追蹤", "酒館老闆", "長期記憶", "npc memory", "relationship", "trust", "grudge"],
-    "official/ai-level-gen": ["關卡生成", "AI生迷宮", "隨機關卡", "可通關驗證", "主題地牢", "謎題生成", "level generation", "procedural dungeon", "solver"],
-    "official/ai-narrator": ["旁白", "毒舌解說", "賽評", "戰報", "即時解說", "氣氛旁白", "narrator", "commentary", "battle report"],
-    "official/ai-opponent": ["AI對手", "棋牌對戰", "合法著法", "出牌", "拍賣喊價", "策略對戰", "ai opponent", "legal moves", "board game ai", "banter"],
-    "official/ai-director": ["王權", "動態事件", "張力曲線", "突發事件", "二選一", "模擬經營", "生存滑卡", "reigns", "storyteller", "director", "crisis events"]
+    "community/game-juice": ["震動", "打擊感", "頓幀", "閃白", "飄字", "暴擊數字", "補間", "轉場", "screen shake", "hitstop", "flash", "floating text", "juice", "tween"],
+    "community/particle-fx": ["粒子", "火花", "爆炸", "彩帶", "煙火", "金幣雨", "刀光", "衝擊波", "特效", "particles", "explosion", "confetti", "vfx", "spark"],
+    "community/sfx-synth": ["音效", "參數音效", "sfxr", "文字生成音效", "復古音效", "打擊音效", "金幣聲", "翻牌聲", "木槌聲", "sfx", "sound effects", "procedural audio", "web audio"],
+    "community/game-flow-shell": ["標題畫面", "開始畫面", "暫停選單", "結算畫面", "戰報", "載入進度條", "title screen", "pause menu", "result screen", "loading"],
+    "community/game-rng-kit": ["抽卡", "加權隨機", "保底", "洗牌", "牌堆", "骰子", "每日挑戰", "每日種子", "rng", "deck", "dice", "pity", "gacha", "daily seed"],
+    "community/game-fsm": ["狀態機", "回合階段", "技能冷卻", "倒數計時", "防重入", "fsm", "state machine", "phases", "cooldown"],
+    "community/grid-board": ["格子棋盤", "戰棋", "六角格", "尋路", "A*", "BFS", "戰爭迷霧", "三消", "消消樂", "推箱子", "地牢迷宮", "grid", "hex", "pathfinding", "fov", "match3"],
+    "community/ai-judge": ["海龜湯", "自由輸入裁判", "評分", "說服", "嘴砲", "咒語判定", "隱藏謎底", "防偷看湯底", "推理問答", "turtle soup", "rubric", "judge", "secret truth"],
+    "community/ai-npc-memory": ["NPC記憶", "好感度", "記仇", "承諾追蹤", "酒館老闆", "長期記憶", "npc memory", "relationship", "trust", "grudge"],
+    "community/ai-level-gen": ["關卡生成", "AI生迷宮", "隨機關卡", "可通關驗證", "主題地牢", "謎題生成", "level generation", "procedural dungeon", "solver"],
+    "community/ai-narrator": ["旁白", "毒舌解說", "賽評", "戰報", "即時解說", "氣氛旁白", "narrator", "commentary", "battle report"],
+    "community/ai-opponent": ["AI對手", "棋牌對戰", "合法著法", "出牌", "拍賣喊價", "策略對戰", "ai opponent", "legal moves", "board game ai", "banter"],
+    "community/ai-director": ["王權", "動態事件", "張力曲線", "突發事件", "二選一", "模擬經營", "生存滑卡", "reigns", "storyteller", "director", "crisis events"]
   },
   "recipes": [
     {
@@ -45,16 +45,16 @@
       "keywords": ["海關", "請出示證件", "嘴砲", "說服", "審核", "自由輸入", "評分", "蓋章", "謊言", "NPC記憶", "persuasion", "customs", "papers please", "rubric", "dialogue judge"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "規則、存檔與重播核心", "en": "Rules, saves and deterministic replay core" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回對話與存檔異常擋板", "en": "Return-to-chat control and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "遊玩頂欄、階段橫幅與組件抽屜", "en": "Game header, phase banner and components drawer" } },
-        { "id": "official/game-turn-ux", "role": { "zh-Hant": "AI 審核中與失敗回饋狀態條", "en": "AI thinking and fallback status strip" }, "optional": true },
-        { "id": "official/collection", "role": { "zh-Hant": "怪咖角色與事件圖鑑解鎖", "en": "Local unlock gallery for quirky characters" }, "optional": true },
-        { "id": "official/game-flow-shell", "role": { "zh-Hant": "標題／暫停／結算畫面骨架", "en": "Title, pause and result screen shell" }, "optional": true },
-        { "id": "official/game-fsm", "role": { "zh-Hant": "審核階段與防重入狀態機", "en": "Inspection phase finite-state machine" }, "optional": true },
-        { "id": "official/ai-judge", "role": { "zh-Hant": "依怪癖與邏輯評分判放行或拘留", "en": "Rubric judge scoring player excuses" }, "optional": true },
-        { "id": "official/ai-npc-memory", "role": { "zh-Hant": "記住玩家前面編過的謊並抓矛盾", "en": "Cross-turn NPC memory to catch contradictions" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "蓋章震動與紅閃警報手感", "en": "Stamp shake, red flash and floating feedback" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "蓋章與警報參數音效", "en": "Procedural stamp and alert sound effects" }, "optional": true }
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回對話與存檔異常擋板", "en": "Return-to-chat control and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "遊玩頂欄、階段橫幅與組件抽屜", "en": "Game header, phase banner and components drawer" } },
+        { "id": "community/game-turn-ux", "role": { "zh-Hant": "AI 審核中與失敗回饋狀態條", "en": "AI thinking and fallback status strip" }, "optional": true },
+        { "id": "community/collection", "role": { "zh-Hant": "怪咖角色與事件圖鑑解鎖", "en": "Local unlock gallery for quirky characters" }, "optional": true },
+        { "id": "community/game-flow-shell", "role": { "zh-Hant": "標題／暫停／結算畫面骨架", "en": "Title, pause and result screen shell" }, "optional": true },
+        { "id": "community/game-fsm", "role": { "zh-Hant": "審核階段與防重入狀態機", "en": "Inspection phase finite-state machine" }, "optional": true },
+        { "id": "community/ai-judge", "role": { "zh-Hant": "依怪癖與邏輯評分判放行或拘留", "en": "Rubric judge scoring player excuses" }, "optional": true },
+        { "id": "community/ai-npc-memory", "role": { "zh-Hant": "記住玩家前面編過的謊並抓矛盾", "en": "Cross-turn NPC memory to catch contradictions" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "蓋章震動與紅閃警報手感", "en": "Stamp shake, red flash and floating feedback" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "蓋章與警報參數音效", "en": "Procedural stamp and alert sound effects" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "以 game-core 管狀態與存檔、game-fsm 控審核階段；ai-npc-memory 記住玩家前幾次編過的說法；玩家送出理由後呼叫 ai-judge 依邏輯與海關怪癖打分判放行／拘留（未上架 ai-judge 前先用 game-core 的 cardTool step 實作）；結果事件驅動 game-juice 蓋章震動與 sfx-synth 音效，collection 收錄怪咖圖鑑。",
@@ -76,17 +76,17 @@
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "確定性指令、存檔與隨機核心", "en": "Deterministic rules, saves and RNG core" } },
         { "id": "official/engine-phaser", "role": { "zh-Hant": "Phaser 4 全頁 2D 畫面、物理與鏡頭震動", "en": "Phaser 4 2D rendering, physics and camera shake" } },
-        { "id": "official/virtual-input", "role": { "zh-Hant": "手機虛擬搖桿、動作鍵與鍵盤提示", "en": "Mobile virtual joystick, action buttons and keyboard bindings" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常提示", "en": "Return-to-chat button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "血量頂欄、關卡橫幅與組件抽屜", "en": "HUD header, floor banner and components drawer" } },
-        { "id": "official/game-juice", "role": { "zh-Hant": "砍怪震動、頓幀、受擊閃白與暴擊飄字", "en": "Screen shake, hitstop, hit flash and crit popups" }, "optional": true },
-        { "id": "official/particle-fx", "role": { "zh-Hant": "火花、爆炸與金幣雨覆蓋層粒子", "en": "Zero-asset spark, explosion and loot particles" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "砍擊、受傷與撿寶復古參數音效", "en": "Procedural hit, hurt and coin sound effects" }, "optional": true },
-        { "id": "official/grid-board", "role": { "zh-Hant": "敵人尋路、戰爭迷霧與迷宮連通驗證", "en": "Enemy pathfinding, FOV fog and connectivity check" }, "optional": true },
-        { "id": "official/game-rng-kit", "role": { "zh-Hant": "掉寶加權與全球每日挑戰種子", "en": "Weighted loot tables and daily challenge seeds" }, "optional": true },
-        { "id": "official/ai-level-gen", "role": { "zh-Hant": "開關時生成主題關卡並驗證可通關", "en": "Theme level generation with reachability verification" }, "optional": true },
-        { "id": "official/ai-narrator", "role": { "zh-Hant": "打王與結算時即時毒舌解說", "en": "Boss encounter and victory commentary" }, "optional": true },
-        { "id": "official/game-flow-shell", "role": { "zh-Hant": "標題、暫停與結算戰報畫面", "en": "Title, pause and result screens" }, "optional": true }
+        { "id": "community/virtual-input", "role": { "zh-Hant": "手機虛擬搖桿、動作鍵與鍵盤提示", "en": "Mobile virtual joystick, action buttons and keyboard bindings" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常提示", "en": "Return-to-chat button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "血量頂欄、關卡橫幅與組件抽屜", "en": "HUD header, floor banner and components drawer" } },
+        { "id": "community/game-juice", "role": { "zh-Hant": "砍怪震動、頓幀、受擊閃白與暴擊飄字", "en": "Screen shake, hitstop, hit flash and crit popups" }, "optional": true },
+        { "id": "community/particle-fx", "role": { "zh-Hant": "火花、爆炸與金幣雨覆蓋層粒子", "en": "Zero-asset spark, explosion and loot particles" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "砍擊、受傷與撿寶復古參數音效", "en": "Procedural hit, hurt and coin sound effects" }, "optional": true },
+        { "id": "community/grid-board", "role": { "zh-Hant": "敵人尋路、戰爭迷霧與迷宮連通驗證", "en": "Enemy pathfinding, FOV fog and connectivity check" }, "optional": true },
+        { "id": "community/game-rng-kit", "role": { "zh-Hant": "掉寶加權與全球每日挑戰種子", "en": "Weighted loot tables and daily challenge seeds" }, "optional": true },
+        { "id": "community/ai-level-gen", "role": { "zh-Hant": "開關時生成主題關卡並驗證可通關", "en": "Theme level generation with reachability verification" }, "optional": true },
+        { "id": "community/ai-narrator", "role": { "zh-Hant": "打王與結算時即時毒舌解說", "en": "Boss encounter and victory commentary" }, "optional": true },
+        { "id": "community/game-flow-shell", "role": { "zh-Hant": "標題、暫停與結算戰報畫面", "en": "Title, pause and result screens" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "以 game-core 驅動規則與存檔，engine-phaser 掛載全頁 2D 場景（未裝 game-juice 前可先用 Phaser cameras.main.shake 做基礎震動），virtual-input 接手機搖桿與鍵盤移動／攻擊；開關以 ai-level-gen＋grid-board 生成並驗證連通，落盤後整關離線零 AI 費用；戰鬥事件觸發 game-juice＋particle-fx＋sfx-synth，打王由 ai-narrator 吐槽。",
@@ -107,16 +107,16 @@
       "keywords": ["咒語", "魔法", "決鬥", "1v1", "對戰", "詠唱", "招式", "創意評分", "記仇", "魔王", "AI對手", "spell", "duel", "magic", "battle", "rival"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "血量、回合與重播規則核心", "en": "HP, turns and deterministic replay core" } },
-        { "id": "official/ai-player-roster", "role": { "zh-Hant": "開局挑選對手模型、性格或開 AI 互打", "en": "Pre-match rival model/persona selection or AI-vs-AI" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "返回對話與存檔保護", "en": "Return control and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "雙人血條頂欄與回合橫幅", "en": "Duel HUD header and round banner" } },
-        { "id": "official/adaptive-music", "role": { "zh-Hant": "低血量自動拉高緊張度的動態配樂", "en": "Dynamic soundtrack escalating at low HP" }, "optional": true },
-        { "id": "official/ai-judge", "role": { "zh-Hant": "將自由詠唱評分換算成合法傷害與屬性", "en": "Scores free-text incantations into bounded damage" }, "optional": true },
-        { "id": "official/ai-opponent", "role": { "zh-Hant": "魔王從合法法術庫選招反制並放垃圾話", "en": "Constrained legal-move AI rival with banter" }, "optional": true },
-        { "id": "official/ai-npc-memory", "role": { "zh-Hant": "記住玩家常用屬性與套路", "en": "Remembers player habits across rounds" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "施法震動、頓幀與傷害飄字", "en": "Impact shake, hitstop and damage popups" }, "optional": true },
-        { "id": "official/particle-fx", "role": { "zh-Hant": "元素爆炸與火花粒子", "en": "Elemental sparks and impact bursts" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "魔法詠唱與受擊音效", "en": "Procedural magic and impact SFX" }, "optional": true }
+        { "id": "community/ai-player-roster", "role": { "zh-Hant": "開局挑選對手模型、性格或開 AI 互打", "en": "Pre-match rival model/persona selection or AI-vs-AI" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "返回對話與存檔保護", "en": "Return control and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "雙人血條頂欄與回合橫幅", "en": "Duel HUD header and round banner" } },
+        { "id": "community/adaptive-music", "role": { "zh-Hant": "低血量自動拉高緊張度的動態配樂", "en": "Dynamic soundtrack escalating at low HP" }, "optional": true },
+        { "id": "community/ai-judge", "role": { "zh-Hant": "將自由詠唱評分換算成合法傷害與屬性", "en": "Scores free-text incantations into bounded damage" }, "optional": true },
+        { "id": "community/ai-opponent", "role": { "zh-Hant": "魔王從合法法術庫選招反制並放垃圾話", "en": "Constrained legal-move AI rival with banter" }, "optional": true },
+        { "id": "community/ai-npc-memory", "role": { "zh-Hant": "記住玩家常用屬性與套路", "en": "Remembers player habits across rounds" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "施法震動、頓幀與傷害飄字", "en": "Impact shake, hitstop and damage popups" }, "optional": true },
+        { "id": "community/particle-fx", "role": { "zh-Hant": "元素爆炸與火花粒子", "en": "Elemental sparks and impact bursts" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "魔法詠唱與受擊音效", "en": "Procedural magic and impact SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "開局由 ai-player-roster 讓玩家選魔王模型與風格（或純觀戰 AI 互打）；回合內玩家輸入詠唱詞進 ai-judge（或 game-core cardTool）轉成合法範圍傷害，ai-npc-memory 記錄常用屬性，魔王走 ai-opponent 從合法法術清單反制；低血量切換 adaptive-music 張力層，命中時播 game-juice＋particle-fx＋sfx-synth。",
@@ -137,15 +137,15 @@
       "keywords": ["王權", "Reigns", "左右滑卡", "滑卡", "生存", "模擬經營", "避難所", "四條資源", "二選一", "動態事件", "結局收集", "swipe", "survival", "management", "choices"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "四條資源數值、天數與存檔核心", "en": "Resource bars, day counter and save core" } },
-        { "id": "official/virtual-input", "role": { "zh-Hant": "swipe4 左右滑卡與鍵盤左右方向鍵", "en": "swipe4 touch card swipes and arrow keys" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回與存檔通知", "en": "Return control and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "天數頂欄、危機橫幅與組件抽屜", "en": "Day header, crisis banner and components drawer" } },
-        { "id": "official/collection", "role": { "zh-Hant": "收集 20 種奇葩結局圖鑑", "en": "Unlockable endings gallery" }, "optional": true },
-        { "id": "official/game-fsm", "role": { "zh-Hant": "抽卡／決策／結算階段機", "en": "Draw/decide/resolve turn FSM" }, "optional": true },
-        { "id": "official/game-rng-kit", "role": { "zh-Hant": "本地事件牌堆加權抽卡", "en": "Weighted local fallback event deck" }, "optional": true },
-        { "id": "official/ai-director", "role": { "zh-Hant": "依資源張力曲線生成受限數值的突發事件", "en": "Tension-curve crisis generator with clamped deltas" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "滑卡彈性補間與資源增減飄字", "en": "Card spring tweens and resource delta popups" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "翻牌聲與資源危急警報", "en": "Card flip and crisis alert SFX" }, "optional": true }
+        { "id": "community/virtual-input", "role": { "zh-Hant": "swipe4 左右滑卡與鍵盤左右方向鍵", "en": "swipe4 touch card swipes and arrow keys" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回與存檔通知", "en": "Return control and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "天數頂欄、危機橫幅與組件抽屜", "en": "Day header, crisis banner and components drawer" } },
+        { "id": "community/collection", "role": { "zh-Hant": "收集 20 種奇葩結局圖鑑", "en": "Unlockable endings gallery" }, "optional": true },
+        { "id": "community/game-fsm", "role": { "zh-Hant": "抽卡／決策／結算階段機", "en": "Draw/decide/resolve turn FSM" }, "optional": true },
+        { "id": "community/game-rng-kit", "role": { "zh-Hant": "本地事件牌堆加權抽卡", "en": "Weighted local fallback event deck" }, "optional": true },
+        { "id": "community/ai-director", "role": { "zh-Hant": "依資源張力曲線生成受限數值的突發事件", "en": "Tension-curve crisis generator with clamped deltas" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "滑卡彈性補間與資源增減飄字", "en": "Card spring tweens and resource delta popups" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "翻牌聲與資源危急警報", "en": "Card flip and crisis alert SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "以 virtual-input 的 swipe4 動作同時接手機左右滑動與桌機左右鍵；每日透過 ai-director（或 game-core step 搭配本地 fallback 事件池）在安全數值邊界內產生二選一事件卡；玩家滑卡決定後純本地扣加資源，觸發 game-juice 飄字＋sfx-synth 翻牌聲，死亡或通關寫入 collection 解鎖結局。",
@@ -167,15 +167,15 @@
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "關卡進度、升級選項與存檔核心", "en": "Run state, upgrade picks and save core" } },
         { "id": "official/engine-phaser", "role": { "zh-Hant": "60fps 2D 渲染、Arcade 物理與鏡頭震動", "en": "60fps 2D rendering, Arcade physics and camera shake" } },
-        { "id": "official/virtual-input", "role": { "zh-Hant": "手機浮動搖桿、衝刺鍵與 WASD 鍵盤支援", "en": "Floating mobile joystick, dash button and WASD keys" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回對話鍵", "en": "Full-page back button and notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "倒數計時頂欄、Boss 橫幅與組件抽屜", "en": "Timer HUD header, boss banner and components drawer" } },
-        { "id": "official/game-juice", "role": { "zh-Hant": "擊殺震動、頓幀與暴擊飄字", "en": "Kill shake, hitstop and crit popups" }, "optional": true },
-        { "id": "official/particle-fx", "role": { "zh-Hant": "霓虹碎片爆炸、升級光點與彩帶", "en": "Neon explosion shards and victory confetti" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "帶音高微變體的連打射擊與升級音效", "en": "Varied-pitch laser, hit and level-up SFX" }, "optional": true },
-        { "id": "official/game-rng-kit", "role": { "zh-Hant": "升級三選一加權抽卡與保底", "en": "Weighted 3-choice upgrade pool with pity" }, "optional": true },
-        { "id": "official/ai-narrator", "role": { "zh-Hant": "只在 Boss 出場與結算發聲，極省點數", "en": "Boss-only and end-of-run battle report" }, "optional": true },
-        { "id": "official/game-flow-shell", "role": { "zh-Hant": "標題、暫停與戰績結算畫面", "en": "Title, pause and result screens" }, "optional": true }
+        { "id": "community/virtual-input", "role": { "zh-Hant": "手機浮動搖桿、衝刺鍵與 WASD 鍵盤支援", "en": "Floating mobile joystick, dash button and WASD keys" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回對話鍵", "en": "Full-page back button and notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "倒數計時頂欄、Boss 橫幅與組件抽屜", "en": "Timer HUD header, boss banner and components drawer" } },
+        { "id": "community/game-juice", "role": { "zh-Hant": "擊殺震動、頓幀與暴擊飄字", "en": "Kill shake, hitstop and crit popups" }, "optional": true },
+        { "id": "community/particle-fx", "role": { "zh-Hant": "霓虹碎片爆炸、升級光點與彩帶", "en": "Neon explosion shards and victory confetti" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "帶音高微變體的連打射擊與升級音效", "en": "Varied-pitch laser, hit and level-up SFX" }, "optional": true },
+        { "id": "community/game-rng-kit", "role": { "zh-Hant": "升級三選一加權抽卡與保底", "en": "Weighted 3-choice upgrade pool with pity" }, "optional": true },
+        { "id": "community/ai-narrator", "role": { "zh-Hant": "只在 Boss 出場與結算發聲，極省點數", "en": "Boss-only and end-of-run battle report" }, "optional": true },
+        { "id": "community/game-flow-shell", "role": { "zh-Hant": "標題、暫停與戰績結算畫面", "en": "Title, pause and result screens" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "平時 60fps 戰鬥完全在 engine-phaser＋virtual-input 本地執行零 AI 等待；命中與升級用 game-juice（或 Phaser cameras.main.shake）＋particle-fx＋sfx-synth（加 vary 防機關槍重複感）；升級三選一走 game-rng-kit；僅在 Boss 登場與局末呼叫 ai-narrator（或 game-core ai.narrate）生成戰報。",
@@ -196,14 +196,14 @@
       "keywords": ["海龜湯", "湯底", "湯面", "是非題", "推理", "偵探", "猜謎", "解謎", "隱藏真相", "密室", "線索卡", "防作弊", "turtle soup", "lateral thinking", "mystery", "riddle", "secret truth"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "已解鎖公開線索、提問紀錄與存檔核心", "en": "Public clues, Q&A log and deterministic save core" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常保護", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "線索進度頂欄、破案橫幅與組件抽屜", "en": "Clue progress header, solved banner and drawer" } },
-        { "id": "official/adaptive-music", "role": { "zh-Hant": "隨已解鎖線索數拉高懸疑氛圍配樂", "en": "Suspenseful BGM escalating as clues unlock" }, "optional": true },
-        { "id": "official/collection", "role": { "zh-Hant": "已破案卷宗與線索收藏", "en": "Solved casebook collection" }, "optional": true },
-        { "id": "official/ai-judge", "role": { "zh-Hant": "qa-secret 防盜裁判：湯底只留伺服器 context", "en": "qa-secret judge keeping truth server-side only" }, "optional": true },
-        { "id": "official/game-fsm", "role": { "zh-Hant": "提問／作答真相／結案階段控制", "en": "Questioning, final-answer and solved FSM" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "線索解鎖彈跳與破案轉場", "en": "Clue unlock pop and case-solved transition" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "靈感叮聲、否定低音與破案音效", "en": "Insight chime and verdict SFX" }, "optional": true }
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常保護", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "線索進度頂欄、破案橫幅與組件抽屜", "en": "Clue progress header, solved banner and drawer" } },
+        { "id": "community/adaptive-music", "role": { "zh-Hant": "隨已解鎖線索數拉高懸疑氛圍配樂", "en": "Suspenseful BGM escalating as clues unlock" }, "optional": true },
+        { "id": "community/collection", "role": { "zh-Hant": "已破案卷宗與線索收藏", "en": "Solved casebook collection" }, "optional": true },
+        { "id": "community/ai-judge", "role": { "zh-Hant": "qa-secret 防盜裁判：湯底只留伺服器 context", "en": "qa-secret judge keeping truth server-side only" }, "optional": true },
+        { "id": "community/game-fsm", "role": { "zh-Hant": "提問／作答真相／結案階段控制", "en": "Questioning, final-answer and solved FSM" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "線索解鎖彈跳與破案轉場", "en": "Clue unlock pop and case-solved transition" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "靈感叮聲、否定低音與破案音效", "en": "Insight chime and verdict SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "防盜鐵律：湯底（秘密真相）只能寫在專屬裁判 context 的伺服器側提示詞，絕不可放進 game-core 的 state 或指令參數！玩家提問時走 ai-judge qa-secret（未上架前用 game-core 的 cardTool 步驟，工具只回傳 { verdict: 'yes'|'no'|'irrelevant'|'solved', unlockedClueIds } 白名單編號）；前端只存公開線索編號，解鎖時播 game-juice＋sfx-synth，破案記入 collection。",
@@ -224,12 +224,12 @@
       "keywords": ["狼人殺", "阿瓦隆", "劇本殺", "圓桌", "多人AI", "桌遊", "隱藏身分", "私聊", "投票", "發言", "社交推理", "werewolf", "mafia", "avalon", "hidden role", "tabletop", "social deduction"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "日夜階段、投票結算與存檔核心", "en": "Day/night phases, voting and save core" } },
-        { "id": "official/ai-player-roster", "role": { "zh-Hant": "開局座位管理、每席模型／人格挑選與純觀戰模式", "en": "Pre-game seat lobby, per-seat model/persona picker and spectate mode" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常擋板", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "日夜頂欄、階段橫幅與組件抽屜", "en": "Day/night header, phase banner and components drawer" } },
+        { "id": "community/ai-player-roster", "role": { "zh-Hant": "開局座位管理、每席模型／人格挑選與純觀戰模式", "en": "Pre-game seat lobby, per-seat model/persona picker and spectate mode" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回鍵與存檔異常擋板", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "日夜頂欄、階段橫幅與組件抽屜", "en": "Day/night header, phase banner and components drawer" } },
         { "id": "official/multi-context-table", "role": { "zh-Hant": "多 AI 座位圓桌與頻道白名單私密資訊隔離", "en": "Multi-seat AI table with channel-allowlist secret isolation" }, "optional": true },
-        { "id": "official/game-turn-ux", "role": { "zh-Hant": "各席 AI 思考與發言進度條", "en": "Per-seat AI thinking status strip" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "天黑鐘聲、投票敲擊與出局音效", "en": "Night chime, vote tap and elimination SFX" }, "optional": true }
+        { "id": "community/game-turn-ux", "role": { "zh-Hant": "各席 AI 思考與發言進度條", "en": "Per-seat AI thinking status strip" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "天黑鐘聲、投票敲擊與出局音效", "en": "Night chime, vote tap and elimination SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "開局用 ai-player-roster 讓玩家配置人類／AI 席位、模型與人格（支援純觀戰看 AI 互飆）；每個 AI 席位綁定獨立 contextId，局內用 multi-context-table（或每個 context 只餵該席白名單頻道的增量紀錄）隔離 public／wolves／private:<seat> 私密訊息，投票與出局走 game-core 確定性指令並由 game-hud-kit 播報日夜橫幅。",
@@ -251,15 +251,15 @@
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "喊價規則、預算結算與存檔核心", "en": "Bidding rules, budgets and save core" } },
         { "id": "official/engine-three", "role": { "zh-Hant": "Three.js 全頁 3D 拍賣桌、鏡頭與點擊拾取", "en": "Three.js 3D table, camera and raycast picking" } },
-        { "id": "official/ai-player-roster", "role": { "zh-Hant": "開局配置四席買家模型與性格／觀戰", "en": "Configure 4 bidder seats, models and personas" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回與異常擋板", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "拍品頂欄、落槌橫幅與組件抽屜", "en": "Lot HUD header, gavel banner and drawer" } },
+        { "id": "community/ai-player-roster", "role": { "zh-Hant": "開局配置四席買家模型與性格／觀戰", "en": "Configure 4 bidder seats, models and personas" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回與異常擋板", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "拍品頂欄、落槌橫幅與組件抽屜", "en": "Lot HUD header, gavel banner and drawer" } },
         { "id": "official/multi-context-table", "role": { "zh-Hant": "隔離四位買家的私密預算與願望清單", "en": "Isolate each bidder's private budget and wishlist" }, "optional": true },
-        { "id": "official/ai-opponent", "role": { "zh-Hant": "約束買家只出合法喊價或棄權＋唬人台詞", "en": "Legal bid/pass moves with bluff banter" }, "optional": true },
-        { "id": "official/ai-narrator", "role": { "zh-Hant": "拍賣官炒熱氣氛與落槌播報", "en": "Auctioneer live commentary" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "落槌震動與價格跳字", "en": "Gavel shake and price jump popups" }, "optional": true },
-        { "id": "official/particle-fx", "role": { "zh-Hant": "成交金粉與彩帶覆蓋層", "en": "Gold dust and confetti overlay" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "沉重木槌敲擊與出價音效", "en": "Procedural gavel and bid SFX" }, "optional": true }
+        { "id": "community/ai-opponent", "role": { "zh-Hant": "約束買家只出合法喊價或棄權＋唬人台詞", "en": "Legal bid/pass moves with bluff banter" }, "optional": true },
+        { "id": "community/ai-narrator", "role": { "zh-Hant": "拍賣官炒熱氣氛與落槌播報", "en": "Auctioneer live commentary" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "落槌震動與價格跳字", "en": "Gavel shake and price jump popups" }, "optional": true },
+        { "id": "community/particle-fx", "role": { "zh-Hant": "成交金粉與彩帶覆蓋層", "en": "Gold dust and confetti overlay" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "沉重木槌敲擊與出價音效", "en": "Procedural gavel and bid SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "engine-three 呈現 3D 拍賣桌與點擊檢視拍品，ai-player-roster 選各買家模型與性格，multi-context-table 隔離每位買家的私密預算與目標，ai-opponent（或 game-core cardTool）把買家動作約束在合法加價／棄權，落槌事件驅動 game-juice 震動＋particle-fx 金粉＋sfx-synth 木槌聲，ai-narrator 扮拍賣官。",
@@ -281,15 +281,15 @@
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "單位移動、攻擊與重播核心", "en": "Unit move/attack rules and replay core" } },
         { "id": "official/engine-phaser", "role": { "zh-Hant": "2D 棋盤繪製、點擊選格與動畫", "en": "2D board rendering, tile picking and animations" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回與異常擋板", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "回合頂欄、雙方行動橫幅與組件抽屜", "en": "Turn HUD header, phase banner and drawer" } },
-        { "id": "official/grid-board", "role": { "zh-Hant": "六角格鄰居、移動範圍、A* 尋路與公平距離檢查", "en": "Hex neighbors, movement range, A* pathfinding and reachability" }, "optional": true },
-        { "id": "official/game-rng-kit", "role": { "zh-Hant": "隨機種子地形與傷害骰", "en": "Seeded map RNG and combat dice" }, "optional": true },
-        { "id": "official/ai-level-gen", "role": { "zh-Hant": "生成地形並以 grid-board 驗證雙方等距可達", "en": "Procedural map generation verified for fairness" }, "optional": true },
-        { "id": "official/ai-opponent", "role": { "zh-Hant": "敵軍 AI 從合法移動／攻擊清單選招", "en": "Enemy AI selecting from legal unit moves" }, "optional": true },
-        { "id": "official/game-juice", "role": { "zh-Hant": "接戰頓幀、震動與傷害飄字", "en": "Combat hitstop, shake and damage popups" }, "optional": true },
-        { "id": "official/particle-fx", "role": { "zh-Hant": "煙塵、刀光與攻城火花", "en": "Dust, slash and impact particles" }, "optional": true },
-        { "id": "official/sfx-synth", "role": { "zh-Hant": "號角、腳步與刀劍碰撞音效", "en": "Horn, step and clash SFX" }, "optional": true }
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回與異常擋板", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "回合頂欄、雙方行動橫幅與組件抽屜", "en": "Turn HUD header, phase banner and drawer" } },
+        { "id": "community/grid-board", "role": { "zh-Hant": "六角格鄰居、移動範圍、A* 尋路與公平距離檢查", "en": "Hex neighbors, movement range, A* pathfinding and reachability" }, "optional": true },
+        { "id": "community/game-rng-kit", "role": { "zh-Hant": "隨機種子地形與傷害骰", "en": "Seeded map RNG and combat dice" }, "optional": true },
+        { "id": "community/ai-level-gen", "role": { "zh-Hant": "生成地形並以 grid-board 驗證雙方等距可達", "en": "Procedural map generation verified for fairness" }, "optional": true },
+        { "id": "community/ai-opponent", "role": { "zh-Hant": "敵軍 AI 從合法移動／攻擊清單選招", "en": "Enemy AI selecting from legal unit moves" }, "optional": true },
+        { "id": "community/game-juice", "role": { "zh-Hant": "接戰頓幀、震動與傷害飄字", "en": "Combat hitstop, shake and damage popups" }, "optional": true },
+        { "id": "community/particle-fx", "role": { "zh-Hant": "煙塵、刀光與攻城火花", "en": "Dust, slash and impact particles" }, "optional": true },
+        { "id": "community/sfx-synth", "role": { "zh-Hant": "號角、腳步與刀劍碰撞音效", "en": "Horn, step and clash SFX" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "棋盤以純 JSON 陣列存於 game.state，開局以 ai-level-gen＋grid-board 生成並驗雙方可達，玩家點選單位由 grid-board 計算六角格可移動／攻擊範圍，所有動作經 game-core 指令執行；輪到敵方由 ai-opponent 挑合法著法，engine-phaser 繪製棋盤並於接戰事件觸發 game-juice＋particle-fx＋sfx-synth。",
@@ -309,9 +309,9 @@
       "engine": "dom",
       "keywords": ["視覺小說", "AVG", "GAL", "戀愛", "立繪", "眨眼", "說話", "CG", "圖鑑", "回溯", "存檔槽", "劇情", "轉場", "visual novel", "dating sim", "portrait", "cg gallery", "rewind"],
       "components": [
-        { "id": "official/adv-kit", "role": { "zh-Hant": "場景表、立繪眨眼說話、遮罩轉場、CG 圖鑑與回溯存檔", "en": "Scene director, blinking/talking portraits, cover transition, CG gallery and archive rewind" } },
-        { "id": "official/adaptive-music", "role": { "zh-Hant": "隨場景切換的動態背景音樂", "en": "Adaptive scene background music" }, "optional": true },
-        { "id": "official/collection", "role": { "zh-Hant": "跨重開的結局與 CG 解鎖紀錄", "en": "Persistent local CG/ending unlock set" }, "optional": true }
+        { "id": "community/adv-kit", "role": { "zh-Hant": "場景表、立繪眨眼說話、遮罩轉場、CG 圖鑑與回溯存檔", "en": "Scene director, blinking/talking portraits, cover transition, CG gallery and archive rewind" } },
+        { "id": "community/adaptive-music", "role": { "zh-Hant": "隨場景切換的動態背景音樂", "en": "Adaptive scene background music" }, "optional": true },
+        { "id": "community/collection", "role": { "zh-Hant": "跨重開的結局與 CG 解鎖紀錄", "en": "Persistent local CG/ending unlock set" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "用 adv-kit 的 createSceneTable 與 createSceneDirector 解析每則 AI 回覆的場景與對話節拍，以 createCoverTransition 播跳過式遮罩轉場，僅在 createRewindHost 的 performed 事件解鎖 CG 圖鑑，並透過 createArchiveSession 在點擊事件內執行存檔／讀檔；若要動態場景配樂，替 adaptive-music 包一層 { unlock, music, stop } 接到 createMusicBinding。",
@@ -332,10 +332,10 @@
       "keywords": ["地圖", "地區地圖", "世界地圖", "大戰略", "領地", "三國", "國戰", "行政區", "拖曳縮放", "點選區域", "region map", "world map", "grand strategy", "territory", "pan", "zoom"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "領地歸屬、回合指令與存檔核心", "en": "Territory ownership, turn commands and save core" } },
-        { "id": "official/map-render", "role": { "zh-Hant": "畫布可拖曳縮放多邊形地圖、LOD 地名與區域點擊拾取", "en": "Canvas pan/zoom polygon map, LOD labels and region picking" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回鍵與異常擋板", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "勢力資源頂欄與回合橫幅", "en": "Faction HUD header and turn banner" } },
-        { "id": "official/ai-opponent", "role": { "zh-Hant": "鄰國 AI 依合法相鄰領地做戰略決策", "en": "Rival faction AI picking legal adjacent moves" }, "optional": true }
+        { "id": "community/map-render", "role": { "zh-Hant": "畫布可拖曳縮放多邊形地圖、LOD 地名與區域點擊拾取", "en": "Canvas pan/zoom polygon map, LOD labels and region picking" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回鍵與異常擋板", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "勢力資源頂欄與回合橫幅", "en": "Faction HUD header and turn banner" } },
+        { "id": "community/ai-opponent", "role": { "zh-Hant": "鄰國 AI 依合法相鄰領地做戰略決策", "en": "Rival faction AI picking legal adjacent moves" }, "optional": true }
       ],
       "wiring": {
         "zh-Hant": "領地歸屬與兵力存在 game.state，map-render 透過 regionLayer 依 game.state 上色，onPick 回呼轉成選取領地或派發 game-core 指令，狀態變更後呼叫 map.render()；需要手繪底圖時使用 ensureResource 載入，離線或失敗時自動保留向量地圖。",
@@ -356,8 +356,8 @@
       "keywords": ["入門", "新手", "範本", "第一張遊戲卡", "港口", "送貨", "示範", "最小範例", "starter", "template", "beginner", "hello world"],
       "components": [
         { "id": "official/game-core", "role": { "zh-Hant": "規則、存檔與重播核心", "en": "Deterministic rules, saves and replay core" } },
-        { "id": "official/game-barrier", "role": { "zh-Hant": "全頁返回對話與存檔異常擋板", "en": "Return button and restore notices" } },
-        { "id": "official/game-hud-kit", "role": { "zh-Hant": "標準遊玩頂欄與組件抽屜", "en": "Standard game header and components drawer" } },
+        { "id": "community/game-barrier", "role": { "zh-Hant": "全頁返回對話與存檔異常擋板", "en": "Return button and restore notices" } },
+        { "id": "community/game-hud-kit", "role": { "zh-Hant": "標準遊玩頂欄與組件抽屜", "en": "Standard game header and components drawer" } },
         { "id": "official/engine-phaser", "role": { "zh-Hant": "想升級 2D 畫面時掛載 Phaser 4 場景", "en": "Optional 2D Phaser 4 scene adapter" }, "optional": true },
         { "id": "official/engine-three", "role": { "zh-Hant": "想升級 3D 畫面時掛載 Three.js 場景", "en": "Optional 3D Three.js scene adapter" }, "optional": true }
       ],

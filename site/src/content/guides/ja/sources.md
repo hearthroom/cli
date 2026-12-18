@@ -6,11 +6,11 @@ title: コンポーネントのソース
 
 ソースは、ゲームのコンポーネントを収めた公開 GitHub リポジトリです。「ゲーム」ページのコンポーネント一覧はソースごとにコンポーネントを並べ、`hearthroom component` はソースからインストールします。
 
-| ソース | 管理者 | 表示される範囲 |
+| ソース | 対象と管理 | 表示される範囲 |
 | --- | --- | --- |
-| 公式ソース | Hearthroom チーム | 全員。コンポーネント一覧に最初から表示されます |
-| コミュニティソース | 各コンポーネントの作者。マージはチームが行います | 全員。コンポーネント一覧に最初から表示されます |
-| その他のソース | リポジトリの所有者 | そのソースを追加したアカウント |
+| 公式ソース（`official/*`） | 5 つのコアコンポーネントの安定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`）。Hearthroom チームがコミュニティソースの検証済みリリースから手動で昇格 | 全員。コンポーネント一覧に最初から表示されます |
+| コミュニティソース（`community/*`） | すべてのコンポーネントのメイン開発ソース（UI、入力、AI 補助、テンプレート、演出・音効、および同じ SemVer ライン上の 5 コア開発版）。コミュニティメンテナーが審査・マージし、自動でタグ付け・登録 | 全員。コンポーネント一覧に最初から表示されます |
+| その他のソース | リポジトリの所有者が管理するコンポーネント | そのソースを追加したアカウント |
 
 受け入れるものの基準は各ソースが定め、README とコントリビューションの案内に記しています。コンポーネント一覧には、各コンポーネントがどのソースのものかが表示されます。
 
@@ -64,19 +64,20 @@ hearthroom component source rm github:owner/repo
 
 <a id="submit"></a>
 
-## 公式ソースとコミュニティソースへの提出
+## コミュニティソースと公式ソースへの提出
 
-どちらのソースもプルリクエストで受け付けています。各リポジトリのコントリビューションの案内に独自の要件があるので、始める前に読んでください。
+新しいコンポーネントや日々の更新は**コミュニティソース**（`hearthroom/components-community`）へ提出します。始める前に [AI 向け提出ガイド（`AGENTS.md`）](https://github.com/hearthroom/components-community/blob/main/AGENTS.md) と[コントリビューション案内（`CONTRIBUTING.md`）](https://github.com/hearthroom/components-community/blob/main/CONTRIBUTING.md) を読んでください。**公式ソース**（`hearthroom/components`）は 5 つのコアコンポーネントの安定版のみを保持し、検証済みコミュニティタグから手動で昇格します。
 
-| | 公式ソース | コミュニティソース |
+| | 公式ソース（`official/*`） | コミュニティソース（`community/*`） |
 | --- | --- | --- |
 | リポジトリ | [hearthroom/components](https://github.com/hearthroom/components) | [hearthroom/components-community](https://github.com/hearthroom/components-community) |
+| 対象 | 5 つのコアコンポーネント安定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`） | すべてのコンポーネントと日々の開発（5 コアの同一 SemVer 開発版を含む） |
 | ライセンス | MIT。同梱のアセットはそれぞれのライセンスを明記します | MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause のいずれか |
-| 審査 | チームが設計、互換性、テスト、ドキュメントを審査します | メンテナーが、レーティング、ネットワークの利用、ライセンスとクレジット、コンポーネント一覧用の画像、他人のカードから取ったものが含まれていないことを確認します |
-| 保守 | チーム | コンポーネントの作者 |
+| 審査と公開 | チームがコミュニティの検証済みコアタグを手動昇格 | コミュニティメンテナーが承認・マージすると自動で `<name>@<version>` タグ作成とカタログ登録を実行 |
+| 保守 | Hearthroom チーム | コンポーネントの作者とコミュニティメンテナー |
 
-1. リポジトリをフォークし、`components/` の下にコンポーネントのフォルダを追加して、`hearthroom-source.json` に登録します。
-2. リポジトリのルートで `hearthroom component submit --to official components/<name>` または `--to community` を実行します。リポジトリの CI と同じ検査が行われ、次の手順とプルリクエストを作成するためのアドレスが表示されます。
+1. [hearthroom/components-community](https://github.com/hearthroom/components-community) をフォークし、`components/` の下にコンポーネントのフォルダを追加して、`hearthroom-source.json` に登録します。
+2. リポジトリのルートで `hearthroom component submit --to community components/<name>` を実行します。リポジトリの CI と同じ検査が行われ、次の手順とプルリクエストを作成するためのアドレスが表示されます。
 3. 更新された `component.json` と `hearthroom-index.json` をコミットし、プルリクエストを作成します。
 
-マージ後、メンテナーがリリースにタグを付けると、コンポーネントがコンポーネント一覧に表示されます。新しいバージョンは毎回新しいプルリクエストで提出します。同じバージョン番号を別の内容で使い直すことはできません。バージョンが取り下げられても、そのファイルをすでに含んでいるカードではファイルがそのまま残ります。
+CI が通りコミュニティメンテナーが承認・マージすると、ワークフローが自動で `<name>@<version>` タグを付けてコンポーネント一覧へ公開します。新しいバージョンは毎回新しいプルリクエストで提出します。同じバージョン番号を別の内容で使い直すことはできません。バージョンが取り下げられても、そのファイルをすでに含んでいるカードではファイルがそのまま残ります。

@@ -218,19 +218,39 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 	}
 
 	if rawQ != "" {
-		var recipes []RecipeMatch
-		if name != "community" {
-			recipes = MatchRecipes(rawQ, 3, c.Lang)
-			if query.Get("engine") != "" {
-				wantEngine := query.Get("engine")
-				filtered := recipes[:0]
-				for _, r := range recipes {
-					if r.Engine == wantEngine {
-						filtered = append(filtered, r)
+		recipes := MatchRecipes(rawQ, 0, c.Lang)
+		if name == "official" || name == "community" {
+			prefix := name + "/"
+			filtered := recipes[:0]
+			for _, r := range recipes {
+				hasSource := false
+				for _, compID := range r.Components {
+					if strings.HasPrefix(compID, prefix) {
+						hasSource = true
+						break
 					}
 				}
-				recipes = filtered
+				if hasSource {
+					filtered = append(filtered, r)
+				}
 			}
+			recipes = filtered
+		} else if name != "" {
+			// Personal sources are not indexed in canonical curated recipes.
+			recipes = nil
+		}
+		if query.Get("engine") != "" {
+			wantEngine := query.Get("engine")
+			filtered := recipes[:0]
+			for _, r := range recipes {
+				if r.Engine == wantEngine {
+					filtered = append(filtered, r)
+				}
+			}
+			recipes = filtered
+		}
+		if len(recipes) > 3 {
+			recipes = recipes[:3]
 		}
 		return RankSearch(rawQ, page.Items, recipes, limit, offset, page.Warnings), nil
 	}

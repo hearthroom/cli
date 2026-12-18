@@ -50,16 +50,18 @@ hearthroom game init my-game --engine phaser
 
 ## 컴포넌트
 
-컴포넌트는 다시 쓸 수 있는 부품으로, 게임 코어, 엔진 어댑터, UI 요소, 템플릿, 에셋 팩이 있습니다. 컴포넌트는 소스에서 가져옵니다. 자세한 내용은 [컴포넌트 소스](/ko/guides/sources/)를 참고하십시오.
+컴포넌트는 다시 쓸 수 있는 부품입니다. 핵심 컴포넌트 5종(`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`)의 안정 버전은 `official/*`에 있고, 그 밖의 기능 컴포넌트(UI, 입력, AI 보조, 템플릿, 사운드·효과 및 같은 SemVer 라인의 핵심 개발 버전)는 `community/*`에 있습니다. 자세한 내용은 [컴포넌트 소스](/ko/guides/sources/)를 참고하십시오.
 
 ```sh
 hearthroom component search --source official
+hearthroom component search --source community
 hearthroom component add official/engine-three --dir my-game
+hearthroom component add community/virtual-input --dir my-game
 hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고, 검증된 매니페스트를 `.hearthroom/component-manifests/`에 캐시하며 `hearthroom.lock.json`에 기록하고 `assets/manifest.json`을 자동으로 갱신합니다(`--no-manifest`로 생략 가능). 버전을 지정하지 않으면 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
+`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고, 검증된 매니페스트를 `.hearthroom/component-manifests/`에 캐시하며 `hearthroom.lock.json`에 기록하고 `assets/manifest.json`을 자동으로 갱신합니다(`--no-manifest`로 생략 가능). 버전을 지정하지 않으면 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. 같은 핵심 컴포넌트의 `official/<name>`과 `community/<name>`을 한 카드에 동시에 잠글 수 없습니다(안정 버전은 `official/*`, 최신 개발 버전은 `community/*`를 선택합니다). 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
 
 버전은 `hearthroom component update`를 실행할 때만 바뀌며 캐시와 `assets/manifest.json`도 함께 갱신됩니다. `component verify`는 온라인에 접속하지 않고 설치된 파일을 잠금 파일과 대조하고, `component remove <id>`는 컴포넌트를 제거한 뒤 `assets/manifest.json`을 갱신하며, `component restore`는 잠금 파일의 커밋(오프라인에서는 `--source-dir`)에서 빠진 파일이나 매니페스트 캐시를 복구합니다. 컴포넌트마다 인터페이스를 자세히 설명하는 Agent 가이드가 있고, 그 파일은 `component.json`에 지정되어 있습니다.
 

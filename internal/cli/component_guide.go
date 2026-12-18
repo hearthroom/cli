@@ -23,7 +23,8 @@ Examples:
   hearthroom component guide 海龜湯
   hearthroom component guide 狼人殺
   hearthroom component guide "打到怪要有震動"
-  hearthroom component guide official/virtual-input`,
+  hearthroom component guide community/virtual-input
+  hearthroom component guide official/game-core`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			query := strings.TrimSpace(strings.Join(args, " "))

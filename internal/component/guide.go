@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,8 @@ import (
 )
 
 const agentGuideLimit = 64 << 10
+
+var bareComponentName = regexp.MustCompile(`^[a-z0-9-]{2,48}$`)
 
 type GuideOptions struct {
 	Lang      string
@@ -62,25 +65,28 @@ func (c Catalog) BuildGuide(ctx context.Context, query string, opts GuideOptions
 	}
 	c.Lang = opts.Lang
 
-	// 1. Direct component ID lookup (e.g. "official/virtual-input[@1.0.0]" or bare "virtual-input").
-	if id, version, explicit, ok := resolveComponentQuery(query); ok {
+	// 1. Direct component ID lookup (explicit "source/name[@version]" or bare "virtual-input" / "game-core").
+	cat, catErr := Recipes()
+	if id, version, err := ParseReference(query); err == nil {
 		guide, err := c.buildComponentGuide(ctx, query, id, version, opts)
 		if err == nil {
 			return guide, nil
 		}
-		// Only surface lookup errors immediately for explicit non-planned refs (or pinned @version).
-		// Bare/planned component names (like "collection" or "ai-judge") fall through to recipes.
-		cat, _ := Recipes()
-		_, isKnownOfficial := cat.ComponentKeywords[id]
-		if explicit && (version != "" || !isKnownOfficial) {
+		// Surface lookup errors immediately for pinned @version or unknown explicit IDs.
+		// Known planned components without a live release fall through to canonical recipes.
+		_, isKnownRecipeComp := cat.ComponentKeywords[id]
+		if version != "" || !isKnownRecipeComp {
 			return Guide{}, err
+		}
+	} else if bare := strings.ToLower(query); bareComponentName.MatchString(bare) && !isExactRecipeID(cat, bare) {
+		if guide, ok := c.resolveBareComponentGuide(ctx, query, bare, opts); ok {
+			return guide, nil
 		}
 	}
 
 	// 2. Match canonical recipe by exact ID, planned component membership, or natural-language wish.
-	cat, err := Recipes()
-	if err != nil {
-		return Guide{}, err
+	if catErr != nil {
+		return Guide{}, catErr
 	}
 	matchedRecipe, matchMeta := findBestRecipe(cat, query, opts.Lang)
 	liveMap, warnings := c.loadCatalogMap(ctx, opts)
@@ -176,15 +182,18 @@ func findBestRecipe(cat RecipeCatalog, query, lang string) (*Recipe, *RecipeMatc
 			}
 		}
 	}
-	// If the user asked for a planned component name (e.g. "ai-judge" or "official/ai-judge"),
+	// If the user asked for a planned component name (e.g. "ai-director", "community/ai-director", or "official/game-core"),
 	// find the first recipe that uses it so they still receive concrete guidance & fallback wiring.
 	targetID := strings.ToLower(strings.TrimSpace(query))
-	if !strings.Contains(targetID, "/") {
-		targetID = "official/" + targetID
+	matchesTarget := func(compID string) bool {
+		if strings.Contains(targetID, "/") {
+			return compID == targetID
+		}
+		return compID == "official/"+targetID || compID == "community/"+targetID
 	}
 	for i := range cat.Recipes {
 		for _, rc := range cat.Recipes[i].Components {
-			if rc.ID == targetID {
+			if matchesTarget(rc.ID) {
 				return &cat.Recipes[i], toMatch(&cat.Recipes[i])
 			}
 		}
@@ -192,19 +201,42 @@ func findBestRecipe(cat RecipeCatalog, query, lang string) (*Recipe, *RecipeMatc
 	return nil, nil
 }
 
-func resolveComponentQuery(query string) (id, version string, explicit, ok bool) {
-	id, version, err := ParseReference(query)
-	if err == nil {
-		return id, version, true, true
-	}
-	cat, err := Recipes()
-	if err == nil {
-		candidate := "official/" + strings.ToLower(query)
-		if _, exists := cat.ComponentKeywords[candidate]; exists {
-			return candidate, "", false, true
+func isExactRecipeID(cat RecipeCatalog, norm string) bool {
+	for i := range cat.Recipes {
+		if cat.Recipes[i].ID == norm {
+			return true
 		}
 	}
-	return "", "", false, false
+	return false
+}
+
+func (c Catalog) resolveBareComponentGuide(ctx context.Context, query, bare string, opts GuideOptions) (Guide, bool) {
+	officialID := "official/" + bare
+	communityID := "community/" + bare
+	if guide, err := c.buildComponentGuide(ctx, query, officialID, "", opts); err == nil {
+		if c.hasComponentEntry(ctx, communityID, opts) {
+			guide.Warnings = append(guide.Warnings, fmt.Sprintf("Community source also provides %s (latest iteration line); pass %s explicitly to inspect or install it.", communityID, communityID))
+		}
+		return guide, true
+	}
+	if guide, err := c.buildComponentGuide(ctx, query, communityID, "", opts); err == nil {
+		return guide, true
+	}
+	return Guide{}, false
+}
+
+func (c Catalog) hasComponentEntry(ctx context.Context, id string, opts GuideOptions) bool {
+	if opts.SourceDir != "" {
+		if _, _, ok := readLocalSourceEntry(opts.SourceDir, id, opts.Lang); ok {
+			return true
+		}
+	}
+	if !opts.Offline && c.Site != nil && Curated(id) {
+		if _, err := c.Lookup(ctx, id, "", nil); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func (c Catalog) buildComponentGuide(ctx context.Context, query, id, version string, opts GuideOptions) (Guide, error) {

@@ -136,7 +136,7 @@ func (a *App) componentSubmit() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&target, "to", "", "submission destination: official or community")
+	cmd.Flags().StringVar(&target, "to", "", "submission destination: community (new components and iterations) or official (core promotions)")
 	_ = cmd.MarkFlagRequired("to")
 	return cmd
 }

@@ -143,8 +143,8 @@ func TestComponentSearchAndGuideCLI(t *testing.T) {
 
 	commit := strings.Repeat("c", 40)
 	catalogBody := `{"items":[
-		{"id":"official/game-core","version":"1.0.3","source":"github:hearthroom/components","directory":"components/game-core","commit":"` + commit + `","title":"遊戲規則與存檔核心","summary":"管規則與存檔","keywords":["規則引擎","存檔"]},
-		{"id":"official/virtual-input","version":"1.0.0","source":"github:hearthroom/components","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}
+		{"id":"official/game-core","version":"1.0.8","source":"github:hearthroom/components","directory":"components/game-core","commit":"` + commit + `","title":"遊戲規則與存檔核心","summary":"管規則與存檔","keywords":["規則引擎","存檔"]},
+		{"id":"community/virtual-input","version":"1.0.1","source":"github:hearthroom/components-community","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}
 	],"limit":100,"offset":0,"hasNext":false}`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -152,8 +152,8 @@ func TestComponentSearchAndGuideCLI(t *testing.T) {
 		switch r.URL.Path {
 		case "/v1/components":
 			_, _ = w.Write([]byte(catalogBody))
-		case "/v1/components/official/virtual-input":
-			_, _ = w.Write([]byte(`{"id":"official/virtual-input","version":"1.0.0","source":"github:hearthroom/components","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}`))
+		case "/v1/components/community/virtual-input":
+			_, _ = w.Write([]byte(`{"id":"community/virtual-input","version":"1.0.1","source":"github:hearthroom/components-community","directory":"components/virtual-input","commit":"` + commit + `","title":"觸控與鍵鼠輸入","summary":"手機虛擬搖桿與改鍵","keywords":["手機搖桿","搖桿","joystick"]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -183,14 +183,14 @@ func TestComponentSearchAndGuideCLI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"turtle-soup", "hearthroom component add official/game-core", "createGame(def, sdk)", "official/ai-judge", "[planned]"} {
+	for _, want := range []string{"turtle-soup", "hearthroom component add official/game-core", "createGame(def, sdk)", "community/ai-judge", "[planned]"} {
 		if !strings.Contains(guideOut, want) {
 			t.Fatalf("guide output missing %q:\n%s", want, guideOut)
 		}
 	}
 
 	// Guide by component ID
-	compOut, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "guide", "official/virtual-input", "--source-dir", sourceDir)
+	compOut, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "guide", "community/virtual-input", "--source-dir", sourceDir)
 	if err != nil {
 		t.Fatal(err)
 	}

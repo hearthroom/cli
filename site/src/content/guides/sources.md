@@ -6,11 +6,11 @@ title: Component sources
 
 A source is a public GitHub repository of game components. The component catalog on the Games page lists them by source, and `hearthroom component` installs from them.
 
-| Source | Kept by | Who sees it |
+| Source | Scope & maintenance | Who sees it |
 | --- | --- | --- |
-| Official | The Hearthroom team | Everyone, in the catalog by default |
-| Community | Each component's author; the team merges | Everyone, in the catalog by default |
-| Other | The repository's owner | Accounts that have added it |
+| Official (`official/*`) | 5 stable core components (`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`), manually promoted from verified community releases by the Hearthroom team | Everyone, in the catalog by default |
+| Community (`community/*`) | Primary iteration source for all components (UI kits, input, AI helpers, templates, audio/FX, plus active iteration of the 5 core components on the same SemVer line); reviewed by community maintainers and auto-indexed on merge | Everyone, in the catalog by default |
+| Other | Any component maintained by the repository's owner | Accounts that have added it |
 
 Each source sets its own rules for what it accepts, in its README and contribution notes. The catalog shows which source each component comes from.
 
@@ -64,19 +64,20 @@ A component in your source can depend on components in the same repository and o
 
 <a id="submit"></a>
 
-## Submitting to the official or community source
+## Submitting to the community or official source
 
-Both sources take pull requests. Each repository's contribution notes describe its own requirements; read them before you start.
+Submit new components and day-to-day iterations to the **community source** (`hearthroom/components-community`). Read its [AI submission guide (`AGENTS.md`)](https://github.com/hearthroom/components-community/blob/main/AGENTS.md) and [contribution guide (`CONTRIBUTING.md`)](https://github.com/hearthroom/components-community/blob/main/CONTRIBUTING.md) before you start. The **official source** (`hearthroom/components`) keeps only stable releases of the 5 core components, manually promoted from verified community tags.
 
-| | Official source | Community source |
+| | Official source (`official/*`) | Community source (`community/*`) |
 | --- | --- | --- |
 | Repository | [hearthroom/components](https://github.com/hearthroom/components) | [hearthroom/components-community](https://github.com/hearthroom/components-community) |
+| Scope | Stable releases of the 5 core components (`game-core`, `engine-phaser`, `engine-three`, `engine-godot`, `multi-context-table`) | All components and active iteration (including the 5 core components on the same SemVer line) |
 | License | MIT; bundled assets list their own licenses | MIT, Apache-2.0, BSD-2-Clause or BSD-3-Clause |
-| Review | The team reviews the design, compatibility, tests and documentation | A maintainer checks the rating, network use, licenses and credits, catalog images and that nothing is taken from someone else's card |
-| Maintenance | The team | The component's author |
+| Review & publish | Team manually promotes verified core tags from community | Community maintainers review and approve PRs; merge triggers automatic `<name>@<version>` tagging and catalog indexing |
+| Maintenance | The Hearthroom team | Component authors and community maintainers |
 
-1. Fork the repository, add your component folder under `components/` and list it in `hearthroom-source.json`.
-2. From the repository root, run `hearthroom component submit --to official components/<name>`, or `--to community`. It runs the same checks as the repository's CI and prints the next steps and the address to open the pull request.
+1. Fork [hearthroom/components-community](https://github.com/hearthroom/components-community), add your component folder under `components/` and list it in `hearthroom-source.json`.
+2. From the repository root, run `hearthroom component submit --to community components/<name>`. It runs the same checks as the repository's CI and prints the next steps and the address to open the pull request.
 3. Commit the updated `component.json` and `hearthroom-index.json` and open the pull request.
 
-After the merge, a maintainer tags the release and the component appears in the catalog. Every new version is a new pull request; a version number cannot be reused for different content. When a version is withdrawn, cards that already include its files keep them.
+Once CI passes and a community maintainer approves and merges the pull request, the workflow automatically tags `<name>@<version>` and publishes the component to the catalog. Every new version is a new pull request; a version number cannot be reused for different content. When a version is withdrawn, cards that already include its files keep them.

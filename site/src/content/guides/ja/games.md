@@ -50,16 +50,18 @@ hearthroom game init my-game --engine phaser
 
 ## コンポーネント
 
-コンポーネントは再利用できる部品で、ゲームコア、エンジンアダプター、UI パーツ、テンプレート、アセットパックがあります。コンポーネントはソースから提供されます。詳しくは[コンポーネントのソース](/ja/guides/sources/)を参照してください。
+コンポーネントは再利用できる部品です。5 つのコアコンポーネントの安定版（`game-core`、`engine-phaser`、`engine-three`、`engine-godot`、`multi-context-table`）は `official/*` にあり、UI・入力・AI 補助・テンプレート・演出などの機能コンポーネント（および同じ SemVer ライン上のコア開発版）は `community/*` にあります。詳しくは[コンポーネントのソース](/ja/guides/sources/)を参照してください。
 
 ```sh
 hearthroom component search --source official
+hearthroom component search --source community
 hearthroom component add official/engine-three --dir my-game
+hearthroom component add community/virtual-input --dir my-game
 hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` は、固定したコミットのコンポーネントをダウンロードし、すべてのファイルを SHA-256 で照合したうえで `assets/components/` にコピーし、検証済みマニフェストを `.hearthroom/component-manifests/` にキャッシュし、`hearthroom.lock.json` に記録して `assets/manifest.json` を自動更新します（`--no-manifest` で省略可）。バージョンを省略すると最新版が入ります。公式ソースまたはコミュニティソースのコンポーネントへの依存も一緒にインストールされます。追加したファイルはカードの一部になり、カードのホスティングに従って配信されます。
+`component add <id>[@version]` は、固定したコミットのコンポーネントをダウンロードし、すべてのファイルを SHA-256 で照合したうえで `assets/components/` にコピーし、検証済みマニフェストを `.hearthroom/component-manifests/` にキャッシュし、`hearthroom.lock.json` に記録して `assets/manifest.json` を自動更新します（`--no-manifest` で省略可）。バージョンを省略すると最新版が入ります。公式ソースまたはコミュニティソースのコンポーネントへの依存も一緒にインストールされます。同じコアコンポーネントの `official/<name>` と `community/<name>` を 1 枚のカードに同時にロックすることはできません（安定版は `official/*`、最新の開発版は `community/*` を選びます）。追加したファイルはカードの一部になり、カードのホスティングに従って配信されます。
 
 バージョンが変わるのは `hearthroom component update` を実行したときだけで、キャッシュと `assets/manifest.json` も同時に更新されます。`component verify` はオンラインにアクセスせずにインストール済みのファイルをロックと照合し、`component remove <id>` はコンポーネントを取り除いて `assets/manifest.json` を更新し、`component restore` はロックの固定コミット（オフライン時は `--source-dir`）から不足しているコンポーネントやマニフェストキャッシュを復元します。各コンポーネントにはインターフェースの詳細を記したエージェントガイドがあり、そのファイルは `component.json` で指定されています。
 

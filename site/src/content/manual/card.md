@@ -1,7 +1,7 @@
 ---
 slug: "card"
 command: "hearthroom card"
-short: "Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit"
+short: "Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit, withdraw"
 parent: "hearthroom"
 ---
 
@@ -31,6 +31,7 @@ card-writing skills are: https://github.com/hearthroom/skills.
 - [`hearthroom card validate`](/manual/card/validate/) — Show the provider's pre-publish validation for the pushed card
 - [`hearthroom card view`](/manual/card/view/) — Show a community card
 - [`hearthroom card visibility`](/manual/card/visibility/) — Read or change who can access the linked card
+- [`hearthroom card withdraw`](/manual/card/withdraw/) — Withdraw a pending review submission for a card you own
 
 ## Global options
 

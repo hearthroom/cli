@@ -37,7 +37,7 @@
   {
     "slug": "card",
     "command": "hearthroom card",
-    "short": "Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit",
+    "short": "Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit, withdraw",
     "parent": "hearthroom",
     "children": [
       "card/check",
@@ -56,7 +56,8 @@
       "card/submit",
       "card/validate",
       "card/view",
-      "card/visibility"
+      "card/visibility",
+      "card/withdraw"
     ]
   },
   {
@@ -213,6 +214,12 @@
     "command": "hearthroom card visibility set",
     "short": "Change visibility without submitting for review",
     "parent": "card/visibility"
+  },
+  {
+    "slug": "card/withdraw",
+    "command": "hearthroom card withdraw",
+    "short": "Withdraw a pending review submission for a card you own",
+    "parent": "card"
   },
   {
     "slug": "completion",

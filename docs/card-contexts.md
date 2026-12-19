@@ -44,7 +44,7 @@ When a forced tool call ends without invoking the required tool, `sdk.context.ru
 | `idempotencyKey` | Same key and intent returns the same call and charges once. The SDK makes one if you omit it |
 | `onDelta`, `signal` | Streaming text (declared `stream: true` only) and `AbortSignal` stop |
 
-One call per instance runs at a time (`BUSY`); `main` and other instances run in parallel, up to a platform limit (default 16). `sdk.context.stop(callId)` stops one call, `list(id, opts)` reads that context's recorded entries (each with `status`, `charged` and `settled`; `interrupted` means the model wrote part of the reply and `charged` covers what it used, `failed` means no reply), `instances()` lists instances that already have records, and `truncate(id, afterSeq, opts)` stops the instance and keeps history up to a sequence number. No call lists declarations, presets, Lorebooks or tools. Unknown ids, disabled sources and denied calls all return the same `CONTEXT_UNAVAILABLE`.
+One call per instance runs at a time (`BUSY`); `main` and other instances run in parallel, up to a platform limit (default 16). `sdk.context.stop(callId)` stops one call, `list(id, opts)` reads that context's recorded entries (each with `status`, `charged` and `settled`; `interrupted` means the model wrote part of the reply and `charged` covers what it used, `failed` means no reply), `instances()` lists instances that already have records, `truncate(id, afterSeq, opts)` stops the instance and keeps history up to a sequence number, and `drop(id, opts)` stops it and deletes all its records so the next `run` starts empty. No call lists declarations, presets, Lorebooks or tools. Unknown ids, disabled sources and denied calls all return the same `CONTEXT_UNAVAILABLE`.
 
 ## History and who assembles it
 
@@ -55,6 +55,23 @@ A context's preset is a complete copy of the custom preset feature: the same doc
 | `append` | History grows; the platform compacts it when needed (charged at the standard rate) |
 | `none` | Every call stands alone; records are kept but not sent back |
 | `window` | Recent turns kept; older turns dropped in one large step, never summarized |
+| `{ "from": "channel", ... }` | History comes from the card's shared event stream, filtered for this context (below). Requires `assembly: "platform"`; never compacted, and a call that no longer fits is refused before spending |
+
+### Shared event stream
+
+A game with several seats (werewolf, a board game) gives each seat its own context, and every seat should follow one shared record while seeing only its part. Instead of assembling that per seat, the script writes what happens to the conversation's event stream and each seat's declaration says what it can see:
+
+```json
+{ "id": "seat", "name": "Seat", "history": { "from": "channel", "select": { "audience": ["all", "wolves"], "kinds": ["speech", "vote", "night"] }, "render": "{{speaker}}: {{text}}", "fold": { "marker": "dawn" } } }
+```
+
+- `sdk.channel.append(events, {source?})` writes one event or up to 64 in order and returns `{seq}`. An event is `{kind, audience, text, speaker?, meta?}`: `kind` matches `[A-Za-z0-9_-]{1,48}`; `audience` is 1–16 tags (`[A-Za-z0-9_-]{1,64}`, such as `all`, `wolves`, `seat_3`) fixed when written; `text` is at most 2,048 bytes; `speaker` at most 64 characters; `meta` a plain object of at most 512 bytes that only the script reads.
+- `select.audience` (1–16 tags) picks events sharing at least one tag; `select.kinds` (up to 32) narrows them by kind. `render` (required, at most 512 bytes) formats each event from `{{speaker}}`, `{{text}}` and `{{kind}}`, and must contain `{{text}}`. With `fold.marker`, an event of that kind removes the earlier events its audience covers, such as a dawn summary replacing the night's details.
+- Each `run` adds the events written since that context's previous call, followed by `vars` (an empty `{}` is left out, unless there are no new events either, in which case the turn is `{}`). Earlier turns stay byte for byte the same, so the prefix cache keeps hitting.
+- `sdk.channel.checkpoint({source?})` returns `{token}` for the current position; store it with the card's own save. Each stream keeps at most 16 checkpoints; a new one past that deletes the oldest, whose token then restores as `CONTEXT_UNAVAILABLE`, so the game continues from the save's own state without that stretch of seat memory. `sdk.channel.restore(token)` moves back to it and stops calls in flight (`BUSY` if one cannot be stopped in time; try again); `restore(null)` starts a new game; a token from another conversation is `CONTEXT_UNAVAILABLE`. Writing after a restore starts a new branch and leaves other checkpoints intact. `sdk.channel.unpin(token)` deletes a checkpoint you no longer need.
+- Content is kept only while something still reaches it: the current position, a checkpoint, or a regenerate that can still be restored. Unpinning deletes only what that checkpoint alone reached; deleting the conversation deletes everything. Rewinding or regenerating `main` moves the stream back to before that turn; an event written while `main` is still replying belongs to that turn.
+- `sdk.context.list` on a channel context lists only calls on the current timeline (after a restore or a new game, calls on another branch are not listed). A `user` entry's `content` is what the seat was sent (its new events, then `vars`); `vars` stays as the script passed it.
+- Check `sdk.capabilities().channels` first; without it every `sdk.channel` call and `sdk.context.drop` throw `NOT_SUPPORTED`. Contexts with other history values are unaffected.
 
 `assembly: "platform"` is the default: the platform assembles history and keeps the prefix cache stable for that context. `assembly: "client"` is for CLI-pushed cards that assemble their own prompt: every `run` carries `messages` (1–1,000 entries of role `user` or `assistant`, at most 1 MiB, the last a non-empty `user`). The platform still adds the preset, Lorebooks, tools and its safety text on the server (and the player's persona by default), but it does not compact; a request that does not fit is refused before spending. Cache hits then depend on your script only appending.
 

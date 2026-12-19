@@ -70,6 +70,19 @@ func TestCatalogCompletenessAndPredicates(t *testing.T) {
 	}
 }
 
+// The optional discovery argument follows the key and five locale names.
+var tagSourceEntry = regexp.MustCompile(`t\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"(?:,\s*"(?:normal|hidden|locked)")?\)`)
+
+// CI may not have a sibling hearthroom checkout.
+func TestTagSourceEntryDiscovery(t *testing.T) {
+	for _, suffix := range []string{"", `, "normal"`, `, "hidden"`, `, "locked"`} {
+		line := `t("key", "简", "繁", "English", "日本語", "한국어"` + suffix + ")"
+		if got := tagSourceEntry.FindStringSubmatch(line); len(got) != 7 || got[1] != "key" || got[6] != "한국어" {
+			t.Errorf("parse %s: got %q", line, got)
+		}
+	}
+}
+
 func TestSharedTagCatalogSourceParity(t *testing.T) {
 	candidates := []string{
 		filepath.Join("..", "..", "..", "hearthroom", "shared", "tag-catalog.ts"),
@@ -85,8 +98,7 @@ func TestSharedTagCatalogSourceParity(t *testing.T) {
 	if len(raw) == 0 {
 		t.Skip("shared/tag-catalog.ts not present in sibling checkout")
 	}
-	re := regexp.MustCompile(`t\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)`)
-	matches := re.FindAllStringSubmatch(string(raw), -1)
+	matches := tagSourceEntry.FindAllStringSubmatch(string(raw), -1)
 	if len(matches) != 52 {
 		t.Fatalf("parsed %d entries from tag-catalog.ts, want 52", len(matches))
 	}

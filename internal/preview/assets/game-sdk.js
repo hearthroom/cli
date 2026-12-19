@@ -379,6 +379,8 @@
     version: '1',
     capabilities: () => ({
       contexts: mode !== 'no-contexts' && mode !== 'missing',
+      // The preview has no player model picker; cards fall back to their own list.
+      modelPicker: false,
       saves: true,
       archive: true,
       send: true,
@@ -721,16 +723,24 @@
         return clone(zeroQuote);
       },
       async models(contextId) {
+        const chosen = contextModels.get(contextId);
         return {
-          selected: contextModels.get(contextId) ?? null,
+          selected: chosen ? chosen.model : null,
+          selectedThinkingDepth: chosen ? chosen.thinkingDepth : '',
+          selectedThinkingDepthLabel: chosen ? chosen.thinkingDepth : '',
           models: clone(fakeModels),
         };
       },
-      async setModel(contextId, modelId) {
+      async setModel(contextId, modelId, opts = {}) {
         const next = modelId ? String(modelId) : null;
-        if (next) contextModels.set(contextId, next);
+        const thinkingDepth = next && opts.thinkingDepth ? String(opts.thinkingDepth) : '';
+        if (opts.thinkingDepth && !next) throw sdkError('INVALID_ARGS', 'thinkingDepth needs a model');
+        if (next) contextModels.set(contextId, { model: next, thinkingDepth });
         else contextModels.delete(contextId);
-        return { selected: next };
+        return { selected: next, thinkingDepth, thinkingDepthLabel: thinkingDepth };
+      },
+      async pickModel() {
+        throw sdkError('NOT_SUPPORTED', 'The player model picker is not available in preview');
       },
       async run(contextId, vars, opts = {}) {
         calls.push(['context.run', contextId, opts.tool || '']);

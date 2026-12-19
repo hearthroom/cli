@@ -84,10 +84,12 @@
     }
   }
 
-  // Per-conversation save storage (enforces keyPattern, maxKeys=10, maxValueBytes=65536).
+  // Per-conversation save storage (enforces keyPattern, maxKeys=10, and 1 MiB across all keys;
+  // one key may use all of it).
   const SAVE_KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
   const SAVE_MAX_KEYS = 10;
-  const SAVE_MAX_VALUE_BYTES = 65536;
+  const SAVE_MAX_VALUE_BYTES = 1048576;
+  const SAVE_MAX_TOTAL_BYTES = 1048576;
   const persistedSaves = loadStorage('saves', {});
   function saveBucket(convId) {
     if (!persistedSaves[convId] || typeof persistedSaves[convId] !== 'object') {
@@ -496,11 +498,16 @@
         }
         const serialized = JSON.stringify(value);
         if (serialized === undefined || utf8Bytes(serialized) > SAVE_MAX_VALUE_BYTES) {
-          throw sdkError('INVALID_ARGS', 'Save value exceeds 65536 UTF-8 bytes');
+          throw sdkError('INVALID_ARGS', 'save value is too large');
         }
         const bucket = saveBucket(currentConvId);
         if (!Object.prototype.hasOwnProperty.call(bucket, key) && Object.keys(bucket).length >= SAVE_MAX_KEYS) {
           throw sdkError('LIMIT_REACHED', 'Save key limit reached (10 keys)');
+        }
+        let others = 0;
+        for (const k of Object.keys(bucket)) if (k !== key) others += utf8Bytes(JSON.stringify(bucket[k]));
+        if (others + utf8Bytes(serialized) > SAVE_MAX_TOTAL_BYTES) {
+          throw sdkError('INVALID_ARGS', 'save quota exceeded');
         }
         bucket[key] = clone(value);
         flushSaves();
@@ -511,6 +518,9 @@
         delete bucket[key];
         flushSaves();
         calls.push(['save.remove', key]);
+      },
+      limits() {
+        return { maxKeys: SAVE_MAX_KEYS, maxValueBytes: SAVE_MAX_VALUE_BYTES, maxTotalBytes: SAVE_MAX_TOTAL_BYTES };
       },
     },
     cache: {

@@ -71,7 +71,8 @@ func TestGameCheckReportsOversizedLiteralSave(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "assets"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write("assets/game.mjs", `sdk.save.set("round","`+strings.Repeat("x", 65537)+`");`)
+	// One byte over the 1 MiB value limit once the quotes are counted.
+	write("assets/game.mjs", `sdk.save.set("round","`+strings.Repeat("x", 1048575)+`");`)
 	var stdout, stderr bytes.Buffer
 	app := &App{Out: output.Printer{Out: &stdout, Err: &stderr}}
 	cmd := app.rootCommand()

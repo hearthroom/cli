@@ -65,7 +65,7 @@ authored entries in `prompts[]`.
 | `suki_cache_bust_toggleable` | Top-level (import & native) | `boolean`, `false` | Saved with the preset for future player toggle; author's mode applies during initial rollout | — |
 | `suki_when` | `prompts[]` entry (import & native) | `object`, omitted | Includes an enabled authored entry only on matching turns (see below) | — |
 
-See the [Hearthroom preset authoring reference](https://github.com/hearthroom/skills/blob/main/references/preset-authoring.md) for slot rules, material roles, reply-tool delivery, and macro behavior.
+See the [Hearthroom preset authoring reference](https://github.com/hearthroom/skills/blob/main/references/preset-authoring.md) for slot rules, material roles, card output-contract and custom-instructions handling, reply-tool delivery, and macro behavior.
 
 
 ## Conditional prompt entries
@@ -96,9 +96,11 @@ an exact lowercase catalog family name. Omit `model_families` for all families.
 An empty list matches none.
 
 A missing `suki_when` or `{}` gives an enabled entry its usual behavior.
-`preset check` rejects malformed conditions and warns about unknown keys.
-The CLI keeps the condition in both export formats and sends it with create
-and revision requests.
+`suki_when` only evaluates turn count, prior history length, model family, and
+effective reply preferences; it does not read card variables, preference notes,
+or message text. `preset check` rejects malformed conditions and warns about
+unknown keys. The CLI keeps the condition in both export formats and sends it
+with create and revision requests.
 
 To branch on the reply preferences effective on the current turn, use these
 arrays in `suki_when`.

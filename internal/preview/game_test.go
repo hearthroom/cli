@@ -187,18 +187,25 @@ const root = document.createElement('div');
 root.id = 'app';
 root.textContent = 'ready';
 sdk.stage.el().append(root);
-window.__initialHistoryCaps = sdk.history.capabilities();
-window.__historyEvents = [];
-sdk.history.onChange((ev) => window.__historyEvents.push(ev));
 import(new URL(MANIFEST.assets.mod.url, location.origin).href).then((m) => {
   window.__modGreeting = m.greeting;
 });
 `, nil)
 
-	srv, err := ListenGame(dir, 0, GameOptions{HistoryReadyMs: 40, ArchiveDelayMs: 60, SwitchResetDelayMs: 25})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The launch module can run after the SDK's initial reset on a busy runner.
+	// Observe the real SDK in the same JS task that starts its timer, before
+	// any timer callback can run, even with the shortest history delay.
+	handler := GameHandler(dir, GameOptions{HistoryReadyMs: 1, ArchiveDelayMs: 60, SwitchResetDelayMs: 25})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r)
+		if r.URL.Path == "/__hr_preview/game-sdk.js" {
+			_, _ = w.Write([]byte(`
+window.__initialHistoryCaps = window.sdk.history.capabilities();
+window.__historyEvents = [];
+window.sdk.history.onChange((ev) => window.__historyEvents.push(ev));
+`))
+		}
+	}))
 	defer srv.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -208,7 +215,7 @@ import(new URL(MANIFEST.assets.mod.url, location.origin).href).then((m) => {
 	tabCtx, cancelTab := chromedp.NewContext(allocCtx)
 	defer cancelTab()
 
-	if err := chromedp.Do(tabCtx, chromedp.Navigate(srv.Origin+"/")); err != nil {
+	if err := chromedp.Do(tabCtx, chromedp.Navigate(srv.URL+"/")); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitFor(tabCtx, `window.__modGreeting === "hello-from-local-gh" && window.__hrGamePreview.getFacts().historyAvailable === true`, 10*time.Second); err != nil {
@@ -241,7 +248,7 @@ import(new URL(MANIFEST.assets.mod.url, location.origin).href).then((m) => {
 	script := `(async () => {
   const sdk = window.sdk;
   const initCaps = window.__initialHistoryCaps;
-  const initResets = window.__historyEvents.length;
+  const initResets = window.__historyEvents.filter(ev => ev.kind === 'reset' && ev.revision != null).length;
 
   // 1. archive.save switches conversation, closes stage before conversation:switch, emits two resets
   const order = [];

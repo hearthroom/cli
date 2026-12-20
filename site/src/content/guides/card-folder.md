@@ -456,7 +456,7 @@ the most recently bound book for a missing named source.
 | `model.family` | An existing public catalog family; omitted uses the player's current model |
 | `input` | A bounded object JSON Schema; default maximum 16 KiB, configurable up to 64 KiB |
 | `contextBudget` | Input/output context budget in tokens; default 64000 |
-| `maxOutputTokens` | Output allowance; omitted means the model's own output limit, as in `main`; when set, it must fit in the context budget with the fixed material |
+| `maxOutputTokens` | Output allowance; omitted means the same limit as a `main` reply (the model's own, up to 32,000); when set, it must fit in the context budget with the fixed material |
 | `thinking` | `default` (omitted) keeps the model's own setting; `off` runs without thinking on models that can turn it off, and models that decide for themselves keep theirs |
 | `voice` | `dialogue` (default when omitted) injects the platform spoken-line guide (table talk, quips, NPC replies, judge verdicts; applies only to spoken fields and leaves JSON/tool arguments intact); `narrative` uses `main`'s default prose writing guide; `none` injects no platform voice guide (pure compute/JSON). Optional `{{voiceSlot}}` in the preset controls placement (empty when `none`); skipped when the preset includes `{{writingStyleSlot}}` |
 | `maxChargePerCall` | Optional admission-estimate ceiling in credits; not a guarantee of the final usage charge |

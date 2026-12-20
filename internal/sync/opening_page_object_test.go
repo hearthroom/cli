@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -253,6 +254,48 @@ func TestTrialLargeOpeningPageUsesRawUpload(t *testing.T) {
 	}
 	if len(s.writes("/opening-page")) != 0 || s.page != page {
 		t.Fatalf("unchanged trial push uploaded the page again")
+	}
+}
+
+func TestTrialOpeningPageFailureLeavesUnsentPicturesPending(t *testing.T) {
+	withOpeningPageMax(t, 4<<20)
+	for _, cover := range []string{"", "https://cdn.test/cover.png"} {
+		s := &assetServer{rawStatus: http.StatusBadRequest}
+		srv := httptest.NewServer(s.handler(t))
+		defer srv.Close()
+		f := pageFolder(t, strings.Repeat("y", openingPageInlineMax+1))
+		f.Manifest.Media.Background = cover
+		if err := f.Save(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Push(t.Context(), pushClient(srv), f, PushOptions{SkipMedia: true}); err == nil {
+			t.Fatal("expected the page upload to fail")
+		}
+		if len(s.writes("/opening-page")) != 1 || len(s.writes("/document")) != 0 {
+			t.Fatalf("unexpected writes before failure: %v", paths(s.writes("")))
+		}
+		reloaded, err := card.Load(f.Dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved := reloaded.State.LocalHashes[card.SectionCard] != ""; saved != (cover == "") {
+			t.Errorf("cover %q: card digest recorded=%v before picture update", cover, saved)
+		}
+		s.rawStatus = 0
+		s.reset()
+		if _, err := Push(t.Context(), pushClient(srv), reloaded, PushOptions{SkipMedia: true}); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"PUT /open/v1/trial-cards/" + reloaded.State.TrialKey, "PUT /open/v1/role/r1/opening-page"}
+		if cover != "" {
+			want = append(want, "POST /open/v1/role/r1/document")
+		}
+		if got := paths(s.writes("")); !slices.Equal(got, want) {
+			t.Fatalf("cover %q: retry writes %v, want %v", cover, got, want)
+		}
+		if reloaded.State.LocalHashes[card.SectionCard] == "" {
+			t.Fatalf("cover %q: card digest missing after retry", cover)
+		}
 	}
 }
 

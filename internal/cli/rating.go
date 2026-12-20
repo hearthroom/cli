@@ -22,7 +22,6 @@ import (
 	"github.com/hearthroom/cli/internal/auth"
 	"github.com/hearthroom/cli/internal/card"
 	"github.com/hearthroom/cli/internal/output"
-	"github.com/hearthroom/cli/internal/sync"
 	"github.com/hearthroom/cli/internal/tagcatalog"
 )
 
@@ -618,19 +617,9 @@ func submissionUpdate(major bool, note string) (string, string, error) {
 	return "major", note, nil
 }
 
-// unpushedSections lists the sections that changed since the last push.
+// Submission uses the last pushed version, so the local warning is best-effort.
 func unpushedSections(f *card.Folder) []string {
-	p, err := f.Build(sync.StoredURLs(f))
-	if err != nil {
-		return nil
-	}
-	digests := p.Digests()
-	var changed []string
-	for _, s := range card.Sections {
-		if _, ok := digests[s]; ok && f.State.LocalHashes[s] != sync.OwnedDigest(f, digests, s) {
-			changed = append(changed, s)
-		}
-	}
+	changed, _ := changedSections(f)
 	return changed
 }
 

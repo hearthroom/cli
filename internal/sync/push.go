@@ -598,8 +598,15 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	if previousRole != tr.RoleID {
 		delete(f.State.LocalHashes, openingPageHashKey)
 	}
+	// The trial PUT ignores image fields. Keep the card pending until its
+	// separate document write succeeds, even if an opening page fails first.
+	images := trialImageFields(p.Card)
+	mediaDigest := card.Digest(images)
+	writeImages := len(images) > 0 && (opts.Force || f.State.LocalHashes["media"] != mediaDigest)
 	for s, d := range digests {
-		if s != card.SectionAuthorAsset {
+		if s == card.SectionCard && writeImages {
+			delete(f.State.LocalHashes, s)
+		} else if s != card.SectionAuthorAsset {
 			f.State.LocalHashes[s] = d
 		}
 	}
@@ -634,20 +641,12 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			f.State.Lorebooks[key] = card.LorebookSync{ID: book.WorldbookID, Digest: card.Digest(p.Worldbooks[key])}
 		}
 	}
-	// The trial contract ignores image fields; the trial role is still an
-	// owned private card, so its images go through the document route.
-	images := map[string]any{}
-	for _, k := range []string{"roleAvatar", "roleBackground", "roleBackgroundLandscape", "roleShareImage"} {
-		if v, ok := p.Card[k]; ok {
-			images[k] = v
-		}
-	}
-	mediaDigest := card.Digest(images)
-	if len(images) > 0 && (opts.Force || f.State.LocalHashes["media"] != mediaDigest) {
+	if writeImages {
 		if err := c.OpenPost(ctx, "/role/"+tr.RoleID+"/document", map[string]any{"fields": images}, nil); err != nil {
 			_ = f.SaveState()
 			return nil, fmt.Errorf("set card media: %w", err)
 		}
+		f.State.LocalHashes[card.SectionCard] = digests[card.SectionCard]
 		f.State.LocalHashes["media"] = mediaDigest
 		tr.Changed = append(tr.Changed, "media")
 	}

@@ -101,7 +101,7 @@ A declaration's `model.family` restricts the context to one public model family.
 
 | Field | Meaning |
 | --- | --- |
-| `expectedCharge` | Estimated reply charge in whole credits using the projected input and configured output budget at uncached rates. Use it to display “Estimated cost: N credits” |
+| `expectedCharge` | Estimated reply charge in whole credits, made the way a `main` turn is estimated: the projected input with a small margin and the model's usual long reply length within the output limit. Use it to display “Estimated cost: N credits” |
 | `maxCharge` | Admission estimate, `requestMaxCharge` + `compactionMaxCharge`. Use it for batch funding |
 | `generatedAt`, `expiresAt` | A quote lasts at least 60 seconds. Admission recalculates the estimate |
 

@@ -636,15 +636,15 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	}
 	// The trial contract ignores image fields; the trial role is still an
 	// owned private card, so its images go through the document route.
-	images := map[string]any{}
-	for _, k := range []string{"roleAvatar", "roleBackground", "roleBackgroundLandscape", "roleShareImage"} {
-		if v, ok := p.Card[k]; ok {
-			images[k] = v
-		}
-	}
+	images := trialImageFields(p.Card)
 	mediaDigest := card.Digest(images)
 	if len(images) > 0 && (opts.Force || f.State.LocalHashes["media"] != mediaDigest) {
 		if err := c.OpenPost(ctx, "/role/"+tr.RoleID+"/document", map[string]any{"fields": images}, nil); err != nil {
+			// The card digest includes images the trial PUT ignored. On the first
+			// failure there is no previous media digest to reveal the pending change.
+			if f.State.LocalHashes["media"] == "" {
+				delete(f.State.LocalHashes, card.SectionCard)
+			}
 			_ = f.SaveState()
 			return nil, fmt.Errorf("set card media: %w", err)
 		}

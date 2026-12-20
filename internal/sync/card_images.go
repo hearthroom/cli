@@ -37,8 +37,19 @@ func (s cardImageSlot) localPath(dir string) (string, error) {
 	return filepath.Join(dir, filepath.FromSlash(clean)), nil
 }
 
+// Trial cards apply these fields separately from the main document.
+func trialImageFields(fields map[string]any) map[string]any {
+	images := map[string]any{}
+	for _, k := range []string{"roleAvatar", "roleBackground", "roleBackgroundLandscape", "roleShareImage"} {
+		if v, ok := fields[k]; ok {
+			images[k] = v
+		}
+	}
+	return images
+}
+
 // ApplySavedCardImages replays push's card-only overrides after text rewriting.
-// It returns false when a local picture is new, unreadable or has changed.
+// It returns false if pictures have changed or still need to be applied.
 func ApplySavedCardImages(f *card.Folder, fields map[string]any) bool {
 	for _, slot := range cardImageSlots(f) {
 		local, err := slot.localPath(f.Dir)
@@ -64,6 +75,11 @@ func ApplySavedCardImages(f *card.Folder, fields map[string]any) bool {
 		if slot.field == "roleBackground" {
 			fields["roleAvatar"] = saved.URL
 		}
+	}
+	// Older folders may not track a separate media digest.
+	if last := f.State.LocalHashes["media"]; f.State.Target == "trial" && last != "" {
+		images := trialImageFields(fields)
+		return len(images) == 0 || last == card.Digest(images)
 	}
 	return true
 }

@@ -613,6 +613,25 @@ func (a *App) cardList() *cobra.Command {
 	return c
 }
 
+func changedSections(f *card.Folder) ([]string, error) {
+	p, err := f.Build(sync.StoredURLs(f))
+	if err != nil {
+		return nil, err
+	}
+	imagesMatch := sync.ApplySavedCardImages(f, p.Card)
+	digests := p.Digests()
+	changed := []string{}
+	for _, s := range card.Sections {
+		if _, ok := digests[s]; !ok {
+			continue
+		}
+		if (s == card.SectionCard && !imagesMatch) || f.State.LocalHashes[s] != sync.OwnedDigest(f, digests, s) {
+			changed = append(changed, s)
+		}
+	}
+	return changed, nil
+}
+
 func (a *App) cardStatus() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status [dir]",
@@ -623,16 +642,9 @@ func (a *App) cardStatus() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			p, err := f.Build(sync.StoredURLs(f))
+			changed, err := changedSections(f)
 			if err != nil {
 				return err
-			}
-			digests := p.Digests()
-			changed := []string{}
-			for _, s := range card.Sections {
-				if _, ok := digests[s]; ok && f.State.LocalHashes[s] != sync.OwnedDigest(f, digests, s) {
-					changed = append(changed, s)
-				}
 			}
 			present, missing := f.AssetRefs()
 			if a.Out.JSON {

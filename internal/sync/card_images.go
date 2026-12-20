@@ -11,16 +11,68 @@ import (
 	"github.com/hearthroom/cli/internal/media"
 )
 
+type cardImageSlot struct{ field, path string }
+
+func cardImageSlots(f *card.Folder) []cardImageSlot {
+	portrait := f.Manifest.Media.Background
+	if portrait == "" {
+		portrait = f.Manifest.Media.Portrait
+	}
+	return []cardImageSlot{
+		{"roleBackground", portrait},
+		{"roleBackgroundLandscape", f.Manifest.Media.BackgroundLandscape},
+		{"roleShareImage", f.Manifest.Media.Share},
+	}
+}
+
+// Remote URLs and empty slots are handled directly by Folder.Build.
+func (s cardImageSlot) localPath(dir string) (string, error) {
+	if !strings.HasPrefix(s.path, "assets/") {
+		return "", nil
+	}
+	clean := filepath.ToSlash(filepath.Clean(s.path))
+	if !strings.HasPrefix(clean, "assets/") {
+		return "", fmt.Errorf("card image %s must stay inside assets/", s.path)
+	}
+	return filepath.Join(dir, filepath.FromSlash(clean)), nil
+}
+
+// ApplySavedCardImages replays push's card-only overrides after text rewriting.
+// It returns false when a local picture is new, unreadable or has changed.
+func ApplySavedCardImages(f *card.Folder, fields map[string]any) bool {
+	for _, slot := range cardImageSlots(f) {
+		local, err := slot.localPath(f.Dir)
+		if err != nil {
+			return false
+		}
+		if local == "" {
+			continue
+		}
+		saved := f.State.CardImages[slot.field]
+		if saved.URL != "" && f.State.CardImagesRoleID != f.State.RoleID {
+			return false
+		}
+		if saved.URL == "" {
+			// Older folders and --skip-media can use a library copy.
+			saved = f.State.Assets[slot.path]
+		}
+		digest, err := card.FileDigest(local)
+		if err != nil || saved.URL == "" || digest != saved.SHA256 {
+			return false
+		}
+		fields[slot.field] = saved.URL
+		if slot.field == "roleBackground" {
+			fields["roleAvatar"] = saved.URL
+		}
+	}
+	return true
+}
+
 // Card slot URLs are separate from text-path rewriting. A file used in both
 // places deliberately has a card copy and a named personal-library copy.
 func syncCardImages(ctx context.Context, c *api.Client, f *card.Folder, roleID string, opts PushOptions) (map[string]string, []media.Outcome, error) {
 	out := map[string]string{}
 	var outcomes []media.Outcome
-	portrait := f.Manifest.Media.Background
-	if portrait == "" {
-		portrait = f.Manifest.Media.Portrait
-	}
-	slots := []struct{ field, path string }{{"roleBackground", portrait}, {"roleBackgroundLandscape", f.Manifest.Media.BackgroundLandscape}, {"roleShareImage", f.Manifest.Media.Share}}
 	if f.State.CardImagesRoleID != roleID || !c.MatchesAPI(f.State.API) {
 		f.State.CardImages = map[string]card.Asset{}
 	}
@@ -28,13 +80,13 @@ func syncCardImages(ctx context.Context, c *api.Client, f *card.Folder, roleID s
 		f.State.CardImages = map[string]card.Asset{}
 	}
 	byDigest := map[string]card.Asset{}
-	for _, slot := range slots {
-		if !strings.HasPrefix(slot.path, "assets/") {
-			continue
+	for _, slot := range cardImageSlots(f) {
+		local, err := slot.localPath(f.Dir)
+		if err != nil {
+			return nil, nil, err
 		}
-		clean := filepath.ToSlash(filepath.Clean(slot.path))
-		if !strings.HasPrefix(clean, "assets/") {
-			return nil, nil, fmt.Errorf("card image %s must stay inside assets/", slot.path)
+		if local == "" {
+			continue
 		}
 		if opts.SkipMedia {
 			saved := f.State.CardImages[slot.field]
@@ -47,7 +99,6 @@ func syncCardImages(ctx context.Context, c *api.Client, f *card.Folder, roleID s
 			}
 			continue
 		}
-		local := filepath.Join(f.Dir, filepath.FromSlash(clean))
 		digest, err := card.FileDigest(local)
 		if err != nil {
 			return nil, nil, err

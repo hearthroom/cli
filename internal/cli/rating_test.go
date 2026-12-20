@@ -187,6 +187,83 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
+func TestSubmitAndStatusCompareSavedCardImages(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	srv := (&ratingSite{}).server(t)
+	dir := ratingFolder(t, card.State{Target: "owned", RoleID: "role-1", API: srv.URL})
+	f, err := card.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const cover = "assets/cover.png"
+	const libraryURL = "https://cdn.test/library/cover.png"
+	const cardURL = "https://cdn.test/card-media/role-1/cover.png"
+	path := filepath.Join(dir, cover)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, path, "cover")
+	sum, err := card.FileDigest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Manifest.Media.Portrait = cover
+	f.Manifest.Media.BackgroundLandscape = cover
+	f.Manifest.Media.Share = cover
+	f.Definition = "A captain. See assets/cover.png"
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	// A single file can have separate URLs for inline text and the card itself.
+	f.State.Assets = map[string]card.Asset{cover: {URL: libraryURL, SHA256: sum}}
+	f.State.CardImagesRoleID = f.State.RoleID
+	image := card.Asset{URL: cardURL, SHA256: sum}
+	f.State.CardImages = map[string]card.Asset{
+		"roleBackground": image, "roleBackgroundLandscape": image, "roleShareImage": image,
+	}
+	p, err := f.Build(map[string]string{cover: libraryURL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Card["roleBackground"], p.Card["roleAvatar"] = cardURL, cardURL
+	p.Card["roleBackgroundLandscape"], p.Card["roleShareImage"] = cardURL, cardURL
+	f.State.LocalHashes = p.Digests()
+	if err := f.SaveState(); err != nil {
+		t.Fatal(err)
+	}
+	if err := card.WriteRating(dir, &card.Rating{Answers: card.RatingAnswers{Version: 1, Other: "other.none"}, Rating: "G"}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(wantChanged bool) {
+		t.Helper()
+		out, stderr, err := runCLI(t, "card", "submit", dir, "--fandom", "Original", "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg)
+		if err != nil || strings.Contains(out+stderr, "Not pushed yet: card") != wantChanged {
+			t.Errorf("submit changed=%v: %v, %s%s", wantChanged, err, out, stderr)
+		}
+		out, stderr, err = runCLI(t, "card", "status", dir, "--config-dir", cfg)
+		if err != nil || strings.Contains(out+stderr, "Changed since last push: card") != wantChanged {
+			t.Errorf("status changed=%v: %v, %s%s", wantChanged, err, out, stderr)
+		}
+	}
+	check(false)
+	writeFile(t, path, "other")
+	check(true)
+	writeFile(t, path, "cover")
+	// An explicit local background still supplies both fields on push.
+	f.Manifest.Media.Background = cover
+	f.Manifest.Media.Portrait = "https://cdn.test/old.png"
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	f.Manifest.Name = "Renamed"
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+}
+
 func TestRateAnswersWritesRatingFile(t *testing.T) {
 	cfg := authTestEnv(t)
 	site := &ratingSite{}

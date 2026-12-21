@@ -28,6 +28,13 @@ Do not gate play with a pre-turn credit-cap confirmation dialog: let `run` execu
 
 For a main turn sent with `sdk.message.send`, the Promise resolves on acceptance. Read `message:done` for the terminal result. For a tool turn on an unavailable lane, `message:done` adds `reasonCode: "service_unavailable"` to the existing tool result. `sdk.context.run` reports the same condition in its terminal `reason`. See [Card tools](card-tools.md).
 
+A context call ends and is billed the way a main turn on the same model is:
+
+- A clean finish with thinking but no answer ends `interrupted`. A reply the output limit cuts off before any visible text is free.
+- A model that ignores the forced tool (no call, several calls, a tool that was not offered, or an empty reply) is charged for what it used. The result says `reasonCode: "forced_tool_missing"` when no valid call came back. Only a call the platform sent to a line already measured without tool support is free.
+- A stop after visible output bills the input sent and the output so far. A call that ends at its output limit bills any reported output above that limit at the limit. A failure whose usage report is cut short bills what streamed, by the platform's count.
+- A call that produces nothing for 2 minutes, before its first content or between two pieces, is stopped.
+
 When a context tool reply with partial prose reaches its output limit, the SDK returns `status: "interrupted"`, `toolCall: null`, `reason: "interrupted"`, and `reasonCode: "output_limit"` together. Replay and the assistant entry carry the same reason fields. If `text` contains a partial reply, the card can display it without applying a tool-driven state change. The script decides whether later steps can run with that text. The batch stays eligible for later calls within its remaining budget until it is closed or expires. Closing releases the unused reserve.
 
 When a forced tool call ends without invoking the required tool, `sdk.context.run` resolves with `status: "failed"`, `toolCall: null`, `reason: "missing"` (no call, plain prose, or a different tool) or `"multiple_calls"` (multiple tool calls), `reasonCode: "forced_tool_missing"`, and `charged: 0`. Replay and the assistant entry carry the same reason fields so the card can branch on `reasonCode === "forced_tool_missing"` to retry or switch models.
@@ -106,10 +113,13 @@ A declaration's `model.family` restricts the context to one public model family.
 | `expectedCharge` | Estimated reply charge in whole credits using the projected input and configured output budget at uncached rates. Use it to display “Estimated cost: N credits” |
 | `maxCharge` | Admission estimate, `requestMaxCharge` + `compactionMaxCharge`. Use it for batch funding |
 | `generatedAt`, `expiresAt` | A quote lasts at least 60 seconds. Admission recalculates the estimate |
+| `warnings` | Settings that will not apply as asked, each `{code, field, requested, applied, reason}`. `thinking_depth_unsupported` means the saved thinking depth is not offered by this model and the call runs at the model's default |
 
 `compactionMaxCharge` is zero when the projected history and request leave no paid compaction to reserve. If paid compaction is possible, its allowance is part of `maxCharge`. Local assembly quotes without messages use the declared context budget for the displayed estimate. The final charge follows actual usage, including any compaction that ran. `run` re-estimates before spending and returns `CHARGE_LIMIT` if the estimate exceeds the declaration's `maxChargePerCall`. The platform does not force a confirmation. Draw your own dialog from the quote, ask once for several calls, or call without asking; the page, not the script, reads the click gesture.
 
-For several calls under one approval, add their `maxCharge` values to fund the batch.
+Prices are the main chat's for the same model and time. Where a model has an off-peak price, the quote and the call use the price of the moment the call is admitted, and the call keeps it until it settles. Lorebook entries a context recalls share one allowance, the same as a main turn's, measured against the context budget.
+
+For several calls under one approval, add their `maxCharge` values to fund the batch. Each quote prices one context; a card with several contexts adds them up itself.
 
 ```js
 const batch = await sdk.batch.open({maxCharge: 120});

@@ -11,60 +11,23 @@ import (
 	"github.com/hearthroom/cli/internal/output"
 )
 
-func (a *App) reviewNew() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "new",
-		Short: "Review first submissions with a signed-in reviewer account",
-		Long: "Review first submissions as a signed-in reviewer. Claim a submission to read it, " +
-			"then use its generation to approve, reject, or send it to the manual review queue.",
-	}
-	queue := &cobra.Command{
-		Use:   "queue",
-		Short: "List new cards awaiting review",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.reviewNewCall(cmd, http.MethodGet, "/review/queue?tab=new&lane=new", nil)
-		},
-	}
-	show := &cobra.Command{
-		Use:   "show <submissionId>",
-		Short: "Read a claimed new card submission",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.reviewNewCall(cmd, http.MethodGet, newCardReviewPath(args[0], "detail")+"?lane=new", nil)
-		},
-	}
-	claim := &cobra.Command{
-		Use:   "claim <submissionId>",
-		Short: "Claim a new card submission and return its generation",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.reviewNewCall(cmd, http.MethodPost, newCardReviewPath(args[0], "claim")+"?lane=new", nil)
-		},
-	}
-	cmd.AddCommand(queue, show, claim, a.reviewNewDecision("approve"), a.reviewNewDecision("reject"), a.reviewNewHandover())
-	return cmd
-}
-
-func newCardReviewPath(id, action string) string {
+func reviewerSubmissionPath(id, action string) string {
 	return "/review/" + url.PathEscape(id) + "/" + action
 }
 
-func (a *App) reviewNewDecision(verdict string) *cobra.Command {
+func (a *App) reviewerDecision(verdict string, category reviewCategory, laneQuery string) *cobra.Command {
+	subject := category.subject
 	var generation, note, notGame string
 	var reasons []string
 	cmd := &cobra.Command{
 		Use:   verdict + " <submissionId>",
-		Short: verdict + " the claimed new card",
+		Short: verdict + " the claimed " + subject,
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(generation) == "" {
 				return output.Exitf(2, "--generation is required")
 			}
 			body := map[string]any{"verdict": verdict, "generation": generation}
-			if len(reasons) > 0 {
-				body["reasons"] = reasons
-			}
 			if note != "" {
 				body["note"] = note
 			}
@@ -74,19 +37,58 @@ func (a *App) reviewNewDecision(verdict string) *cobra.Command {
 				}
 				body["gameSkipReason"] = notGame
 			}
-			return a.reviewNewCall(cmd, http.MethodPost, newCardReviewPath(args[0], "stamp")+"?lane=new", body)
+			if laneQuery == "" {
+				if err := a.RequireAuth(); err != nil {
+					return err
+				}
+				var detail reviewSelection
+				if err := a.Client().SiteDo(cmd.Context(), http.MethodGet, reviewerSubmissionPath(args[0], "detail"), nil, &detail); err != nil {
+					return withErrorField(err)
+				}
+				// A recorded approval can still be waiting for publication.
+				// Finished details omit the active manual handover.
+				retryingManualApproval := category.tab == "manual" && verdict == "approve" &&
+					detail.Submission.StampedByMe && (detail.Submission.Decided || detail.Submission.Status == "approved")
+				if !retryingManualApproval {
+					if err := detail.checkCategory(category.tab); err != nil {
+						return err
+					}
+				}
+				// Reopened reviews use the original decision route. Ordinary
+				// decisions identify the CLI's human decision, as the web does.
+				if detail.Submission.Reopen {
+					if verdict == "reject" && strings.TrimSpace(note) == "" {
+						return output.Exitf(2, "--note is required to reject a reopened review")
+					}
+				} else {
+					if verdict == "reject" && len(reasons) == 0 {
+						return output.Exitf(2, "--reason is required")
+					}
+					body["finalSource"] = "human_no_ai"
+					if len(reasons) > 0 {
+						body["reasons"] = reasons
+					}
+				}
+			} else if len(reasons) > 0 {
+				body["reasons"] = reasons
+			}
+			return a.reviewerCall(cmd, http.MethodPost, reviewerSubmissionPath(args[0], "stamp")+laneQuery, body)
 		},
 	}
 	cmd.Flags().StringVar(&generation, "generation", "", "generation returned by claim")
 	_ = cmd.MarkFlagRequired("generation")
 	if verdict == "reject" {
-		cmd.Short = "Reject the claimed new card"
+		cmd.Short = "Reject the claimed " + subject
 		cmd.Flags().StringArrayVar(&reasons, "reason", nil, "rejection reason code (repeatable)")
-		_ = cmd.MarkFlagRequired("reason")
+		if laneQuery != "" {
+			_ = cmd.MarkFlagRequired("reason")
+		} else {
+			cmd.Long = "Reject the claimed " + subject + " with at least one --reason. For a reopened review, supply --note as the explanation."
+		}
 		cmd.Flags().StringVar(&note, "note", "", "explanation visible to the author")
 	} else {
-		cmd.Short = "Approve the claimed new card"
-		cmd.Long = "Approve the claimed new card. If the author submitted the card as a game, approving also lists the card in Games; " +
+		cmd.Short = "Approve the claimed " + subject
+		cmd.Long = "Approve the claimed " + subject + ". If the author submitted the card as a game, approving also lists the card in Games; " +
 			"use --not-game to publish the card without listing it."
 		cmd.Flags().StringVar(&notGame, "not-game", "", "publish the card but leave it out of Games; the reason is shown to the author")
 	}
@@ -104,7 +106,7 @@ func (a *App) reviewNewHandover() *cobra.Command {
 				return output.Exitf(2, "--generation and --reason are required")
 			}
 			body := map[string]any{"generation": generation, "reason": reason}
-			return a.reviewNewCall(cmd, http.MethodPost, newCardReviewPath(args[0], "transfer-to-manual"), body)
+			return a.reviewerCall(cmd, http.MethodPost, reviewerSubmissionPath(args[0], "transfer-to-manual"), body)
 		},
 	}
 	cmd.Flags().StringVar(&generation, "generation", "", "generation returned by claim")
@@ -114,7 +116,7 @@ func (a *App) reviewNewHandover() *cobra.Command {
 	return cmd
 }
 
-func (a *App) reviewNewCall(cmd *cobra.Command, method, path string, body any) error {
+func (a *App) reviewerCall(cmd *cobra.Command, method, path string, body any) error {
 	if err := a.RequireAuth(); err != nil {
 		return err
 	}

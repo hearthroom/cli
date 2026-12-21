@@ -7,16 +7,16 @@ parent: "review"
 
 # hearthroom review new
 
-Review first submissions as a signed-in reviewer. Claim a submission to read it, then use its generation to approve, reject, or send it to the manual review queue.
+Review first submissions with a signed-in reviewer account. Apply the new-card review standards. For a resubmission, check the previous rejection reasons. Claim a submission, review it, then use the returned generation to approve or reject it. Use handover to send it to the manual review queue.
 
 ## Commands
 
 - [`hearthroom review new approve`](/manual/review/new/approve/) — Approve the claimed new card
-- [`hearthroom review new claim`](/manual/review/new/claim/) — Claim a new card submission and return its generation
+- [`hearthroom review new claim`](/manual/review/new/claim/) — Claim a new card and return its generation
 - [`hearthroom review new handover`](/manual/review/new/handover/) — Send a claimed new card to manual review
-- [`hearthroom review new queue`](/manual/review/new/queue/) — List new cards awaiting review
+- [`hearthroom review new queue`](/manual/review/new/queue/) — List pending submissions in the new review queue
 - [`hearthroom review new reject`](/manual/review/new/reject/) — Reject the claimed new card
-- [`hearthroom review new show`](/manual/review/new/show/) — Read a claimed new card submission
+- [`hearthroom review new show`](/manual/review/new/show/) — Read a claimed new card
 
 ## Global options
 

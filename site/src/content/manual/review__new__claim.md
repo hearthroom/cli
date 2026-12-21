@@ -1,13 +1,13 @@
 ---
 slug: "review/new/claim"
 command: "hearthroom review new claim"
-short: "Claim a new card submission and return its generation"
+short: "Claim a new card and return its generation"
 parent: "review/new"
 ---
 
 # hearthroom review new claim
 
-Claim a new card submission and return its generation
+Claim a new card and return its generation
 
 ## Usage
 

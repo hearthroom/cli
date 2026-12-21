@@ -19,7 +19,7 @@ func TestNewCardReviewUsesSignedInReviewerEndpoints(t *testing.T) {
 		query map[string][]string
 		body  map[string]any
 	}{
-		{[]string{"queue"}, "/v1/review/queue", map[string][]string{"tab": {"new"}, "lane": {"new"}}, nil},
+		{[]string{"queue"}, "/v1/review/queue", map[string][]string{"tab": {"new"}}, nil},
 		{[]string{"claim", id}, "/v1/review/" + id + "/claim", map[string][]string{"lane": {"new"}}, nil},
 		{[]string{"show", id}, "/v1/review/" + id + "/detail", map[string][]string{"lane": {"new"}}, nil},
 		{[]string{"approve", id, "--generation", "claim-1"}, "/v1/review/" + id + "/stamp", map[string][]string{"lane": {"new"}}, map[string]any{"generation": "claim-1", "verdict": "approve"}},

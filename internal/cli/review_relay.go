@@ -41,7 +41,7 @@ func (a *App) reviewRelayAction(action string) *cobra.Command {
 				if at {
 					q.Set("commit", commit)
 				}
-				return a.reviewNewCall(cmd, http.MethodGet, path+"?"+q.Encode(), nil)
+				return a.reviewerCall(cmd, http.MethodGet, path+"?"+q.Encode(), nil)
 			}
 			if strings.TrimSpace(reason) == "" || generation == "" {
 				return output.Exitf(2, "specify --reason and --generation from review relay show")
@@ -50,7 +50,7 @@ func (a *App) reviewRelayAction(action string) *cobra.Command {
 			if at {
 				body["commit"] = commit
 			}
-			return a.reviewNewCall(cmd, http.MethodPost, path, body)
+			return a.reviewerCall(cmd, http.MethodPost, path, body)
 		},
 	}
 	if action != "show" {

@@ -1,13 +1,13 @@
 ---
 slug: "review/new/queue"
 command: "hearthroom review new queue"
-short: "List new cards awaiting review"
+short: "List pending submissions in the new review queue"
 parent: "review/new"
 ---
 
 # hearthroom review new queue
 
-List new cards awaiting review
+List pending submissions in the new review queue
 
 ## Usage
 

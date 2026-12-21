@@ -36,16 +36,20 @@ func (a *App) reviewCommand() *cobra.Command {
 		Long: `Staff tools for card review submissions: list the queue, read a submission
 and the evidence around it, and record an advisory suggestion or flags for one.
 Suggestions do not decide a review. The server decides which accounts may use
-each command. Use review new for decisions with a signed-in reviewer account.
+each command. Signed-in reviewers use review new, review updates, review manual,
+or review entries to decide submissions in the corresponding queue.
 
 Evidence: originality (overlap with other authors' cards), author (the author's
 history and pace), author-cards (the author's other cards), card (a card's live
 version) and author-note (your own notes on the author).
 
-Every command prints the server's JSON response.`,
+Every command prints JSON.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
-		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewNew(), a.reviewRelay())
+		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay())
+	for _, category := range reviewerCategories {
+		c.AddCommand(a.reviewerCategory(category))
+	}
 	return c
 }
 

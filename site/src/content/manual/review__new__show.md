@@ -1,13 +1,13 @@
 ---
 slug: "review/new/show"
 command: "hearthroom review new show"
-short: "Read a claimed new card submission"
+short: "Read a claimed new card"
 parent: "review/new"
 ---
 
 # hearthroom review new show
 
-Read a claimed new card submission
+Read a claimed new card. Apply the new-card review standards. For a resubmission, check the previous rejection reasons. Includes the submission type and the previous rejection, when available.
 
 ## Usage
 

@@ -42,7 +42,7 @@ func (a *App) reviewCardRemoval(action string) *cobra.Command {
 				return output.Exitf(2, "--operation-id must be a UUID")
 			}
 			body["operationId"] = op
-			return a.reviewNewCall(cmd, http.MethodPost, "/review/cards/"+args[0]+"/"+action, body)
+			return a.reviewerCall(cmd, http.MethodPost, "/review/cards/"+args[0]+"/"+action, body)
 		},
 	}
 	cmd.Flags().StringVar(&operationID, "operation-id", "", "stable UUID to reuse when retrying this request")
@@ -69,7 +69,7 @@ func (a *App) reviewDeletedCards() *cobra.Command {
 				}
 				path += "?" + url.Values{"after": {after}}.Encode()
 			}
-			return a.reviewNewCall(cmd, http.MethodGet, path, nil)
+			return a.reviewerCall(cmd, http.MethodGet, path, nil)
 		},
 	}
 	list.Flags().StringVar(&after, "after", "", "next card number returned by the previous page")

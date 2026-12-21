@@ -657,6 +657,8 @@
       "review/author-cards",
       "review/author-note",
       "review/card",
+      "review/entries",
+      "review/manual",
       "review/new",
       "review/originality",
       "review/queue",
@@ -664,7 +666,8 @@
       "review/report",
       "review/show",
       "review/suggest",
-      "review/tag"
+      "review/tag",
+      "review/updates"
     ]
   },
   {
@@ -724,6 +727,92 @@
     "parent": "review/card"
   },
   {
+    "slug": "review/entries",
+    "command": "hearthroom review entries",
+    "short": "Review contest and event submissions",
+    "parent": "review",
+    "children": [
+      "review/entries/approve",
+      "review/entries/claim",
+      "review/entries/queue",
+      "review/entries/reject",
+      "review/entries/show"
+    ]
+  },
+  {
+    "slug": "review/entries/approve",
+    "command": "hearthroom review entries approve",
+    "short": "Approve the claimed event submission",
+    "parent": "review/entries"
+  },
+  {
+    "slug": "review/entries/claim",
+    "command": "hearthroom review entries claim",
+    "short": "Claim a event submission and return its generation",
+    "parent": "review/entries"
+  },
+  {
+    "slug": "review/entries/queue",
+    "command": "hearthroom review entries queue",
+    "short": "List pending submissions in the entries review queue",
+    "parent": "review/entries"
+  },
+  {
+    "slug": "review/entries/reject",
+    "command": "hearthroom review entries reject",
+    "short": "Reject the claimed event submission",
+    "parent": "review/entries"
+  },
+  {
+    "slug": "review/entries/show",
+    "command": "hearthroom review entries show",
+    "short": "Read a claimed event submission",
+    "parent": "review/entries"
+  },
+  {
+    "slug": "review/manual",
+    "command": "hearthroom review manual",
+    "short": "Review submissions handed over for manual review",
+    "parent": "review",
+    "children": [
+      "review/manual/approve",
+      "review/manual/claim",
+      "review/manual/queue",
+      "review/manual/reject",
+      "review/manual/show"
+    ]
+  },
+  {
+    "slug": "review/manual/approve",
+    "command": "hearthroom review manual approve",
+    "short": "Approve the claimed manual review submission",
+    "parent": "review/manual"
+  },
+  {
+    "slug": "review/manual/claim",
+    "command": "hearthroom review manual claim",
+    "short": "Claim a manual review submission and return its generation",
+    "parent": "review/manual"
+  },
+  {
+    "slug": "review/manual/queue",
+    "command": "hearthroom review manual queue",
+    "short": "List pending submissions in the manual review queue",
+    "parent": "review/manual"
+  },
+  {
+    "slug": "review/manual/reject",
+    "command": "hearthroom review manual reject",
+    "short": "Reject the claimed manual review submission",
+    "parent": "review/manual"
+  },
+  {
+    "slug": "review/manual/show",
+    "command": "hearthroom review manual show",
+    "short": "Read a claimed manual review submission",
+    "parent": "review/manual"
+  },
+  {
     "slug": "review/new",
     "command": "hearthroom review new",
     "short": "Review first submissions with a signed-in reviewer account",
@@ -746,7 +835,7 @@
   {
     "slug": "review/new/claim",
     "command": "hearthroom review new claim",
-    "short": "Claim a new card submission and return its generation",
+    "short": "Claim a new card and return its generation",
     "parent": "review/new"
   },
   {
@@ -758,7 +847,7 @@
   {
     "slug": "review/new/queue",
     "command": "hearthroom review new queue",
-    "short": "List new cards awaiting review",
+    "short": "List pending submissions in the new review queue",
     "parent": "review/new"
   },
   {
@@ -770,7 +859,7 @@
   {
     "slug": "review/new/show",
     "command": "hearthroom review new show",
-    "short": "Read a claimed new card submission",
+    "short": "Read a claimed new card",
     "parent": "review/new"
   },
   {
@@ -837,6 +926,49 @@
     "command": "hearthroom review tag",
     "short": "Set flag codes on a review submission without changing your verdict",
     "parent": "review"
+  },
+  {
+    "slug": "review/updates",
+    "command": "hearthroom review updates",
+    "short": "Review the Updates queue with a signed-in reviewer account",
+    "parent": "review",
+    "children": [
+      "review/updates/approve",
+      "review/updates/claim",
+      "review/updates/queue",
+      "review/updates/reject",
+      "review/updates/show"
+    ]
+  },
+  {
+    "slug": "review/updates/approve",
+    "command": "hearthroom review updates approve",
+    "short": "Approve the claimed update submission",
+    "parent": "review/updates"
+  },
+  {
+    "slug": "review/updates/claim",
+    "command": "hearthroom review updates claim",
+    "short": "Claim a update submission and return its generation",
+    "parent": "review/updates"
+  },
+  {
+    "slug": "review/updates/queue",
+    "command": "hearthroom review updates queue",
+    "short": "List pending submissions in the updates review queue",
+    "parent": "review/updates"
+  },
+  {
+    "slug": "review/updates/reject",
+    "command": "hearthroom review updates reject",
+    "short": "Reject the claimed update submission",
+    "parent": "review/updates"
+  },
+  {
+    "slug": "review/updates/show",
+    "command": "hearthroom review updates show",
+    "short": "Read a claimed update submission",
+    "parent": "review/updates"
   },
   {
     "slug": "search",

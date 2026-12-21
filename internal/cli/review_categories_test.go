@@ -63,17 +63,18 @@ func TestUpdateReviewShowIncludesDiffSummary(t *testing.T) {
 	t.Setenv(auth.EnvToken, "tok")
 	cases := []struct {
 		name, diffReply, wantDiff string
+		card                      string
 		status                    int
 	}{
 		{"ready", `{"state":"ready","baseKind":"approved","diff":{"summary":{"opening":{"changed":true}},"fields":[{"before":"previous version"}]}}`,
-			`{"state":"ready","baseKind":"approved","summary":{"opening":{"changed":true}},"fields":[{"before":"previous version"}]}`, http.StatusOK},
-		{"no baseline", `{"state":"no_base"}`, `{"state":"no_base"}`, http.StatusOK},
-		{"age restricted baseline", `{"error":"age_verification_required"}`, `{"state":"unavailable","error":"age_verification_required"}`, http.StatusForbidden},
+			`{"state":"ready","baseKind":"approved","summary":{"opening":{"changed":true}},"fields":[{"before":"previous version"}]}`, `{"updateKind":"major","updateNote":"Adds a new ending."}`, http.StatusOK},
+		{"no baseline", `{"state":"no_base"}`, `{"state":"no_base"}`, `{"updateKind":"minor"}`, http.StatusOK},
+		{"age restricted baseline", `{"error":"age_verification_required"}`, `{"state":"unavailable","error":"age_verification_required"}`, "{}", http.StatusForbidden},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []reviewAIRequest
-			fakeDetail := `{"submission":{"id":"submission-1","claimGeneration":"claim-1"},"detail":{"document":{"roleName":"Example"}}}`
+			fakeDetail := `{"submission":{"id":"submission-1","claimGeneration":"claim-1"},"detail":{"document":{"roleName":"Example"}},"card":` + tc.card + "}"
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "Bearer tok" {
 					t.Error("missing reviewer bearer")
@@ -168,7 +169,7 @@ func TestReviewerShowLabelsAndReferences(t *testing.T) {
 	}{
 		{"new", `{"submission":{"type":"resubmit","previous":{"status":"rejected","reasons":["other"],"note":"Prior rejection"}}}`, "", []string{"resubmit", "Prior rejection"}},
 		{"manual", `{"submission":{"type":"first"},"manualReview":{"transferId":"t1","by":"Reviewer","at":1,"reason":"Verify originality"}}`, "", []string{"Verify originality", "t1"}},
-		{"entries", `{"submission":{"event":{"id":"spring","title":"Spring"}}}`, `{"event":{"intro":{"en":"Spring rules"}},"entries":[{"name":"unrelated entrant"}]}`, []string{"Spring", "Spring rules", "/review/events/spring"}},
+		{"entries", `{"submission":{"event":{"id":"spring","title":"Spring","intro":"Localized event requirements."}}}`, `{"event":{"intro":{"en":"Spring rules"}},"entries":[{"name":"unrelated entrant"}]}`, []string{"Spring", "Spring rules", "Localized event requirements.", "/review/events/spring"}},
 	} {
 		t.Run(tc.category, func(t *testing.T) {
 			var paths []string

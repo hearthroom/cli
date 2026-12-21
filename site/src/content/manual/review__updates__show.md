@@ -7,7 +7,7 @@ parent: "review/updates"
 
 # hearthroom review updates show
 
-Read a claimed update submission. Review what changed against the baseline version. Check whether the baseline was approved or rejected. Includes the diff state, baseline kind, summary, and changed content when the comparison is available.
+Read a claimed update submission. Review what changed against the baseline version. Check whether the baseline was approved or rejected. Includes the diff state, baseline kind, summary, and changed content when available. The card field includes the pending update kind and changelog when provided by the server.
 
 ## Usage
 

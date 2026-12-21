@@ -7,7 +7,7 @@ parent: "review/entries"
 
 # hearthroom review entries show
 
-Read a claimed event submission. Apply both the new-card review standards and the requirements for this contest or event. Includes the event title and, when available, the event introduction and its source.
+Read a claimed event submission. Apply both the new-card review standards and the requirements for this contest or event. Includes the event title and, when available, the localized introduction in submission.event and the event rules source.
 
 ## Usage
 

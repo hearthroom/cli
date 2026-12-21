@@ -57,7 +57,7 @@ var reviewerCategories = []reviewCategory{
 	{
 		tab: "updates", subject: "update submission", description: "Review the Updates queue with a signed-in reviewer account",
 		standard: "Review what changed against the baseline version. Check whether the baseline was approved or rejected.",
-		showHelp: "Includes the diff state, baseline kind, summary, and changed content when the comparison is available.",
+		showHelp: "Includes the diff state, baseline kind, summary, and changed content when available. The card field includes the pending update kind and changelog when provided by the server.",
 	},
 	{
 		tab: "manual", subject: "manual review submission", description: "Review submissions handed over for manual review",
@@ -67,7 +67,7 @@ var reviewerCategories = []reviewCategory{
 	{
 		tab: "entries", subject: "event submission", description: "Review contest and event submissions",
 		standard: "Apply both the new-card review standards and the requirements for this contest or event.",
-		showHelp: "Includes the event title and, when available, the event introduction and its source.",
+		showHelp: "Includes the event title and, when available, the localized introduction in submission.event and the event rules source.",
 	},
 }
 

@@ -246,3 +246,24 @@ func htmlSDKUsage(markup string) string {
 		return executable
 	})
 }
+
+// withoutFences drops Markdown code fences, which the play page leaves as literal text. A fence
+// starts at the beginning of a line and, when it is never closed, runs to the end.
+func withoutFences(text string) string {
+	var out []string
+	fence := ""
+	for _, line := range strings.Split(text, "\n") {
+		if fence != "" {
+			if strings.Trim(line, " \t\r") == fence {
+				fence = ""
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+			fence = line[:len(line)-len(strings.TrimLeft(line, line[:1]))]
+			continue
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}

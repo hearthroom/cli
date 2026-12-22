@@ -450,3 +450,49 @@ func TestLargeReplacementAdvisory(t *testing.T) {
 		})
 	}
 }
+
+// The sandbox page takes <style>…</style> out of a rule before it takes out the scripts, so a tag
+// written in a script string disappears with everything up to the closing tag.
+func TestStyleTagInsideRuleScript(t *testing.T) {
+	const want = "a style tag inside <script>"
+	for _, tc := range []struct {
+		name, pageMode, replace string
+		warn                    bool
+	}{
+		{"opening tag", "sandbox", "<script>el.innerHTML = '<style>' + css</script>", true},
+		{"closing tag", "sandbox", "<script>el.innerHTML = css + '</style>'</script>", true},
+		{"pair with attributes in a module", "sandbox", "<script type=\"module\">el.innerHTML = `<style id=\"a\"></style><p>hi</p>`</script>", true},
+		{"upper case", "sandbox", "<SCRIPT>el.innerHTML = '<STYLE></STYLE>'</SCRIPT>", true},
+		{"comment, which the page does not skip", "sandbox", "<script>// builds a <style> tag\nrun()</script>", true},
+		{"second script", "sandbox", "<script>a()</script><script>b('<style></style>')</script>", true},
+		{"style in the rule body", "sandbox", "<style>p{color:red}</style><p>hi</p><script>run()</script><style>b{}</style>", false},
+		{"created element", "sandbox", "<script>const style = document.createElement('style'); root.prepend(style)</script>", false},
+		{"comparison and other tag names", "sandbox", "<script>for (let i=0;i<style.length;i++) x('<styled-box></styled-box>')</script>", false},
+		{"code fence", "sandbox", "```html\n<script>x('<style></style>')</script>\n```", false},
+		{"after a code fence", "sandbox", "~~~\nnote\n~~~\n<script>x('<style></style>')</script>", true},
+		{"classic page", "classic", "<script>x('<style></style>')</script>", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rules, err := json.Marshal(map[string]any{"pageMode": tc.pageMode, "rules": []any{map[string]any{"id": "probe", "find": "{{probe}}", "replace": tc.replace, "enabled": true}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := Card(write(t, t.TempDir(), map[string]string{"rules.json": string(rules)}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := 0
+			for _, m := range msgs(result) {
+				if strings.Contains(m, want) {
+					n++
+					if !strings.HasPrefix(m, "warning:") || !strings.Contains(m, "createElement") {
+						t.Errorf("want a warning that says what to do instead, got %q", m)
+					}
+				}
+			}
+			if (n > 0) != tc.warn || n > 1 {
+				t.Fatalf("warnings = %d, want warned = %v: %v", n, tc.warn, msgs(result))
+			}
+		})
+	}
+}

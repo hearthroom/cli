@@ -79,6 +79,7 @@ var (
 	scriptTag   = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
 	typeModule  = regexp.MustCompile(`(?i)\btype\s*=\s*["']?module\b`)
 	styleTag    = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style\s*>`)
+	styleInJS   = regexp.MustCompile("(?i)</?style(?:[\\s>/$]|$)")
 	authorAttr  = regexp.MustCompile(`<[a-zA-Z][^>]*\s(data-[\w-]+|aria-[\w-]+|role)=`)
 	svgBlock    = regexp.MustCompile(`(?is)<svg\b.*?</svg>`)
 	onHandler   = regexp.MustCompile(`(?i)\son[a-z]+=`)
@@ -299,6 +300,14 @@ func checkRules(dir string, rules *card.Rules, modelText, playerText string, r *
 			}
 			// The sandbox shell keeps type="module" on rule scripts; the classic page does not.
 			scanScript(m[2], rw, sandbox && typeModule.MatchString(m[1]), r)
+		}
+		if sandbox {
+			for _, m := range scriptTag.FindAllStringSubmatch(withoutFences(rule.Replace), -1) {
+				if styleInJS.MatchString(m[2]) {
+					r.warnf(rw, "a style tag inside <script>: the play page takes <style>…</style> out of the whole rule before scripts run, even from a string or a comment, so the script loses that text and can fail to start. Create the element instead: const style = document.createElement(\"style\"); style.textContent = css; root.append(style)")
+					break
+				}
+			}
 		}
 		scanHTML(rule.Replace, rw, r, true)
 		for _, m := range assetLit.FindAllStringSubmatch(rule.Replace, -1) {

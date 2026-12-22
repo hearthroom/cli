@@ -10,7 +10,7 @@ Contexts need a provider that has turned them on. Until then, push refuses a car
 
 `hearthroom card push` calls the author-only preflight `POST /open/v1/role/context-preflight` (scope `role.write`) before it uploads anything. The server compiles every declared preset with the same compiler that will run it and returns, per context, the fixed-prefix size, the included materials and a provider-estimated credit range. Fixed material plus `maxOutputTokens` that does not fit `contextBudget` is an error; nothing is trimmed for you. The CLI shows the numbers as estimates and does not price anything itself. Workshop drafts use `POST /open/v1/workshop/context-preflight` through `hearthroom workshop update`.
 
-A host or integration that needs the platform switch can read it: `GET /open/v1/role/author-asset/serve?...&includeFeatures=cardContexts` adds `features.cardContexts` (a boolean for the whole platform, not per card). A provider that predates it leaves the field out; treat that as off.
+An author's tool can check the platform switch before it writes anything: `POST /open/v1/role/context-preflight` with `{"fields":{"contexts":[]}}` answers `200` when contexts are on, and `400` with `message: "card_contexts_disabled"` when they are off. It needs a signed-in author with the `role.write` scope. No card is needed, and nothing is saved or charged. Inside a card, use `sdk.capabilities().contexts`.
 
 ## Run a context
 

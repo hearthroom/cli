@@ -658,6 +658,7 @@
       "review/author-note",
       "review/card",
       "review/entries",
+      "review/hold",
       "review/manual",
       "review/new",
       "review/originality",
@@ -668,6 +669,7 @@
       "review/show",
       "review/suggest",
       "review/tag",
+      "review/unhold",
       "review/updates"
     ]
   },
@@ -769,6 +771,12 @@
     "command": "hearthroom review entries show",
     "short": "Read a claimed event submission",
     "parent": "review/entries"
+  },
+  {
+    "slug": "review/hold",
+    "command": "hearthroom review hold",
+    "short": "Put a claimed card on hold for discussion",
+    "parent": "review"
   },
   {
     "slug": "review/manual",
@@ -939,6 +947,12 @@
     "slug": "review/tag",
     "command": "hearthroom review tag",
     "short": "Set flag codes on a review submission without changing your verdict",
+    "parent": "review"
+  },
+  {
+    "slug": "review/unhold",
+    "command": "hearthroom review unhold",
+    "short": "Release a hold, including one placed by another reviewer",
     "parent": "review"
   },
   {

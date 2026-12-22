@@ -37,8 +37,9 @@ func (a *App) reviewCommand() *cobra.Command {
 and the evidence around it, and record an advisory suggestion or flags for one.
 Suggestions do not decide a review. The server decides which accounts may use
 each command. Signed-in reviewers use review new, review updates, review manual,
-or review entries to decide submissions in the corresponding queue, and
-review new originality to check a claimed new card for copied text.
+or review entries to decide submissions in the corresponding queue, review new
+originality to check a claimed new card for copied text, and review hold or
+review unhold to pause and resume decisions on a card.
 
 Evidence for the automated reviewer: originality (overlap with other authors'
 cards), author (the author's history and pace), author-cards (the author's other
@@ -48,7 +49,8 @@ author).
 Every command prints JSON.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
-		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay(), a.reviewRating())
+		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay(),
+		a.reviewRating(), a.reviewHold(), a.reviewUnhold())
 	for _, category := range reviewerCategories {
 		c.AddCommand(a.reviewerCategory(category))
 	}
@@ -399,17 +401,24 @@ func (a *App) reviewCall(cmd *cobra.Command, method, path string, body any) erro
 }
 
 // withErrorField copies the response's "field" into the error detail so the
-// printed error names the rejected field next to the code.
+// printed error names the rejected field next to the code. A hold conflict
+// carries the current hold instead.
 func withErrorField(err error) error {
 	var e *api.Error
 	if !errors.As(err, &e) || e.Detail != nil || len(e.Envelope) == 0 {
 		return err
 	}
 	var env struct {
-		Field string `json:"field"`
+		Field string          `json:"field"`
+		Hold  json.RawMessage `json:"hold"`
 	}
-	if json.Unmarshal(e.Envelope, &env) == nil && env.Field != "" {
+	if json.Unmarshal(e.Envelope, &env) != nil {
+		return err
+	}
+	if env.Field != "" {
 		e.Detail = map[string]any{"field": env.Field}
+	} else if len(env.Hold) > 0 {
+		e.Detail = map[string]any{"hold": env.Hold}
 	}
 	return err
 }

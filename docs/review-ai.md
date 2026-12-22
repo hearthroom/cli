@@ -58,6 +58,25 @@ generation and reason. If a claim changed, read the queue again before acting.
 An approval response may report a pending submission until publication
 finishes.
 
+## Holds (authorized reviewers)
+
+A hold pauses the decision on a card while reviewers discuss it. It belongs to
+the review team: any signed-in reviewer can release any hold, whoever placed it.
+The shadow-review key cannot place or release one.
+
+```sh
+hearthroom review hold <submissionId> --generation <generation> --reason '<reason for reviewers>'
+hearthroom review unhold <submissionId> --held-at <hold.at> --reason '<reason for the holder>'
+```
+
+Claim a submission before holding it; `--reason` is optional. Holding returns
+your claim. Releasing does not need a claim. Pass `hold.at` from the queue as
+`--held-at`, and give a `--reason` for another reviewer's hold: they are
+notified and see it. If the hold has changed, the command fails and prints the
+current `hold`; read its reason before trying again. Both commands are safe to
+repeat after a timeout. If another reviewer put your own card on hold, someone
+else has to release it (`review_own_card`).
+
 ## Card deletion and restoration (authorized reviewers)
 
 Sign in with your dashboard reviewer account using `hearthroom auth login`.

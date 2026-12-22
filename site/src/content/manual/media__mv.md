@@ -11,8 +11,9 @@ Renames a folder (and everything below it) or a file. A file's URL is its
 path, so moving it changes the URL and the old URL stops working.
 
 Without --yes this only shows what would move and which of your cards still
-mention the old URLs; fix those cards (or accept that their images break) and
-run again with --yes. A published card version can no longer be edited.
+use the old URLs. A public card stops loading the files as soon as they move,
+and only moving them back restores it, so publish a version that uses other
+files first. Then run again with --yes.
 
 <from> is a folder ("my-card", "my-card/art") or a file path
 ("my-card/art/bg.webp") as "media ls" shows it; <to> is the new full path.

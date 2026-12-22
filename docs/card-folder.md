@@ -253,14 +253,16 @@ is refused; export the video as MP4 (H.264) first.
   not move its files. A folder that already held uploads before this field
   existed keeps its old name until `media.folder` is set.
 - To rename the card's folder, run `media mv <old> <new>`: it shows which of
-  your cards still mention the old URLs, and `--yes` confirms the move. Legacy
+  your cards still use the old URLs, and `--yes` confirms the move. Legacy
   card-image references block a move even with confirmation. A file's
   URL is its path, so the old URLs stop working. Then set `media.folder` to the
   new name. A push also follows files that were renamed or moved on the
   website, and uploads again any that were deleted there.
 - Setting `media.folder` to a new name without moving uploads the files again
   under it. The old copies stay in the library; `media ls --q <old>/` and
-  `media rm` remove them.
+  `media rm` remove them. `media rm` keeps files a public card or a card in
+  review still uses, and asks for `--yes` where only drafts, older versions or
+  already played cards use them.
 - On the first push into a folder this card has not uploaded to, the CLI stops
   if the folder already holds other files, because an upload with the same
   path updates body/display references. Legacy card-image references block

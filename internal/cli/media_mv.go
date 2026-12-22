@@ -25,6 +25,7 @@ type moveReport struct {
 		RoleID    string `json:"roleId"`
 		Name      string `json:"name"`
 		Published bool   `json:"published"`
+		Reason    string `json:"reason,omitempty"`
 	} `json:"usedBy"`
 }
 
@@ -37,8 +38,9 @@ func (a *App) mediaMoveCommand() *cobra.Command {
 path, so moving it changes the URL and the old URL stops working.
 
 Without --yes this only shows what would move and which of your cards still
-mention the old URLs; fix those cards (or accept that their images break) and
-run again with --yes. A published card version can no longer be edited.
+use the old URLs. A public card stops loading the files as soon as they move,
+and only moving them back restores it, so publish a version that uses other
+files first. Then run again with --yes.
 
 <from> is a folder ("my-card", "my-card/art") or a file path
 ("my-card/art/bg.webp") as "media ls" shows it; <to> is the new full path.`,
@@ -116,13 +118,13 @@ func printUsers(a *App, r moveReport) {
 	if len(r.UsedBy) == 0 {
 		return
 	}
-	a.Out.Line("These cards still mention the old URLs; their images break until you update them:")
+	a.Out.Line("These cards still use the old URLs and stop loading the files:")
 	for _, u := range r.UsedBy {
-		note := ""
-		if u.Published {
-			note = " (published version, cannot be edited)"
+		reason := useReason(u.Reason)
+		if reason == "" && u.Published {
+			reason = useReason("public")
 		}
-		a.Out.Line("    %s  %s%s", u.RoleID, u.Name, note)
+		a.Out.Line("%s", cardLine(u.RoleID, u.Name, reason))
 	}
 }
 

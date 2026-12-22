@@ -89,8 +89,8 @@ export function heroScenes(locale: Locale): Scene[] {
     ] },
     search[locale] ?? search.en,
     { key: "media", cmd: `hearthroom media rm ${ASSET}`, out: [
-      err(`${ASSET}: still used by 1 card(s); change their image first:`),
-      `    ${ROLE}  Mira`,
+      err(`${ASSET}: not deleted, still in use. Update these cards first:`),
+      `    ${ROLE}  Mira (set as one of the card's images)`,
       `$ hearthroom card push ${CARD}`,
       dim("  sections sent:   media"),
       `$ hearthroom media rm ${ASSET}`,

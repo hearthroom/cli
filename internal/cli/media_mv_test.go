@@ -34,7 +34,7 @@ func TestMediaMovePreviewsThenMovesWithYes(t *testing.T) {
 		mu.Unlock()
 		data := map[string]any{"moved": 1, "dryRun": body["dryRun"] == true}
 		if body["dryRun"] == true {
-			data["usedBy"] = []any{map[string]any{"roleId": "r1", "name": "Faces", "published": true}}
+			data["usedBy"] = []any{map[string]any{"roleId": "r1", "name": "Faces", "published": true}, map[string]any{"roleId": "r2", "name": "Older faces", "published": true, "reason": "played"}}
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": data})
 	})
@@ -50,7 +50,7 @@ func TestMediaMovePreviewsThenMovesWithYes(t *testing.T) {
 	if len(calls) != 1 || calls[0]["dryRun"] != true || calls[0]["path"] != "scene" || calls[0]["name"] != "story" {
 		t.Fatalf("preview calls: %v", calls)
 	}
-	if !strings.Contains(out, "Faces (published version, cannot be edited)") || !strings.Contains(out, "--yes") {
+	if !strings.Contains(out, "Faces (public)") || !strings.Contains(out, "Older faces (people who have played it can still open it)") || !strings.Contains(out, "--yes") {
 		t.Fatalf("preview output:\n%s", out)
 	}
 	out, _, err = runCLI(t, "media", "mv", "scene", "story", "--yes", "--json", "--api", srv.URL, "--config-dir", dir)

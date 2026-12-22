@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/media"
 	"github.com/hearthroom/cli/internal/output"
 )
@@ -164,73 +162,6 @@ images, save it in one of those fields within 24 hours of upload completion.`,
 	ls.Flags().IntVar(&page, "page", 1, "page number")
 	ls.Flags().IntVar(&size, "limit", 50, "entries per page")
 
-	rm := &cobra.Command{
-		Use:   "rm <id>...",
-		Short: "Delete files from your media library by id (see `media ls`)",
-		Long: `Deletes library items by the id shown in "media ls". An item that one of your
-cards still uses as portrait or background cannot be deleted; change the card's
-image first.`,
-		Args: cobra.MinimumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := a.RequireAuth(); err != nil {
-				return err
-			}
-			var results []map[string]any
-			failed := false
-			for _, id := range args {
-				var out struct {
-					Data struct {
-						ImageID any `json:"imageId"`
-					} `json:"data"`
-				}
-				err := a.Client().OpenPost(cmd.Context(), "/image/delete", map[string]string{"imageId": id}, &out)
-				entry := map[string]any{"id": id, "deleted": err == nil}
-				if err != nil {
-					failed = true
-					entry["error"] = err.Error()
-					if cards := cardsUsing(err); len(cards) > 0 {
-						entry["usedBy"] = cards
-						if !a.Out.JSON {
-							a.Out.Line("%s: still used by %d card(s); change their image first:", id, len(cards))
-							for _, c := range cards {
-								a.Out.Line("    %s  %s", c["roleId"], c["name"])
-							}
-						}
-					} else if !a.Out.JSON {
-						a.Out.Line("%s: FAILED: %v", id, err)
-					}
-				} else if !a.Out.JSON {
-					a.Out.Line("%s deleted", id)
-				}
-				results = append(results, entry)
-			}
-			if a.Out.JSON {
-				if err := a.Out.JSONValue(map[string]any{"results": results}); err != nil {
-					return err
-				}
-			}
-			if failed {
-				return output.Exitf(1, "some items could not be deleted")
-			}
-			return nil
-		},
-	}
-	cmd.AddCommand(up, ls, rm, a.mediaMoveCommand(), a.mediaModelsCommand(), a.mediaGenerateCommand(), a.mediaManifest())
+	cmd.AddCommand(up, ls, a.mediaRemoveCommand(), a.mediaMoveCommand(), a.mediaModelsCommand(), a.mediaGenerateCommand(), a.mediaManifest())
 	return cmd
-}
-
-// cardsUsing extracts detail.cards from an image_in_use error.
-func cardsUsing(err error) []map[string]string {
-	var e *api.Error
-	if !errors.As(err, &e) || e.Code != "image_in_use" {
-		return nil
-	}
-	detail, _ := e.Detail.(map[string]any)
-	raw, _ := detail["cards"].([]any)
-	var out []map[string]string
-	for _, r := range raw {
-		m, _ := r.(map[string]any)
-		out = append(out, map[string]string{"roleId": fmt.Sprint(m["roleId"]), "name": fmt.Sprint(m["name"])})
-	}
-	return out
 }

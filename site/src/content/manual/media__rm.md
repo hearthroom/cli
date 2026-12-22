@@ -7,14 +7,27 @@ parent: "media"
 
 # hearthroom media rm
 
-Deletes library items by the id shown in "media ls". An item that one of your
-cards still uses as portrait or background cannot be deleted; change the card's
-image first.
+Deletes library files by the id shown in "media ls". A deleted file cannot be
+restored, and its URL stops working everywhere.
+
+A file used by a public card, by a card in review, or set as one of a card's
+images is never deleted. Update that card so it no longer uses the file, wait for
+the review if there is one, then delete the file.
+
+A file that only drafts, older versions or cards other people have already
+played still use is listed with those cards; --yes deletes it. Scripts, data files
+and fonts that no card names are listed too, because another file may load them.
 
 ## Usage
 
 ```
-hearthroom media rm <id>...
+hearthroom media rm <id>... [flags]
+```
+
+## Options
+
+```
+      --yes   also delete files that only drafts, older versions or already played cards use
 ```
 
 ## Global options

@@ -32,7 +32,7 @@ A context call ends and is billed the way a main turn on the same model is:
 
 - A clean finish with thinking but no answer ends `interrupted`. A reply the output limit cuts off before any visible text is free.
 - A model that ignores the forced tool (no call, several calls, a tool that was not offered, or an empty reply) is not charged. The result says `reasonCode: "forced_tool_missing"` when no valid call came back.
-- A stop after visible output bills the input sent and the output so far. A call that ends at its output limit bills any reported output above that limit at the limit. A failure whose usage report is cut short bills what streamed, by the platform's count.
+- A stop bills the output written so far, and the input only when the model had already reported it. A call that ends at its output limit bills any reported output above that limit at the limit. A failure whose usage report is cut short bills what streamed, by the platform's count.
 - A call that produces nothing for 2 minutes, before its first content or between two pieces, is stopped.
 
 When a context tool reply with partial prose reaches its output limit, the SDK returns `status: "interrupted"`, `toolCall: null`, `reason: "interrupted"`, and `reasonCode: "output_limit"` together. Replay and the assistant entry carry the same reason fields. If `text` contains a partial reply, the card can display it without applying a tool-driven state change. The script decides whether later steps can run with that text. The batch stays eligible for later calls within its remaining budget until it is closed or expires. Closing releases the unused reserve.

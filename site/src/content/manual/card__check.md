@@ -16,7 +16,9 @@ without signing in or sending anything:
     sdk.vars, module syntax, an await before sdk.message.send, invalid save keys,
     attributes the sanitizer strips (data-*, aria-*, role; on* inside <svg>), tags with
     Chinese characters, hc-* components, {{random:a|b}}, asset paths built at runtime
-    or pointing at missing files, and the sandbox API on a classic-page card;
+    or pointing at missing files, the sandbox API on a classic-page card, and a
+    <style> tag inside a rule's <script> (sandbox pages take it out when the card
+    loads; use document.createElement("style") instead);
   - render rules are not generation rules: a marker a rule consumes must be something
     the definition, the output contract, a constant Lorebook entry or an opening tells
     the model to write, or the panel appears once and never updates;

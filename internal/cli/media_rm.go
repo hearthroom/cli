@@ -58,7 +58,10 @@ the review if there is one, then delete the file.
 
 A file that only drafts, older versions or cards other people have already
 played still use is listed with those cards; --yes deletes it. Scripts, data files
-and fonts that no card names are listed too, because another file may load them.`,
+and fonts that no card names are listed too, because another file may load them.
+
+Only your own cards are checked. Workshop extensions are not, so a file that is not
+listed may still be used there.`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.RequireAuth(); err != nil {

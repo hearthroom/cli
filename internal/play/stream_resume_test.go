@@ -240,3 +240,42 @@ func TestTurnInterruptStopsTheReplyOnTheProvider(t *testing.T) {
 		t.Fatal("interrupt did not stop the reply on the provider")
 	}
 }
+
+// Interrupted before the stream has an ID, the stop names the turn by the ID it
+// was sent with. Unnamed, it could reach a reply that started afterwards.
+func TestTurnInterruptBeforeTheStreamHasAnIDNamesTheTurn(t *testing.T) {
+	fastResume(t)
+	stopped := make(chan map[string]any, 1)
+	connected := make(chan struct{})
+	s := &resumeServer{t: t}
+	s.conns = []func(context.Context, *websocket.Conn){func(ctx context.Context, _ *websocket.Conn) {
+		close(connected)
+		<-ctx.Done()
+	}}
+	srv := s.start()
+	mux := srv.Config.Handler
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/open/v1/conversation/stop" {
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			stopped <- body
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+	c := api.New(srv.URL, "http://site", "t", func(context.Context) (string, error) { return "tok", nil })
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { <-connected; cancel() }()
+	if _, err := Turn(ctx, c, TurnOptions{ConversationID: "conv1", ClientOperationID: "turn1", Message: "hi", AllowSpend: true}); err == nil {
+		t.Fatal("the interrupted turn reported no error")
+	}
+	select {
+	case body := <-stopped:
+		if body["conversationId"] != "conv1" || body["clientOperationId"] != "turn1" {
+			t.Fatalf("stop body = %v", body)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("interrupt did not stop the reply on the provider")
+	}
+}

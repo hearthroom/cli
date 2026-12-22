@@ -31,7 +31,7 @@ For a main turn sent with `sdk.message.send`, the Promise resolves on acceptance
 A context call ends and is billed the way a main turn on the same model is:
 
 - A clean finish with thinking but no answer ends `interrupted`. A reply the output limit cuts off before any visible text is free.
-- A model that ignores the forced tool (no call, several calls, a tool that was not offered, or an empty reply) is charged for what it used. The result says `reasonCode: "forced_tool_missing"` when no valid call came back. Only a call the platform sent to a line already measured without tool support is free.
+- A model that ignores the forced tool (no call, several calls, a tool that was not offered, or an empty reply) is not charged. The result says `reasonCode: "forced_tool_missing"` when no valid call came back.
 - A stop after visible output bills the input sent and the output so far. A call that ends at its output limit bills any reported output above that limit at the limit. A failure whose usage report is cut short bills what streamed, by the platform's count.
 - A call that produces nothing for 2 minutes, before its first content or between two pieces, is stopped.
 

@@ -32,6 +32,8 @@ When a context tool reply with partial prose reaches its output limit, the SDK r
 
 When a forced tool call ends without invoking the required tool, `sdk.context.run` resolves with `status: "failed"`, `toolCall: null`, `reason: "missing"` (no call, plain prose, or a different tool) or `"multiple_calls"` (multiple tool calls), `reasonCode: "forced_tool_missing"`, and `charged: 0`. Replay and the assistant entry carry the same reason fields so the card can branch on `reasonCode === "forced_tool_missing"` to retry or switch models.
 
+One exception: when the context does not set `stream: true` and the whole reply is exactly the chosen tool's arguments as JSON, optionally in one code fence, it is taken as the tool call: `status: "complete"`, a valid `toolCall`, empty `text` and the normal charge. The tool's schema must have a required field and the reply may use only declared top-level fields. When the request carried several tools, only `{"name": <tool>, "arguments": {…}}` is taken.
+
 | Option | Meaning |
 | --- | --- |
 | `instance` | Short key (`[A-Za-z0-9_-]`, 1–64). One declaration can have many instances, each with its own history and memory, up to 64 per declaration and 256 per conversation. Omitted is the default instance |

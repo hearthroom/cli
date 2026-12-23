@@ -468,3 +468,26 @@ func TestPreflightDoesNotApplyExternalPolicyToHostedAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A file the provider refuses stops the push with the provider's own reason.
+func TestPushNamesWhyAReferencedFileWasNotUploaded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/image/uploadIntent") {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			w.Write([]byte(`{"error":"file_too_large"}`))
+			return
+		}
+		w.Write([]byte(`{"language":"en","version":1}`))
+	}))
+	defer srv.Close()
+	f, _ := card.Init(t.TempDir(), "Refused", "en")
+	if err := os.WriteFile(filepath.Join(f.Dir, "assets", "a.png"), []byte("image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.Rules = &card.Rules{Rules: []card.DisplayRule{{Find: "x", Replace: `<img src="assets/a.png">`}}}
+	c := api.New(srv.URL, srv.URL, "test", func(context.Context) (string, error) { return "tok", nil })
+	_, err := Push(context.Background(), c, f, PushOptions{To: "owned"})
+	if err == nil || !strings.Contains(err.Error(), "assets/a.png") || !strings.Contains(err.Error(), "file_too_large") {
+		t.Fatalf("err = %v", err)
+	}
+}

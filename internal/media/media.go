@@ -525,11 +525,6 @@ type uploadDone struct {
 	err error
 }
 
-// giveUpAfter is how many uploads in a row may fail on a transient error
-// (after their own retries) before the push stops: by then the provider or
-// the network is down, and retrying every remaining file would take hours.
-var giveUpAfter = 10
-
 // runUploads sends the jobs with a bounded number of workers. Only this
 // goroutine touches the folder state, urls and outcomes.
 func runUploads(parent context.Context, c *api.Client, f *card.Folder, jobs []uploadJob, urls map[string]string, outcomes []Outcome, opts SyncOptions) error {
@@ -578,7 +573,7 @@ func runUploads(parent context.Context, c *api.Client, f *card.Folder, jobs []up
 	if opts.Progress != nil {
 		opts.Progress(p)
 	}
-	var streak int
+	var batch Batch
 	var gaveUp error
 	for d := range results {
 		if d.err != nil && ctx.Err() != nil {
@@ -588,15 +583,12 @@ func runUploads(parent context.Context, c *api.Client, f *card.Folder, jobs []up
 		if d.err != nil {
 			p.Failed++
 			outcomes[d.job.slot] = Outcome{Path: d.job.rel, Err: d.err.Error()}
-			if retryable(context.Background(), d.err) {
-				streak++
-			}
-			if streak >= giveUpAfter && gaveUp == nil {
-				gaveUp = fmt.Errorf("the provider is not answering: %d uploads in a row failed (last: %w)", streak, d.err)
+			if reason := batch.Add(d.err); reason != nil && gaveUp == nil {
+				gaveUp = reason
 				stop()
 			}
 		} else {
-			streak = 0
+			batch.Add(nil)
 			// For named uploads the provider returns the stable library URL
 			// (<libraryPrefix>/<relativePath>) as imageUrl; for unnamed ones it
 			// returns the object URL. Either is what the card should reference.
@@ -622,6 +614,9 @@ func runUploads(parent context.Context, c *api.Client, f *card.Folder, jobs []up
 	}
 	if gaveUp != nil {
 		save()
+		if errors.Is(gaveUp, errRefused) {
+			return fmt.Errorf("upload stopped after %d of %d files; the finished ones are saved: %w", p.Done-p.Failed, p.Total, gaveUp)
+		}
 		return fmt.Errorf("upload stopped after %d of %d files; the finished ones are saved, push again to send the rest: %w", p.Done-p.Failed, p.Total, gaveUp)
 	}
 	return nil

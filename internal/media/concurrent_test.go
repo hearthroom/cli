@@ -398,3 +398,88 @@ func TestSyncStopsWhenTheProviderIsDown(t *testing.T) {
 	}
 	noTempFiles(t, f)
 }
+
+// refusingLibrary answers every upload intent with one error envelope.
+func refusingLibrary(t *testing.T, files, status int, code string) (*api.Client, *card.Folder, *atomic.Int64) {
+	t.Helper()
+	lib := &slowLibrary{}
+	c, f := manyFiles(t, lib, files)
+	var intents atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/open/v1/image/uploadIntent" {
+			lib.ServeHTTP(w, r)
+			return
+		}
+		intents.Add(1)
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": code})
+	}))
+	t.Cleanup(srv.Close)
+	c.API = srv.URL
+	return c, f, &intents
+}
+
+func TestSyncStopsWhenEveryUploadFailsTheSameWay(t *testing.T) {
+	fastRetries(t)
+	for _, tc := range []struct {
+		name, code string
+		status     int
+		most       int64 // requests, with four workers
+	}{
+		{"server error", "generic_error", http.StatusInternalServerError, int64(giveUpAfter + 4)},
+		{"storage full", "quota_bytes_exceeded", http.StatusBadRequest, int64(giveUpAfter + 4)},
+		{"account refused", "forbidden", http.StatusForbidden, 5},
+		{"scope missing", "insufficient_scope", http.StatusForbidden, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, f, intents := refusingLibrary(t, 100, tc.status, tc.code)
+			caps, _ := Probe(context.Background(), c)
+			_, _, err := Sync(context.Background(), c, f, caps, SyncOptions{Concurrency: 4, Save: f.SaveState})
+			if err == nil || !strings.Contains(err.Error(), tc.code) {
+				t.Fatalf("err = %v, want the reason %q", err, tc.code)
+			}
+			if again := strings.Contains(err.Error(), "push again"); again == (tc.status == http.StatusForbidden) {
+				t.Fatalf("advice to push again = %v: %v", again, err)
+			}
+			if n := intents.Load(); n > tc.most {
+				t.Fatalf("%d intents before stopping, want at most %d", n, tc.most)
+			}
+		})
+	}
+}
+
+// A refusal about the file itself says nothing about the next file.
+func TestSyncTriesEveryFileWhenTheFilesAreAtFault(t *testing.T) {
+	fastRetries(t)
+	c, f, intents := refusingLibrary(t, giveUpAfter*3, http.StatusBadRequest, "invalid_param")
+	caps, _ := Probe(context.Background(), c)
+	_, outcomes, err := Sync(context.Background(), c, f, caps, SyncOptions{Concurrency: 4, Save: f.SaveState})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := intents.Load(); n != int64(giveUpAfter*3) {
+		t.Fatalf("%d intents, want one per file", n)
+	}
+	for _, o := range outcomes {
+		if !strings.Contains(o.Err, "invalid_param") {
+			t.Fatalf("outcome without its reason: %+v", o)
+		}
+	}
+}
+
+func TestBatchStopLeavesStorageRefusalsToTheStreak(t *testing.T) {
+	var b Batch
+	put := &api.Error{Status: http.StatusForbidden, Method: http.MethodPut, URL: "media storage"}
+	if err := b.Add(put); err != nil {
+		t.Fatalf("one expired upload link stopped the batch: %v", err)
+	}
+	b.Add(nil)
+	for i := range giveUpAfter - 1 {
+		if err := b.Add(put); err != nil {
+			t.Fatalf("stopped after %d", i+1)
+		}
+	}
+	if b.Add(put) == nil {
+		t.Fatal("never stopped")
+	}
+}

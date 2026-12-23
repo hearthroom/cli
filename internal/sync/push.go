@@ -426,7 +426,7 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 				if o.Err != "" {
 					res.AssetError = true
 					if textReferences(f, o.Path) {
-						return nil, fmt.Errorf("Exact rewritten sizes could not be checked because no media URL is available for %s. Resolve the media upload before pushing again. No card content was written.", o.Path)
+						return nil, fmt.Errorf("Exact rewritten sizes could not be checked because no media URL is available for %s (%s). Resolve the media upload before pushing again. No card content was written.", o.Path, o.Err)
 					}
 				}
 			}

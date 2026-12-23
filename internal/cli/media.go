@@ -45,7 +45,15 @@ images, save it in one of those fields within 24 hours of upload completion.`,
 			}
 			var results []map[string]any
 			failed := false
+			var batch media.Batch
+			var stopped error
+			unsent := 0
 			for _, file := range args {
+				if stopped != nil {
+					unsent++
+					results = append(results, map[string]any{"file": file, "error": "not sent: " + stopped.Error()})
+					continue
+				}
 				rp := ""
 				if caps.RelativePaths {
 					rp = relPath
@@ -76,11 +84,19 @@ images, save it in one of those fields within 24 hours of upload completion.`,
 						a.Out.Line("%s → %s", file, res.ImageURL)
 					}
 				}
+				stopped = batch.Add(err)
 			}
 			if a.Out.JSON {
 				if err := a.Out.JSONValue(map[string]any{"uploads": results}); err != nil {
 					return err
 				}
+			}
+			if unsent > 0 {
+				noun := "files were"
+				if unsent == 1 {
+					noun = "file was"
+				}
+				return output.Exitf(1, "upload stopped, %d %s not sent: %w", unsent, noun, stopped)
 			}
 			if failed {
 				return output.Exitf(1, "some uploads failed")

@@ -598,7 +598,7 @@
           applied: {
             display: display ? 'reload' : 'none',
             lore: changed && row.kinds.includes('lore') ? 'next_send' : 'none',
-            opening: changed && row.kinds.includes('opening') ? 'next_start' : 'none',
+            opening: changed && dlcBeforeStart && row.kinds.includes('opening') ? 'next_start' : 'none',
           },
         };
       } finally {

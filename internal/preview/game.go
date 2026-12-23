@@ -244,6 +244,15 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 		}
 	}
 
+	// Optional sample author DLC for sdk.workshop.dlc; the synthetic SDK has its own defaults.
+	var dlc []map[string]any
+	dlcFile := filepath.Join(cardDir, "preview", "game-dlc.json")
+	if raw, err := os.ReadFile(dlcFile); err == nil {
+		if err := json.Unmarshal(raw, &dlc); err != nil {
+			return "", fmt.Errorf("parse %s: %w", dlcFile, err)
+		}
+	}
+
 	// Build local /gh/ asset manifest so game-core's assetApi accepts every local file.
 	localManifest, err := buildLocalPreviewManifest(cardDir)
 	if err != nil {
@@ -318,6 +327,7 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 		"toolSchemas":        toolSchemas,
 		"replies":            replies,
 		"channelHistories":   channels,
+		"dlc":                dlc,
 		"variables":          varsData,
 		"historyReadyMs":     historyReadyMs,
 		"archiveDelayMs":     archiveDelayMs,

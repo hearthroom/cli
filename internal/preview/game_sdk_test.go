@@ -31,7 +31,6 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
 		RunningBubble bool     `json:"runningBubble"`
 		Channels      bool     `json:"channels"`
 		ShowRunning   []string `json:"showRunning"`
-		List          any      `json:"list"`
 		Set           []string `json:"set"`
 		Saved         int      `json:"saved"`
 	}
@@ -52,7 +51,6 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
       await outcome(() => sdk.context.showRunning(true)),
       await outcome(() => sdk.context.showRunning(0)),
     ],
-    list: await sdk.workshop.dlc.list(),
     set: [
       await outcome(() => sdk.workshop.dlc.set(id, true, { beforeReload: () => { saved++; } })),
       await outcome(() => sdk.workshop.dlc.set('not-an-id', true)),
@@ -72,10 +70,7 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
 	if !got.RunningBubble || !reflect.DeepEqual(got.ShowRunning, []string{"undefined", "undefined", "INVALID_ARGS"}) {
 		t.Errorf("showRunning: capability %v, outcomes %v", got.RunningBubble, got.ShowRunning)
 	}
-	// The preview has no DLC: an empty list, and changing one is refused before the card saves.
-	if !reflect.DeepEqual(got.List, map[string]any{"items": []any{}, "canChange": false}) {
-		t.Errorf("dlc.list = %v", got.List)
-	}
+	// The samples do not hold this id, so changing it is refused before the card saves.
 	if !reflect.DeepEqual(got.Set, []string{"HOST_DENIED", "INVALID_ARGS", "INVALID_ARGS", "INVALID_ARGS"}) || got.Saved != 0 {
 		t.Errorf("dlc.set outcomes %v, saved %d", got.Set, got.Saved)
 	}

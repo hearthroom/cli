@@ -15,6 +15,8 @@
  *   Moving the stream back with `main`, and the total event cap, are not simulated.
  * - AI calls (`sdk.context.run`, `sdk.context.quote*`, `sdk.batch.*`, `sdk.message.send`)
  *   return deterministic local mock responses at 0 credits.
+ * - `sdk.workshop.dlc` lists sample author DLC (or preview/game-dlc.json) and enforces the
+ *   click, `beforeReload` and reload rules. State lives in sessionStorage across reloads.
  */
 (function () {
   const cfg = window.__HR_GAME_PREVIEW_CONFIG__ || {};
@@ -517,6 +519,94 @@
     emit('theme:change');
   }
 
+  // Author DLC: three samples cover "off", "on" and "needs confirmation".
+  const sampleDLC = [
+    { workshopId: '00000000-0000-4000-8000-000000000001', name: 'Sample DLC (off)', summary: 'Not enabled yet.', kinds: ['lore', 'display'], residentChars: 320, enabled: false },
+    { workshopId: '00000000-0000-4000-8000-000000000002', name: 'Sample DLC (on)', summary: 'Already enabled.', kinds: ['lore', 'display'], residentChars: 280, enabled: true },
+    { workshopId: '00000000-0000-4000-8000-000000000003', name: 'Sample DLC (confirm)', summary: 'Asks the player to confirm.', kinds: ['lore'], rating: 'R', enabled: false, needsConfirmation: true },
+  ];
+  const dlcOff = mode === 'missing' || params.get('dlc') === 'off';
+  const dlcBeforeStart = params.get('dlc') === 'before-start';
+  const dlcState = loadStorage('dlc', {});
+  const dlcOnPage = {};
+  let dlcBusy = false;
+  function dlcRows() {
+    return (Array.isArray(cfg.dlc) ? cfg.dlc : sampleDLC).map((row) => {
+      const saved = dlcState[row.workshopId] || {};
+      const kinds = Array.isArray(row.kinds) ? row.kinds : ['lore', 'display'];
+      const enabled = saved.enabled ?? row.enabled === true;
+      const enabledForNew = saved.enabledForNew ?? (row.enabledForNew ?? row.enabled === true);
+      const needsConfirmation = row.needsConfirmation === true && !saved.confirmed;
+      const on = dlcBeforeStart ? enabledForNew : enabled;
+      if (!(row.workshopId in dlcOnPage)) dlcOnPage[row.workshopId] = on;
+      const text = (value) => (needsConfirmation ? '' : value || '');
+      return {
+        workshopId: row.workshopId, name: text(row.name), summary: text(row.summary), coverUrl: text(row.coverUrl), rating: text(row.rating || 'G'),
+        version: row.version || 1, kinds, residentChars: row.residentChars || 0,
+        enabled: dlcBeforeStart ? null : enabled, enabledForNew,
+        loaded: !kinds.includes('display') || dlcOnPage[row.workshopId],
+        defaultAttached: row.defaultAttached === true, needsConfirmation,
+      };
+    });
+  }
+  async function dlcSave(beforeReload) {
+    if (typeof beforeReload !== 'function') return false;
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve().then(beforeReload).then(() => true),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(false), 5000); }),
+      ]);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const dlcApi = {
+    async list() {
+      if (dlcOff) throw sdkError('HOST_DENIED');
+      return { items: dlcRows(), canChange: true };
+    },
+    async set(workshopId, enabled, options) {
+      if (dlcOff) throw sdkError('HOST_DENIED');
+      const save = options?.beforeReload;
+      const isId = typeof workshopId === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(workshopId);
+      if (!isId || typeof enabled !== 'boolean' || (save !== undefined && typeof save !== 'function')) {
+        throw sdkError('INVALID_ARGS', 'use set(workshopId, true or false, { beforeReload? })');
+      }
+      if (navigator.userActivation?.isActive !== true) throw sdkError('UNAUTHORIZED', 'Call set() from a player click', { reason: 'gesture' });
+      if (dlcBusy) throw sdkError('BUSY', '', { reason: 'set' });
+      const row = dlcRows().find((item) => item.workshopId === workshopId);
+      if (!row) throw sdkError('HOST_DENIED');
+      calls.push(['workshop.dlc.set', workshopId, enabled]);
+      if (enabled && row.needsConfirmation && params.get('dlcConfirm') === 'deny') throw sdkError('UNAUTHORIZED', '', { reason: 'adult' });
+      if (!enabled && dlcBeforeStart && row.defaultAttached) throw sdkError('HOST_DENIED', '', { reason: 'default' });
+      dlcBusy = true;
+      let reload = false;
+      try {
+        const changed = (dlcBeforeStart ? row.enabledForNew : row.enabled) !== enabled;
+        const display = row.kinds.includes('display') && changed;
+        if (display && !(await dlcSave(options?.beforeReload))) throw sdkError('HOST_DENIED', '', { reason: 'reload' });
+        const saved = dlcState[workshopId] || {};
+        dlcState[workshopId] = { ...saved, [dlcBeforeStart ? 'enabledForNew' : 'enabled']: enabled, confirmed: saved.confirmed || enabled };
+        persistStorage('dlc', dlcState);
+        reload = display;
+        if (reload) setTimeout(() => location.reload(), 60);
+        return {
+          items: dlcRows(),
+          applied: {
+            display: display ? 'reload' : 'none',
+            lore: changed && row.kinds.includes('lore') ? 'next_send' : 'none',
+            opening: changed && row.kinds.includes('opening') ? 'next_start' : 'none',
+          },
+        };
+      } finally {
+        dlcBusy = reload;
+      }
+    },
+  };
+
   const sdk = {
     version: '1',
     capabilities: () => ({
@@ -900,6 +990,7 @@
         if (mode === 'limited-run') {
           throw sdkError('RATE_LIMITED', 'Too many requests', { retryAfter: 2 });
         }
+        if (dlcBusy) throw sdkError('BUSY', 'A DLC switch is in progress');
         const key = scopeKey(contextId, opts.instance, opts.source);
         if (!Array.isArray(contextTranscripts[key])) contextTranscripts[key] = [];
         const admitted = contextTranscripts[key];
@@ -1203,20 +1294,7 @@
       async list() {
         return { items: [] };
       },
-      // The preview has no DLC: the list is empty, and no id can be switched.
-      dlc: {
-        async list() {
-          return { items: [], canChange: false };
-        },
-        async set(workshopId, enabled, options) {
-          const save = options?.beforeReload;
-          const isId = typeof workshopId === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(workshopId);
-          if (!isId || typeof enabled !== 'boolean' || (save !== undefined && typeof save !== 'function')) {
-            throw sdkError('INVALID_ARGS', 'use set(workshopId, true or false, { beforeReload? })');
-          }
-          throw sdkError('HOST_DENIED', 'The preview has no DLC');
-        },
-      },
+      dlc: dlcApi,
       packs: {
         async get() {
           return { active: [] };

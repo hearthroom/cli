@@ -122,6 +122,8 @@
       "workshop.packs.get"
     ],
     "async": [
+      "workshop.dlc.list",
+      "workshop.dlc.set",
       "workshop.list",
       "workshop.packs.get",
       "workshop.packs.apply",

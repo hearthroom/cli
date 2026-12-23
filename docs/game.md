@@ -105,6 +105,16 @@ Mock replies fit the schema, not the rules of the game: a card may still refuse 
 
 A key is `<context>:<tool>`, a tool, a context, or `*` for everything else, looked up in that order. A list is used one reply per call, shared by all instances of the context, and its last reply repeats. `{ "status": "failed" }` is a failed call.
 
+### Trying the author DLC switches
+
+The preview answers `sdk.workshop.dlc.list()` and `set()` with three samples: one off, one on, and one that asks the player to confirm. As on the platform, `set()` needs a player click, and DLC with display content run `beforeReload` first and then reload the page once. Switches last until you close the tab.
+
+- `preview/game-dlc.json` replaces the samples. It is an array of `{workshopId, name, summary, kinds, enabled, needsConfirmation, defaultAttached, residentChars}`; `kinds` holds any of `lore`, `display` and `opening`.
+- `?dlc=before-start` shows the state before a chat exists, where `enabled` is `null`.
+- `?dlc=off` behaves like a host without this feature, and `?dlcConfirm=deny` like a player who declines the confirmation.
+
+The preview does not load a DLC's own scripts, so check the real content in a trial play.
+
 ## Godot 4 Web exports
 
 Use `--engine godot` with `official/engine-godot` to host single-threaded Godot 4.3+ GDScript Web exports (`variant/thread_support=false`, Compatibility Renderer). Place the exported `game.js`, `game.wasm`, `game.pck` (and optional `game.audio.worklet.js`) under `assets/godot/` and copy `addons/hearthroom/` from `official/engine-godot` into your Godot project so GDScript can call `Hearthroom.dispatch()`, `Hearthroom.run_turn()`, and `Hearthroom.checkpoint()` over `JavaScriptBridge`. Both `library` and `github` hosting accept `.wasm` and `.pck` up to 100 MiB per file (`github` hosting is recommended for large builds). C# and multi-threaded exports are not supported.

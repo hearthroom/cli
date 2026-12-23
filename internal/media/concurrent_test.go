@@ -434,7 +434,9 @@ func TestSyncStopsWhenEveryUploadFailsTheSameWay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c, f, intents := refusingLibrary(t, 100, tc.status, tc.code)
 			caps, _ := Probe(context.Background(), c)
-			_, _, err := Sync(context.Background(), c, f, caps, SyncOptions{Concurrency: 4, Save: f.SaveState})
+			// A slow progress line or disk must not let the workers run ahead.
+			slow := func(Progress) { time.Sleep(5 * time.Millisecond) }
+			_, _, err := Sync(context.Background(), c, f, caps, SyncOptions{Concurrency: 4, Save: f.SaveState, Progress: slow})
 			if err == nil || !strings.Contains(err.Error(), tc.code) {
 				t.Fatalf("err = %v, want the reason %q", err, tc.code)
 			}

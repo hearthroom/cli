@@ -536,7 +536,9 @@ func runUploads(parent context.Context, c *api.Client, f *card.Folder, jobs []up
 	}
 	workers = min(workers, MaxConcurrency, len(jobs))
 	queue := make(chan uploadJob)
-	results := make(chan uploadDone, len(jobs))
+	// Unbuffered: a worker starts its next file only after its last result was
+	// read, so at most one upload per worker follows the failure that stops the batch.
+	results := make(chan uploadDone)
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Add(1)

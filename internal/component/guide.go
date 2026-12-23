@@ -333,7 +333,7 @@ func (c Catalog) loadCatalogMap(ctx context.Context, opts GuideOptions) (map[str
 			q.Set("lang", opts.Lang)
 		}
 		var page CatalogPage
-		if err := c.Site.SiteGet(ctx, "/components", q, &page, true); err != nil {
+		if err := c.siteGet(ctx, "/components", q, &page); err != nil {
 			if len(result) == 0 {
 				warnings = append(warnings, "Catalog could not be reached ("+err.Error()+"); showing recipe blueprint without live availability.")
 			}

@@ -2,6 +2,8 @@
 
 You can submit a classic or sandbox card as a game. A reviewer decides whether to list it in Games. You can use your own engine or submit without an engine, components, card tools, contexts or variables.
 
+Component search, installs and `game init` are open only to accounts on the test list for now. Sign in with `hearthroom auth login`. The [update notes](https://sukisuki.ai/updates) will announce when they open to everyone.
+
 ## Submit an existing card
 
 Add a `game` field to `card.json`. For example, a card without an engine can use this declaration.

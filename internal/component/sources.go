@@ -39,7 +39,7 @@ type AccountSources struct {
 
 func (c Catalog) Sources(ctx context.Context) (AccountSources, error) {
 	var result AccountSources
-	err := c.Site.SiteDo(ctx, http.MethodGet, memberSources, nil, &result)
+	err := c.siteDo(ctx, http.MethodGet, memberSources, nil, &result)
 	return result, err
 }
 
@@ -51,7 +51,7 @@ func (c Catalog) AddSource(ctx context.Context, input string) (AccountSource, er
 	var response struct {
 		Item AccountSource `json:"item"`
 	}
-	err = c.Site.SiteDo(ctx, http.MethodPost, memberSources, map[string]string{"repo": "github:" + repo}, &response)
+	err = c.siteDo(ctx, http.MethodPost, memberSources, map[string]string{"repo": "github:" + repo}, &response)
 	return response.Item, err
 }
 
@@ -60,7 +60,7 @@ func (c Catalog) RemoveSource(ctx context.Context, input string) error {
 	if err != nil {
 		return err
 	}
-	return c.Site.SiteDo(ctx, http.MethodDelete, memberSources+"/"+repo, nil, nil)
+	return c.siteDo(ctx, http.MethodDelete, memberSources+"/"+repo, nil, nil)
 }
 
 func (c Catalog) findSource(ctx context.Context, namespace string) (AccountSource, string, error) {
@@ -107,7 +107,7 @@ func (c Catalog) ShowPersonal(ctx context.Context, id string) (CatalogDetail, er
 	if query := c.detailQuery().Encode(); query != "" {
 		path += "?" + query
 	}
-	err = c.Site.SiteDo(ctx, http.MethodGet, path, nil, &detail)
+	err = c.siteDo(ctx, http.MethodGet, path, nil, &detail)
 	if err != nil {
 		return CatalogDetail{}, err
 	}
@@ -149,7 +149,7 @@ func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constrain
 	q.Set("commit", commit)
 	q.Set("install", "1")
 	var proof personalComponent
-	err = c.Site.SiteDo(ctx, http.MethodGet, memberSources+"/"+repo+"/components/"+name+"?"+q.Encode(), nil, &proof)
+	err = c.siteDo(ctx, http.MethodGet, memberSources+"/"+repo+"/components/"+name+"?"+q.Encode(), nil, &proof)
 	if err != nil {
 		return CatalogDetail{}, err
 	}
@@ -218,7 +218,7 @@ func (c Catalog) personalPage(ctx context.Context, source AccountSource, query u
 		Offset  int                 `json:"offset"`
 		HasNext bool                `json:"hasNext"`
 	}
-	if err := c.Site.SiteDo(ctx, http.MethodGet, path, nil, &result); err != nil {
+	if err := c.siteDo(ctx, http.MethodGet, path, nil, &result); err != nil {
 		return page, err
 	}
 	page = CatalogPage{Items: []CatalogEntry{}, Limit: result.Limit, Offset: result.Offset, HasNext: result.HasNext}

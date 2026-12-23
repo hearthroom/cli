@@ -105,7 +105,7 @@ func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semv
 	if exact != "" {
 		q.Set("version", exact)
 	}
-	if err := c.Site.SiteGet(ctx, "/components/"+id, q, &entry, true); err != nil {
+	if err := c.siteGet(ctx, "/components/"+id, q, &entry); err != nil {
 		return entry, err
 	}
 	if entry.ID != id || exact != "" && entry.Version != exact {
@@ -168,12 +168,12 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 		}
 		broad.Set("limit", "100")
 		broad.Set("offset", "0")
-		if err := c.Site.SiteGet(ctx, "/components", broad, &page, true); err != nil {
+		if err := c.siteGet(ctx, "/components", broad, &page); err != nil {
 			return page, err
 		}
 		if page.HasNext {
 			var narrowed CatalogPage
-			if err := c.Site.SiteGet(ctx, "/components", query, &narrowed, true); err == nil {
+			if err := c.siteGet(ctx, "/components", query, &narrowed); err == nil {
 				seen := make(map[string]bool, len(page.Items))
 				for _, item := range page.Items {
 					seen[item.ID] = true
@@ -186,7 +186,7 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 			}
 		}
 	} else {
-		if err := c.Site.SiteGet(ctx, "/components", query, &page, true); err != nil {
+		if err := c.siteGet(ctx, "/components", query, &page); err != nil {
 			return page, err
 		}
 	}

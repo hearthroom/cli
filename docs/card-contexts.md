@@ -55,6 +55,13 @@ One exception: when the context does not set `stream: true` and the whole reply 
 
 One call per instance runs at a time (`BUSY`); `main` and other instances run in parallel, up to a platform limit (default 16). `sdk.context.stop(callId)` stops one call, `list(id, opts)` reads that context's recorded entries (each with `status`, `charged` and `settled`; `interrupted` means the model wrote part of the reply and `charged` covers what it used (a reply cut off by a platform restart is free; summaries it had already finished are not), `failed` means no reply), `instances()` lists instances that already have records, `truncate(id, afterSeq, opts)` stops the instance and keeps history up to a sequence number, and `drop(id, opts)` stops it and deletes all its records so the next `run` starts empty. No call lists declarations, presets, Lorebooks or tools. Unknown ids, disabled sources and denied calls all return the same `CONTEXT_UNAVAILABLE`.
 
+The page shows a bubble with the number of calls in progress. In a game with hidden roles its timing and number can give the story away. When `sdk.capabilities().runningBubble` is true, `sdk.context.showRunning(false)` hides it on this page and `showRunning(true)` brings it back; without the capability the call is `NOT_SUPPORTED`.
+
+- A reload shows the bubble again, so declare it each time the card starts.
+- Put a stop control of your own on screen (`stop(callId)` or the `signal` you passed to `run`). Keep it there for the whole secret phase: one that appears only during a call gives away the same thing.
+- Players can always stop every call from the card activity records in the chat's More menu. Records and charges stay visible.
+- The bubble still appears while the platform pauses the card for calling too often (`PAUSED`).
+
 ## History and who assembles it
 
 A context's preset is a complete copy of the custom preset feature: the same document, compiler and node placement. As in a custom preset, inserting text by depth inside the history is not supported.

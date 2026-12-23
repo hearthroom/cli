@@ -18,8 +18,8 @@ A file that only drafts, older versions or cards other people have already
 played still use is listed with those cards; --yes deletes it. Scripts, data files
 and fonts that no card names are listed too, because another file may load them.
 
-Only your own cards are checked. Workshop extensions are not, so a file that is not
-listed may still be used there.
+Only cards on your own account are checked. Cards on other accounts and Workshop
+extensions are not, so a file that is not listed may still be used there.
 
 ## Usage
 

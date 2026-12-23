@@ -69,6 +69,13 @@ return [r.applied.display, r.items[0].loaded, await code(window.sdk.context.run(
 	}
 	expect("after the reload", run(false, `const i = (await dlc.list()).items[0]; return [i.enabled, i.loaded, sessionStorage.getItem('at')].join()`), "true,true,lobby")
 
+	expect("another save keeps its own switches", run(false, `const saved = await window.sdk.archive.save('one');
+const other = (await dlc.list()).items[0].enabled; await window.sdk.archive.open(saved.id); return [other, (await dlc.list()).items[0].enabled].join()`), "false,true")
+
+	expect("changing save meanwhile drops the switch", run(true, `const before = (await window.sdk.archive.list()).items.find((i) => i.isCurrent).id;
+const got = await code(dlc.set((await dlc.list()).items[1].workshopId, false, { async beforeReload() { await window.sdk.archive.save('two'); } }));
+const other = (await dlc.list()).items[1].enabled; await window.sdk.archive.open(before); return [got, other, (await dlc.list()).items[1].enabled].join()`), "HOST_DENIED,true,true")
+
 	open("?dlc=before-start&dlcConfirm=deny")
 	expect("before a chat", run(false, `return (await dlc.list()).items.map((i) => i.enabled).join() + '|'`), ",,|")
 	open("?dlc=off")

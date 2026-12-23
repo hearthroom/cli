@@ -533,18 +533,20 @@
   function dlcRows() {
     return (Array.isArray(cfg.dlc) ? cfg.dlc : sampleDLC).map((row) => {
       const saved = dlcState[row.workshopId] || {};
+      const page = dlcBeforeStart ? '' : currentConvId;
       const kinds = Array.isArray(row.kinds) ? row.kinds : ['lore', 'display'];
-      const enabled = saved.enabled ?? row.enabled === true;
+      const enabled = saved.chats?.[page] ?? row.enabled === true;
       const enabledForNew = saved.enabledForNew ?? (row.enabledForNew ?? row.enabled === true);
       const needsConfirmation = row.needsConfirmation === true && !saved.confirmed;
       const on = dlcBeforeStart ? enabledForNew : enabled;
-      if (!(row.workshopId in dlcOnPage)) dlcOnPage[row.workshopId] = on;
+      const loadedKey = JSON.stringify([page, row.workshopId]);
+      if (!(loadedKey in dlcOnPage)) dlcOnPage[loadedKey] = on;
       const text = (value) => (needsConfirmation ? '' : value || '');
       return {
         workshopId: row.workshopId, name: text(row.name), summary: text(row.summary), coverUrl: text(row.coverUrl), rating: text(row.rating || 'G'),
         version: row.version || 1, kinds, residentChars: row.residentChars || 0,
         enabled: dlcBeforeStart ? null : enabled, enabledForNew,
-        loaded: !kinds.includes('display') || dlcOnPage[row.workshopId],
+        loaded: !kinds.includes('display') || dlcOnPage[loadedKey],
         defaultAttached: row.defaultAttached === true, needsConfirmation,
       };
     });
@@ -584,12 +586,15 @@
       if (!enabled && dlcBeforeStart && row.defaultAttached) throw sdkError('HOST_DENIED', '', { reason: 'default' });
       dlcBusy = true;
       let reload = false;
+      const startedIn = currentConvId;
       try {
         const changed = (dlcBeforeStart ? row.enabledForNew : row.enabled) !== enabled;
         const display = row.kinds.includes('display') && changed;
         if (display && !(await dlcSave(options?.beforeReload))) throw sdkError('HOST_DENIED', '', { reason: 'reload' });
+        if (startedIn !== currentConvId) throw sdkError('HOST_DENIED');
         const saved = dlcState[workshopId] || {};
-        dlcState[workshopId] = { ...saved, [dlcBeforeStart ? 'enabledForNew' : 'enabled']: enabled, confirmed: saved.confirmed || enabled };
+        const where = dlcBeforeStart ? { enabledForNew: enabled } : { chats: { ...saved.chats, [currentConvId]: enabled } };
+        dlcState[workshopId] = { ...saved, ...where, confirmed: saved.confirmed || enabled };
         persistStorage('dlc', dlcState);
         reload = display;
         if (reload) setTimeout(() => location.reload(), 60);

@@ -46,7 +46,7 @@ version) and author-note (your own notes on the author).
 Every command prints JSON.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
-		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay())
+		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay(), a.reviewRating())
 	for _, category := range reviewerCategories {
 		c.AddCommand(a.reviewerCategory(category))
 	}

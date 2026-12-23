@@ -30,6 +30,7 @@ Every command prints JSON.
 - [`hearthroom review new`](/manual/review/new/) — Review first submissions with a signed-in reviewer account
 - [`hearthroom review originality`](/manual/review/originality/) — List other authors' cards whose setting overlaps this submission, with the overlapping text
 - [`hearthroom review queue`](/manual/review/queue/) — List review submissions
+- [`hearthroom review rating`](/manual/review/rating/) — Correct a card's content rating (for reviewers)
 - [`hearthroom review relay`](/manual/review/relay/) — Review GitHub relay source blocks
 - [`hearthroom review report`](/manual/review/report/) — Summarize suggestions by criteria version over a time range
 - [`hearthroom review show`](/manual/review/show/) — Read one review submission with its card and the allowed suggestion codes

@@ -662,6 +662,7 @@
       "review/new",
       "review/originality",
       "review/queue",
+      "review/rating",
       "review/relay",
       "review/report",
       "review/show",
@@ -872,6 +873,12 @@
     "slug": "review/queue",
     "command": "hearthroom review queue",
     "short": "List review submissions",
+    "parent": "review"
+  },
+  {
+    "slug": "review/rating",
+    "command": "hearthroom review rating",
+    "short": "Correct a card's content rating (for reviewers)",
     "parent": "review"
   },
   {

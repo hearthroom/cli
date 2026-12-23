@@ -72,6 +72,23 @@ issuing the command. After a timeout, retry with that same ID, card number,
 and reason. Restore only removes this deletion restriction. Other visibility
 and moderation rules still apply.
 
+## Rating correction (for reviewers)
+
+```sh
+hearthroom review rating <cardNumber> --set PG12 --reason '<reason the author will read>'
+hearthroom review rating <cardNumber> --set PG12 --reason '<reason the author will read>' --yes
+```
+
+Ratings are G, P, PG12, PG15 and R. The first command only prints the card's
+name, its rating now and the new one. Check them, then add `--yes` to change the
+rating. The result has the rating before and after. After a timeout, retry with
+the same `--operation-id <UUID>`, rating and reason.
+
+The new rating also becomes the lowest one the author can submit for this card.
+The author of a published card is notified and reads the reason. The site records
+the change. It refuses accounts without review permission, your
+own cards, and changes to or from R when your account has no age verification.
+
 ## Shadow-review commands
 
 ```sh

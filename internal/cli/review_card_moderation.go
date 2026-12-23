@@ -12,6 +12,10 @@ import (
 
 var reviewOperationIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
+func validReviewOperationID(id string) bool {
+	return reviewOperationIDPattern.MatchString(id) && id != "00000000-0000-0000-0000-000000000000"
+}
+
 func (a *App) reviewCardRemoval(action string) *cobra.Command {
 	var operationID, reason string
 	cmd := &cobra.Command{
@@ -38,7 +42,7 @@ func (a *App) reviewCardRemoval(action string) *cobra.Command {
 					return err
 				}
 			}
-			if !reviewOperationIDPattern.MatchString(op) || op == "00000000-0000-0000-0000-000000000000" {
+			if !validReviewOperationID(op) {
 				return output.Exitf(2, "--operation-id must be a UUID")
 			}
 			body["operationId"] = op

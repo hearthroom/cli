@@ -72,7 +72,7 @@ hearthroom component source ls
 hearthroom component source rm github:owner/repo
 ```
 
-`official/<name>` and `community/<name>` are the same component at different stages, and a card holds one of them. A component that asks for either is satisfied by the one in the card. To switch, add the other one: `hearthroom component add community/game-core` replaces `official/game-core` and keeps the asset keys and the other components.
+`official/<name>` and `community/<name>` are the same component at different stages, and a card holds one of them. A component that asks for either is satisfied by the one in the card. If that one is too old, it moves to a version from its own source that fits every component in the card. When there is none, nothing changes, and the message lists who needs what and, if the other source has a version that fits, the command that switches to it. To switch, add the other one: `hearthroom component add community/game-core` replaces `official/game-core` and keeps the asset keys and the other components.
 
 When a new version stores saves in another format, `component add` and `component update` stop and list it, because players of a published card may lose progress. Read the component's notes on old saves, then add `--accept-save-format` to continue.
 

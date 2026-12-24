@@ -471,7 +471,7 @@ func TestComponentAddSwitchesSourceAndAsksAboutSaves(t *testing.T) {
 		t.Fatalf("the save format changed without asking: %v", err)
 	}
 	out, err := run("component", "add", "community/game-core@1.1.0")
-	if err != nil || !strings.Contains(out, "Replaced official/game-core@1.0.0.") {
+	if err != nil || !strings.Contains(out, "official/game-core@1.0.0 → community/game-core@1.1.0") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	if _, err := run("component", "update"); err == nil || !strings.Contains(err.Error(), "--accept-save-format") {

@@ -3,7 +3,7 @@
 ## 0.13.43 (unreleased)
 
 - The official and community copies of a component now stand in for each other. A card with `community/game-core` can install components that ask for `official/game-core`, and the other way round. The copy in the card stays, and moves to a newer version of its own source when a component needs one.
-- `component update` finishes on cards whose engine was published against the community core, and also updates a component that others depend on.
+- `component update` works on cards whose engine was published against the community core. It also updates components that others depend on, to the newest version that fits all of them, and lists what changed.
 - `component add` with the other source's copy, such as `component add community/game-core`, replaces the one in the card. Asset keys and the other components stay as they are.
 - `component add` and `component update` stop before a component changes the format of players' saves. Add `--accept-save-format` to continue.
 

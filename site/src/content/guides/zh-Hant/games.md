@@ -61,7 +61,7 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` 會下載固定 commit 的組件，逐一用 SHA-256 核對檔案，複製到 `assets/components/`，把已驗證的 manifest 快取到 `.hearthroom/component-manifests/`，記錄在 `hearthroom.lock.json` 並自動更新 `assets/manifest.json`（加 `--no-manifest` 可略過）。沒有指定版本時，取用最新版。它依賴的官方源或社群源組件會一併安裝。`official/<name>` 與 `community/<name>` 是同一個組件，`official/*` 是穩定版，`community/*` 是最新版。一張卡只裝其中一份，其他組件不論要求哪一份，都會使用卡片裡已有的那份。想切換時，直接安裝另一份就會取代。新版本若改變玩家存檔的格式，指令會先停下，加上 `--accept-save-format` 才會繼續。加入之後，這些檔案就屬於這張卡，跟著卡片的託管方式走。
+`component add <id>[@version]` 會下載固定 commit 的組件，逐一用 SHA-256 核對檔案，複製到 `assets/components/`，把已驗證的 manifest 快取到 `.hearthroom/component-manifests/`，記錄在 `hearthroom.lock.json` 並自動更新 `assets/manifest.json`（加 `--no-manifest` 可略過）。沒有指定版本時，取用最新版。它依賴的官方源或社群源組件會一併安裝。`official/<name>` 與 `community/<name>` 是同一個組件，`official/*` 是穩定版，`community/*` 是最新版。一張卡只裝其中一份，其他組件不論要求哪一份，都會使用卡片裡已有的那份；版本太舊時，會在它原本的源裡升級到所有組件都適用的版本。想切換時，直接安裝另一份就會取代。新版本若改變玩家存檔的格式，指令會先停下，加上 `--accept-save-format` 才會繼續。加入之後，這些檔案就屬於這張卡，跟著卡片的託管方式走。
 
 只有執行 `hearthroom component update` 時，版本才會變動，並一併刷新 manifest 快取與 `assets/manifest.json`。`component verify` 不需連網，依鎖定檔核對已安裝的檔案；`component remove <id>` 移除組件並同步更新 `assets/manifest.json`；`component restore` 可依鎖檔固定 commit（或離線搭配 `--source-dir`）補回缺少的組件檔與 manifest 快取。每個組件都附有一份 AI Agent 指南，檔名寫在它的 `component.json` 裡，說明該組件介面的細節。
 

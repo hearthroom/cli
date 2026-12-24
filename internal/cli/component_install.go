@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -142,7 +141,7 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 			var next component.Lock
 			var manifestEntries int
 			var manifestSynced bool
-			var replaced []string
+			var changes []string
 			err = component.WithLock(f.Dir, func() error {
 				old, err := component.LoadLock(f.Dir)
 				if err != nil {
@@ -164,7 +163,7 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 				if _, err := catalog.EnsureManifestCaches(cmd.Context(), f.Dir, old, component.RestoreOptions{}); err != nil {
 					return err
 				}
-				nextLock, packages, err := catalog.Plan(cmd.Context(), old, args, update)
+				nextLock, packages, err := catalog.PlanCard(cmd.Context(), f.Dir, old, args, update)
 				if err != nil {
 					return err
 				}
@@ -190,11 +189,7 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 						manifestSynced = true
 					}
 				}
-				for _, item := range old.Components {
-					if !slices.ContainsFunc(nextLock.Components, func(now component.Locked) bool { return now.ID == item.ID }) {
-						replaced = append(replaced, item.ID+"@"+item.Version)
-					}
-				}
+				changes = component.Changes(old, nextLock)
 				next = nextLock
 				return nil
 			})
@@ -204,8 +199,10 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 			if err := a.printInstalled(next); err != nil {
 				return err
 			}
-			if !a.Out.JSON && len(replaced) != 0 {
-				a.Out.Line("Replaced %s.", strings.Join(replaced, ", "))
+			if !a.Out.JSON {
+				for _, change := range changes {
+					a.Out.Line("%s", change)
+				}
 			}
 			if !a.Out.JSON && manifestSynced {
 				a.Out.Line("Updated %s (%d entries).", game.AssetFile, manifestEntries)

@@ -70,8 +70,8 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
 	if !got.RunningBubble || !reflect.DeepEqual(got.ShowRunning, []string{"undefined", "undefined", "INVALID_ARGS"}) {
 		t.Errorf("showRunning: capability %v, outcomes %v", got.RunningBubble, got.ShowRunning)
 	}
-	// The samples do not hold this id, so changing it is refused before the card saves.
-	if !reflect.DeepEqual(got.Set, []string{"HOST_DENIED", "INVALID_ARGS", "INVALID_ARGS", "INVALID_ARGS"}) || got.Saved != 0 {
+	// Without a player click a switch is refused before the card saves; wrong arguments are reported first.
+	if !reflect.DeepEqual(got.Set, []string{"UNAUTHORIZED", "INVALID_ARGS", "INVALID_ARGS", "INVALID_ARGS"}) || got.Saved != 0 {
 		t.Errorf("dlc.set outcomes %v, saved %d", got.Set, got.Saved)
 	}
 

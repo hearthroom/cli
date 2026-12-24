@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.42 (unreleased)
+
+- `game preview` answers `sdk.workshop.dlc` with three sample author DLC, or the ones in `preview/game-dlc.json`, so a card can try its own DLC switches before pushing. `set()` needs a player click, runs `beforeReload` first and reloads the page once for display content. The list used to be empty.
+
 ## 0.13.41
 
 - Reviewers can put a claimed card on hold with `review hold`, and release any hold, including another reviewer's, with `review unhold`. Releasing someone else's hold needs a reason, and that reviewer is notified.

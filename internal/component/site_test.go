@@ -153,7 +153,12 @@ func TestRefusedSignInRenewalKeepsItsAdvice(t *testing.T) {
 // not the same as it having no release.
 func TestGuideReportsARefusedLookup(t *testing.T) {
 	for _, query := range []string{"official/game-core", "game-core"} {
-		_, err := siteAnswering(t, func(*http.Request) (int, string, http.Header) {
+		_, err := siteAnswering(t, func(*http.Request) (int, string, http.Header) { return 503, `{"error":"unavailable"}`, nil }).
+			BuildGuide(t.Context(), query, component.GuideOptions{})
+		if !api.IsStatus(err, http.StatusServiceUnavailable) {
+			t.Errorf("%s: %v", query, err)
+		}
+		_, err = siteAnswering(t, func(*http.Request) (int, string, http.Header) {
 			return 429, `{"error":"rate_limited"}`, http.Header{"Retry-After": {"30"}}
 		}).BuildGuide(t.Context(), query, component.GuideOptions{})
 		if err == nil || !strings.Contains(err.Error(), "try again in 30 seconds") {

@@ -166,6 +166,9 @@ func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constrain
 		return CatalogDetail{}, fmt.Errorf("%s now points to github:%s; the lock records %s", id, repo, previous.Source)
 	}
 	version, commit, err := c.GitHub.ComponentTag(ctx, repo, name, exact, constraints)
+	if errors.Is(err, errGitHubMoved) {
+		return CatalogDetail{}, fmt.Errorf("%s: %w; remove source github:%s and add it again at its new address", id, err, repo)
+	}
 	if err != nil {
 		return CatalogDetail{}, err
 	}
@@ -214,7 +217,11 @@ func (g GitHub) taggedComponent(ctx context.Context, repo, commit, id, version s
 		return IndexEntry{}, nil, fmt.Errorf("decode %s %s: %w", repo, IndexFile, err)
 	}
 	namespace, _, _ := strings.Cut(id, "/")
-	at := slices.IndexFunc(index.Components, func(entry IndexEntry) bool { return entry.ID == id })
+	named := func(entry IndexEntry) bool { return entry.ID == id }
+	at := slices.IndexFunc(index.Components, named)
+	if at >= 0 && slices.ContainsFunc(index.Components[at+1:], named) {
+		return IndexEntry{}, nil, fmt.Errorf("%s is listed more than once in %s of github:%s", id, IndexFile, repo)
+	}
 	if source.Name != namespace || at < 0 || index.Components[at].Version != version || !slices.Contains(source.Components, index.Components[at].Dir) {
 		return IndexEntry{}, nil, fmt.Errorf("%s@%s is not declared by the tagged source", id, version)
 	}
@@ -251,8 +258,8 @@ func (c Catalog) ShowPersonalVersion(ctx context.Context, id, version string) (C
 		return detail, err
 	}
 	for _, file := range []struct{ name, lang string }{{"README." + c.language() + ".md", c.language()}, {"README.md", "default"}} {
-		data, err := c.GitHub.File(ctx, detail.Source, detail.Commit, detail.Directory+"/"+file.name, IndexLimit)
-		if errors.Is(err, errGitHubNotFound) {
+		data, err := c.GitHub.File(ctx, detail.Source, detail.Commit, detail.Directory+"/"+file.name, 64<<10)
+		if errors.Is(err, errGitHubNotFound) || errors.Is(err, errUnusableFile) {
 			continue
 		}
 		if err != nil {

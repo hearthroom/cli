@@ -3,6 +3,7 @@ package component
 import (
 	"bytes"
 	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -178,7 +179,7 @@ func packComponent(root *os.Root, source Source, dir, target string) ([]byte, []
 	var total int64
 	for i := range files {
 		file := &files[i]
-		if file.License != "" {
+		if file.License != "" && target != "" {
 			if err := checkLicense(target, file.License); err != nil {
 				return nil, nil, IndexEntry{}, fmt.Errorf("%s: %w", file.Path, err)
 			}
@@ -294,6 +295,13 @@ func packagePaths(root *os.Root, dir string, manifest Manifest) ([]File, error) 
 	return result, nil
 }
 
+// spdxLicenses is the SPDX license list, version 3.0.23 of spdx-license-ids
+// (CC0-1.0), the same list the site checks sources against.
+//
+//go:embed spdx.txt
+var spdxText string
+var spdxLicenses = strings.Fields(spdxText)
+
 func checkLicense(target, license string) error {
 	if license == "" || strings.TrimSpace(license) != license || strings.ContainsAny(license, "\r\n") {
 		return fmt.Errorf("invalid license %q", license)
@@ -308,7 +316,10 @@ func checkLicense(target, license string) error {
 			return nil
 		}
 	case "":
-		return nil
+		if slices.Contains(spdxLicenses, license) {
+			return nil
+		}
+		return fmt.Errorf("license %q is not an SPDX license ID; see https://spdx.org/licenses/", license)
 	default:
 		return fmt.Errorf("unknown submission target %q", target)
 	}

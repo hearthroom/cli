@@ -157,7 +157,7 @@ func pullGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, asset
 	}
 
 	var packages []component.Package
-	catalog := component.Catalog{Site: c, GitHub: component.GitHub{HTTP: c.HTTP}}
+	catalog := component.Catalog{Site: c, GitHub: component.NewGitHub(c.HTTP)}
 	for _, item := range lock.Components {
 		pkg, err := catalog.Restore(ctx, item)
 		if err != nil {

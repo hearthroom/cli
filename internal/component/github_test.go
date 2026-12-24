@@ -35,6 +35,13 @@ func TestGitHubLimitSaysWhenToTryAgain(t *testing.T) {
 	}
 }
 
+func TestNewGitHubUsesTheUsersToken(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "mine")
+	if NewGitHub(nil).Token != "mine" {
+		t.Fatal("GITHUB_TOKEN was not used")
+	}
+}
+
 // The user's token raises the API limit. File downloads do not need it, and a
 // redirect must not carry it anywhere else.
 func TestGitHubTokenGoesToTheAPIOnly(t *testing.T) {

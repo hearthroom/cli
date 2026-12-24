@@ -28,6 +28,8 @@ type personalSource struct {
 	rating    string
 	index     func(string) string
 	requires  string
+	edit      func(manifest string) string
+	moved     bool
 	downloads []string
 	site      []string
 }
@@ -37,7 +39,11 @@ func (f *personalSource) manifest(name string) string {
 	if name == "doors" && f.requires != "" {
 		requires = f.requires
 	}
-	return fmt.Sprintf(`{"id":"demo-tools/%s","version":"1.2.3","kind":"template","engine":"none","rating":%q,"title":{"en":"Doors","zh-Hant":"門"},"summary":{"en":"Open a door","zh-Hant":"開門"},"license":"MIT","authors":["demo"],"cover":"media/cover.webp","requires":{"protocol":2,"capabilities":[],"components":%s},"files":[{"path":"assets/test.txt","bytes":3,"sha256":%q}],"provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`, name, f.rating, requires, digest([]byte("abc")))
+	text := fmt.Sprintf(`{"id":"demo-tools/%s","version":"1.2.3","kind":"template","engine":"none","rating":%q,"title":{"en":"Doors","zh-Hant":"門"},"summary":{"en":"Open a door","zh-Hant":"開門"},"license":"MIT","authors":["demo"],"cover":"media/cover.webp","requires":{"protocol":2,"capabilities":[],"components":%s},"files":[{"path":"assets/test.txt","bytes":3,"sha256":%q}],"provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`, name, f.rating, requires, digest([]byte("abc")))
+	if f.edit != nil {
+		text = f.edit(text)
+	}
+	return text
 }
 
 func (f *personalSource) catalog(t *testing.T) Catalog {
@@ -46,7 +52,7 @@ func (f *personalSource) catalog(t *testing.T) Catalog {
 	}
 	client := api.New("https://provider.test", "https://site.test", "fixture", func(context.Context) (string, error) { return "account", nil })
 	client.HTTP = &http.Client{Transport: fixtureTransport(func(req *http.Request) (*http.Response, error) {
-		status, body := http.StatusOK, ""
+		status, body, location := http.StatusOK, "", ""
 		switch req.URL.Host {
 		case "site.test":
 			f.site = append(f.site, req.URL.Path)
@@ -60,6 +66,9 @@ func (f *personalSource) catalog(t *testing.T) Catalog {
 			name, ok := strings.CutPrefix(req.URL.Path, "/repos/demo/game-tools/git/matching-refs/tags/")
 			if req.Header.Get("Authorization") != "" || !ok {
 				t.Errorf("unexpected GitHub request %s", req.URL)
+			}
+			if f.moved {
+				status, location = http.StatusMovedPermanently, "https://api.github.com/repositories/1/git/matching-refs/tags/"+name
 			}
 			commit := sourceCommit
 			if name == "locks@" {
@@ -95,7 +104,7 @@ func (f *personalSource) catalog(t *testing.T) Catalog {
 		default:
 			t.Errorf("unexpected host %s", req.URL.Host)
 		}
-		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}, "Location": {location}}, Body: io.NopCloser(strings.NewReader(body))}, nil
 	})}
 	return Catalog{Site: client, GitHub: GitHub{HTTP: client.HTTP}}
 }
@@ -149,6 +158,13 @@ func TestPersonalInstallIsRefused(t *testing.T) {
 		"site down":            {personalSource{sources: `{"error":"unavailable"}`, status: 503}, "503"},
 		"rated R":              {personalSource{sources: ok, rating: "R"}, "rated R"},
 		"rated R, not said":    {personalSource{sources: strings.Replace(ok, `,"allowAdult":false`, "", 1), rating: "R"}, "rated R"},
+		"not an SPDX license":  {personalSource{sources: ok, edit: func(s string) string { return strings.Replace(s, `"MIT"`, `"Proprietary"`, 1) }}, "not an SPDX license ID"},
+		"index hides license":  {personalSource{sources: ok, edit: func(s string) string { return strings.Replace(s, `"MIT"`, `"ISC"`, 1) }}, "differs from the source index"},
+		"index hides kind":     {personalSource{sources: ok, edit: func(s string) string { return strings.Replace(s, `"kind":"template"`, `"kind":"ui"`, 1) }}, "demo-tools/doors"},
+		"index hides engine":   {personalSource{sources: ok, edit: func(s string) string { return strings.Replace(s, `"engine":"none"`, `"engine":"dom"`, 1) }}, "differs from the source index"},
+		"index hides version":  {personalSource{sources: ok, edit: func(s string) string { return strings.Replace(s, `"1.2.3"`, `"1.2.4"`, 1) }}, "differs from the source index"},
+		"listed twice":         {personalSource{sources: ok, index: func(s string) string { return strings.ReplaceAll(s, "demo-tools/locks", "demo-tools/doors") }}, "listed more than once"},
+		"repository renamed":   {personalSource{sources: ok, moved: true}, "renamed or moved on GitHub"},
 		"index hides rating":   {personalSource{sources: ok, rating: "R", index: func(s string) string { return strings.ReplaceAll(s, `"rating":"R"`, `"rating":"G"`) }}, "differs from the source index"},
 		"not in the index":     {personalSource{sources: ok, index: func(string) string { return `{"protocol":1,"components":[]}` }}, "is not declared by the tagged source"},
 		"undeclared directory": {personalSource{sources: ok, index: func(s string) string { return strings.ReplaceAll(s, `"components/doors"`, `"other/doors"`) }}, "is not declared by the tagged source"},
@@ -164,6 +180,29 @@ func TestPersonalInstallIsRefused(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every component asks again: a block can arrive between two of them, and an
+// update is an installation too.
+func TestPersonalUpdateAsksAgain(t *testing.T) {
+	source := &personalSource{sources: accountSources("ok", "[]", "false"), requires: `{"demo-tools/locks":"^1.0.0"}`}
+	catalog := source.catalog(t)
+	refs := []string{"demo-tools/doors"}
+	lock, packages, err := catalog.Plan(t.Context(), EmptyLock(), refs, false)
+	if err != nil || len(packages) != 2 || len(source.site) != 2 {
+		t.Fatalf("%d packages, site asked %d times, %v", len(packages), len(source.site), err)
+	}
+	if _, _, err := catalog.Plan(t.Context(), lock, refs, true); err != nil || len(source.site) != 4 {
+		t.Fatalf("update: site asked %d times, %v", len(source.site), err)
+	}
+	source.sources = accountSources("ok", `["`+sourceCommit+`"]`, "false")
+	if _, _, err := catalog.Plan(t.Context(), lock, refs, true); err == nil || !strings.Contains(err.Error(), "is blocked at commit") {
+		t.Fatalf("a blocked commit was updated to: %v", err)
+	}
+	source.sources = strings.Replace(accountSources("ok", "[]", "false"), "game-tools", "other-tools", 1)
+	if _, _, err := catalog.Plan(t.Context(), lock, refs, true); err == nil || !strings.Contains(err.Error(), "now points to github:demo/other-tools") {
+		t.Fatalf("another repository took over the name: %v", err)
 	}
 }
 

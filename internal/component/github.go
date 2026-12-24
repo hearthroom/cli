@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,7 +20,11 @@ import (
 	"github.com/hearthroom/cli/internal/gamecontract"
 )
 
-var errGitHubNotFound = errors.New("GitHub returned HTTP 404")
+var (
+	errGitHubNotFound = errors.New("GitHub returned HTTP 404")
+	errGitHubMoved    = errors.New("the repository was renamed or moved on GitHub")
+	errUnusableFile   = errors.New("the file cannot be used")
+)
 
 var commitPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
 
@@ -29,6 +34,13 @@ type GitHub struct {
 	// Token is the user's own GitHub token, if any. It raises the hourly limit
 	// and goes to api.github.com only.
 	Token string
+	// refuseMoves reads a source only at its current address.
+	refuseMoves bool
+}
+
+// NewGitHub reads GitHub with the user's own GITHUB_TOKEN when it is set.
+func NewGitHub(client *http.Client) GitHub {
+	return GitHub{HTTP: client, Token: os.Getenv("GITHUB_TOKEN")}
 }
 
 // limitError says when a GitHub limit ends and how to get a higher one.
@@ -57,7 +69,7 @@ func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]by
 		client = *g.HTTP
 	}
 	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
-		if req.URL.Scheme != "https" || req.URL.Host != host || len(via) >= 4 {
+		if g.refuseMoves || req.URL.Scheme != "https" || req.URL.Host != host || len(via) >= 4 {
 			return http.ErrUseLastResponse
 		}
 		return nil
@@ -86,6 +98,9 @@ func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]by
 		if res.StatusCode == http.StatusUnauthorized && host == "api.github.com" && g.Token != "" {
 			return nil, errors.New("GitHub refused GITHUB_TOKEN; replace it, or unset it to read without a token")
 		}
+		if g.refuseMoves && res.StatusCode >= 300 && res.StatusCode < 400 {
+			return nil, errGitHubMoved
+		}
 		if res.StatusCode == http.StatusNotFound {
 			return nil, fmt.Errorf("%w for %s", errGitHubNotFound, endpoint)
 		}
@@ -96,7 +111,7 @@ func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]by
 		return nil, err
 	}
 	if int64(len(data)) > max {
-		return nil, fmt.Errorf("GitHub file %s exceeds %d bytes", endpoint, max)
+		return nil, fmt.Errorf("%w: GitHub file %s exceeds %d bytes", errUnusableFile, endpoint, max)
 	}
 	return data, nil
 }
@@ -115,7 +130,7 @@ func (g GitHub) File(ctx context.Context, source, commit, file string, max int64
 	}
 	data, err := g.get(ctx, "raw.githubusercontent.com", "/"+repo+"/"+commit+"/"+strings.Join(segments, "/"), max)
 	if err == nil && strings.HasPrefix(string(data[:min(len(data), 64)]), "version https://git-lfs.github.com/spec/v1") {
-		return nil, fmt.Errorf("%s is a Git LFS pointer", file)
+		return nil, fmt.Errorf("%w: %s is a Git LFS pointer", errUnusableFile, file)
 	}
 	return data, err
 }
@@ -181,6 +196,7 @@ type gitRef struct {
 }
 
 func (g GitHub) ComponentTag(ctx context.Context, repo, name, exact string, rule *semver.Constraints) (string, string, error) {
+	g.refuseMoves = true
 	prefix := "refs/tags/" + name + "@"
 	data, err := g.get(ctx, "api.github.com", "/repos/"+repo+"/git/matching-refs/tags/"+url.PathEscape(name+"@"), 512<<10)
 	if err != nil {

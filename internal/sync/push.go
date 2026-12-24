@@ -223,7 +223,7 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 				old.Ref == config.Ref && old.Root == config.Root {
 				config.Commit = old.Commit
 			}
-			gh := component.GitHub{HTTP: c.HTTP}
+			gh := component.NewGitHub(c.HTTP)
 			pin, err := game.VerifyGitHub(ctx, gh, manifest, config)
 			if err != nil && config.Commit != "" {
 				config.Commit = ""

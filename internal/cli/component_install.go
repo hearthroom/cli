@@ -19,7 +19,7 @@ import (
 
 func (a *App) componentCatalog() component.Catalog {
 	client := a.Client()
-	return component.Catalog{Site: client, GitHub: component.GitHub{HTTP: client.HTTP, Token: os.Getenv("GITHUB_TOKEN")}}
+	return component.Catalog{Site: client, GitHub: component.NewGitHub(client.HTTP)}
 }
 
 func (a *App) componentSearch() *cobra.Command {

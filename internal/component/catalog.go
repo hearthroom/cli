@@ -96,7 +96,7 @@ func CuratedRepository(source string) (string, error) {
 	}
 }
 
-func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semver.Constraints) (CatalogDetail, error) {
+func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints Range) (CatalogDetail, error) {
 	if !Curated(id) {
 		return CatalogDetail{}, fmt.Errorf("%s requires an account source and tag authorization", id)
 	}
@@ -123,7 +123,7 @@ func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semv
 
 var errNoMatchingVersion = errors.New("no published version matches")
 
-func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constraints *semver.Constraints) (CatalogDetail, error) {
+func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constraints Range) (CatalogDetail, error) {
 	var versions []*semver.Version
 	for _, past := range entry.Versions {
 		version, err := semver.StrictNewVersion(past.Version)

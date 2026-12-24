@@ -61,7 +61,7 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고, 검증된 매니페스트를 `.hearthroom/component-manifests/`에 캐시하며 `hearthroom.lock.json`에 기록하고 `assets/manifest.json`을 자동으로 갱신합니다(`--no-manifest`로 생략 가능). 버전을 지정하지 않으면 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. `official/<name>`과 `community/<name>`은 같은 컴포넌트이며, `official/*`은 안정 버전, `community/*`는 최신 버전입니다. 카드에는 둘 중 하나만 들어가고, 다른 컴포넌트가 어느 쪽을 요구하든 카드에 있는 것을 사용합니다. 바꾸려면 다른 쪽을 추가하면 기존 것을 대체합니다. 카드에 있는 것이 너무 오래되면 같은 소스에서 모든 컴포넌트에 맞는 버전으로 올립니다. 새 버전에서 플레이어의 저장 형식이 바뀌면 명령이 먼저 멈추고, `--accept-save-format`을 붙이면 계속합니다. 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
+`component add <id>[@version]`은 고정된 커밋의 컴포넌트를 내려받아 모든 파일을 SHA-256으로 검사한 뒤 `assets/components/`에 복사하고, 검증된 매니페스트를 `.hearthroom/component-manifests/`에 캐시하며 `hearthroom.lock.json`에 기록하고 `assets/manifest.json`을 자동으로 갱신합니다(`--no-manifest`로 생략 가능). 버전을 지정하지 않으면 다른 컴포넌트에도 맞는 최신 버전을 가져옵니다. 공식 소스나 커뮤니티 소스의 컴포넌트에 대한 의존성도 함께 설치됩니다. `official/<name>`과 `community/<name>`은 같은 컴포넌트이며, `official/*`은 안정 버전, `community/*`는 최신 버전입니다. 카드에는 둘 중 하나만 들어가고, 다른 컴포넌트가 어느 쪽을 요구하든 카드에 있는 것을 사용합니다. 바꾸려면 다른 쪽을 추가하면 기존 것을 대체합니다. 카드에 있는 것이 너무 오래되면 같은 소스에서 모든 컴포넌트에 맞는 버전으로 올립니다. 새 버전에서 플레이어의 저장 형식이 바뀌면 명령이 먼저 멈추고, `--accept-save-format`을 붙이면 계속합니다. 추가된 파일은 카드의 일부가 되며, 카드의 호스팅 방식을 따릅니다.
 
 버전은 `hearthroom component update`를 실행할 때만 바뀌며 캐시와 `assets/manifest.json`도 함께 갱신됩니다. `component verify`는 온라인에 접속하지 않고 설치된 파일을 잠금 파일과 대조하고, `component remove <id>`는 컴포넌트를 제거한 뒤 `assets/manifest.json`을 갱신하며, `component restore`는 잠금 파일의 커밋(오프라인에서는 `--source-dir`)에서 빠진 파일이나 매니페스트 캐시를 복구합니다. 컴포넌트마다 인터페이스를 자세히 설명하는 Agent 가이드가 있고, 그 파일은 `component.json`에 지정되어 있습니다.
 

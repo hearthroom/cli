@@ -6,6 +6,7 @@
 - `component update` works on cards whose engine was published against the community core. It also updates components that others depend on, to the newest version that fits all of them, and lists what changed.
 - `component add` with the other source's copy, such as `component add community/game-core`, replaces the one in the card. Asset keys and the other components stay as they are.
 - `component add` and `component update` stop before a component changes the format of players' saves. Add `--accept-save-format` to continue.
+- `component search` says when there are more components than it lists.
 
 ## 0.13.42
 

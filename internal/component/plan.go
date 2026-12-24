@@ -27,9 +27,10 @@ type Installer struct {
 	waiting   map[string]bool
 }
 
+// need is a range that by ("id@version") puts on wanted.
 type need struct{ by, wanted, versions string }
 
-var errPlanAgain = errors.New("a new range rules out a picked version")
+var errPlanAgain = errors.New("the version ranges of these components rule each other out; add or update them one at a time")
 
 // Plan is PlanCard without a folder, so ranges of installed components that are
 // not part of the plan are left to the check before writing.
@@ -77,10 +78,11 @@ func (c Catalog) PlanCard(ctx context.Context, dir string, lock Lock, refs []str
 			}
 		}
 	}
-	// Every round learns a range it did not have, so this ends.
-	for {
+	for round := 0; ; round++ {
 		err := p.pick(ctx, ids)
-		if errors.Is(err, errPlanAgain) {
+		// Each round learns something. Ranges that keep ruling each other out
+		// would go round in circles.
+		if errors.Is(err, errPlanAgain) && round < 100 {
 			continue
 		}
 		if err != nil {
@@ -112,7 +114,7 @@ func (p *Installer) pick(ctx context.Context, ids []string) error {
 		requires := p.installed[id].Requires.Components
 		for _, wanted := range slices.Sorted(maps.Keys(requires)) {
 			if _, changed := p.loaded[p.inCard(wanted)]; changed {
-				if err := p.check(p.inCard(wanted), need{id, wanted, requires[wanted]}); err != nil {
+				if err := p.check(ctx, p.inCard(wanted), need{id + "@" + p.installed[id].Version, wanted, requires[wanted]}); err != nil {
 					return err
 				}
 			}
@@ -121,63 +123,139 @@ func (p *Installer) pick(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// check records what a component needs from the picked version of id.
-func (p *Installer) check(id string, n need) error {
-	rule, err := semver.NewConstraint(n.versions)
+// check records what a component needs from id and compares the picked version.
+func (p *Installer) check(ctx context.Context, id string, n need) error {
+	one, err := rule([]need{n})
 	if err != nil {
-		return fmt.Errorf("%s: invalid version range for %s: %w", n.by, n.wanted, err)
+		return err
 	}
 	learned := !slices.Contains(p.needs[id], n)
 	if learned {
 		p.needs[id] = append(p.needs[id], n)
 	}
 	picked, ok := p.loaded[id]
-	if !ok || satisfies(rule, picked.Lock.Version) {
+	if !ok || satisfies(one, picked.Lock.Version) {
 		return nil
 	}
 	if !learned || p.named[id] != "" {
-		return p.doesNotFit(id, picked.Lock.Version)
+		return p.doesNotFit(ctx, id, picked.Lock.Version)
 	}
+	p.forget(id, "")
 	return errPlanAgain
 }
 
-func satisfies(rule *semver.Constraints, version string) bool {
+// Range is what a version has to meet; *semver.Constraints is one.
+type Range interface {
+	Check(*semver.Version) bool
+	String() string
+}
+
+// ranges are checked one by one: joined into one expression, a range that allows
+// prereleases would allow them for all, and alternatives would multiply.
+type ranges []*semver.Constraints
+
+func (r ranges) Check(version *semver.Version) bool {
+	return !slices.ContainsFunc(r, func(rule *semver.Constraints) bool { return !rule.Check(version) })
+}
+
+func (r ranges) String() string {
+	var texts []string
+	for _, rule := range r {
+		texts = append(texts, rule.String())
+	}
+	return strings.Join(texts, " and ")
+}
+
+func satisfies(rule Range, version string) bool {
 	parsed, err := semver.StrictNewVersion(version)
 	return err == nil && (rule == nil || rule.Check(parsed))
 }
 
-// rule joins everything known to be needed from id, or returns nil.
-func (p *Installer) rule(id string) (*semver.Constraints, error) {
-	if len(p.needs[id]) == 0 {
+// rule is everything the given needs ask for, or nil.
+func rule(needs []need) (Range, error) {
+	var all ranges
+	for _, n := range needs {
+		one, err := semver.NewConstraint(n.versions)
+		if err != nil {
+			return nil, fmt.Errorf("%s: invalid version range for %s: %w", n.by, n.wanted, err)
+		}
+		all = append(all, one)
+	}
+	if len(all) == 0 {
 		return nil, nil
 	}
-	// "a || b" with "c" is "a, c || b, c".
-	joined := []string{""}
-	for _, n := range p.needs[id] {
-		var next []string
-		for _, have := range joined {
-			for part := range strings.SplitSeq(n.versions, "||") {
-				both := strings.TrimPrefix(have+", "+strings.TrimSpace(part), ", ")
-				if !slices.Contains(next, both) {
-					next = append(next, both)
-				}
-			}
-		}
-		joined = next
-	}
-	return semver.NewConstraint(strings.Join(joined, " || "))
+	return all, nil
 }
 
-func (p *Installer) doesNotFit(id, version string) error {
-	var needs []string
-	for _, n := range p.needs[id] {
-		needs = append(needs, fmt.Sprintf("%s requires %s (%s)", n.by, n.wanted, n.versions))
+// forget drops what other versions of id asked for, and reports whether any did.
+func (p *Installer) forget(id, version string) bool {
+	found := false
+	for target, needs := range p.needs {
+		p.needs[target] = slices.DeleteFunc(needs, func(n need) bool {
+			by, asked, _ := strings.Cut(n.by, "@")
+			stale := by == id && asked != version
+			found = found || stale
+			return stale
+		})
+	}
+	if !found {
+		return false
+	}
+	// Nor do components that only those versions brought in.
+	for by := range p.fetchedIDs() {
+		_, named := p.named[by]
+		if _, installed := p.installed[by]; !named && !installed && len(p.needs[by]) == 0 {
+			p.forget(by, "")
+		}
+	}
+	return true
+}
+
+func (p *Installer) fetchedIDs() map[string]bool {
+	ids := map[string]bool{}
+	for _, pkg := range p.fetched {
+		ids[pkg.Lock.ID] = true
+	}
+	return ids
+}
+
+// allNeeds adds what installed components need from id, unless this plan already
+// picked another version of them.
+func (p *Installer) allNeeds(id string) []need {
+	all := slices.Clone(p.needs[id])
+	for _, by := range slices.Sorted(maps.Keys(p.installed)) {
+		if _, picked := p.loaded[by]; picked || p.waiting[by] {
+			continue
+		}
+		for wanted, versions := range p.installed[by].Requires.Components {
+			n := need{by + "@" + p.installed[by].Version, wanted, versions}
+			if p.inCard(wanted) == id && !slices.Contains(all, n) {
+				all = append(all, n)
+			}
+		}
+	}
+	return all
+}
+
+func (p *Installer) doesNotFit(ctx context.Context, id, version string) error {
+	needs := p.allNeeds(id)
+	var texts []string
+	for _, n := range needs {
+		texts = append(texts, fmt.Sprintf("%s requires %s (%s)", n.by, n.wanted, n.versions))
 	}
 	what := "no published version of " + id + " fits this card"
 	if version != "" {
 		what = id + "@" + version + " does not fit this card"
 	}
-	return fmt.Errorf("%s: %s", what, strings.Join(needs, "; "))
+	err := fmt.Errorf("%s: %s", what, strings.Join(texts, "; "))
+	if other := counterpart(id); other != "" && version == "" {
+		if all, ruleErr := rule(needs); ruleErr == nil {
+			if entry, otherErr := p.Lookup(ctx, other, "", all); otherErr == nil {
+				err = fmt.Errorf("%w. %s@%s fits; to use it instead, run \"hearthroom component add %s@%s\" first", err, other, entry.Version, other, entry.Version)
+			}
+		}
+	}
+	return err
 }
 
 // counterpart returns the ID of the same component in the other curated source,
@@ -250,15 +328,15 @@ func (p *Installer) resolve(ctx context.Context, id string, parent *need) error 
 			return fmt.Errorf("%s depends on %s outside the curated catalog", parent.by, id)
 		}
 		if _, loaded := p.loaded[id]; namespace != parentSource && !loaded {
-			rule, err := semver.NewConstraint(parent.versions)
-			if err == nil && old != nil && satisfies(rule, old.Version) {
-				return nil
+			one, err := rule([]need{*parent})
+			if err == nil && old != nil && satisfies(one, old.Version) {
+				return p.check(ctx, id, *parent)
 			}
 			return fmt.Errorf("%s requires %s (%s); use component add explicitly for that source first", parent.by, id, parent.versions)
 		}
 	}
 	if parent != nil {
-		if err := p.check(id, *parent); err != nil {
+		if err := p.check(ctx, id, *parent); err != nil {
 			return err
 		}
 	}
@@ -268,36 +346,34 @@ func (p *Installer) resolve(ctx context.Context, id string, parent *need) error 
 	p.waiting[id] = true
 	defer delete(p.waiting, id)
 
-	rule, err := p.rule(id)
+	all, err := rule(p.needs[id])
 	if err != nil {
 		return err
 	}
 	version, named := p.named[id]
-	if version != "" && !satisfies(rule, version) {
-		return p.doesNotFit(id, version)
+	if version != "" && !satisfies(all, version) {
+		return p.doesNotFit(ctx, id, version)
 	}
-	if !named && old != nil && satisfies(rule, old.Version) {
+	if !named && old != nil && satisfies(all, old.Version) {
 		version = old.Version
 	}
 	if version != "" {
-		rule = nil
+		all = nil
 	}
 	var item CatalogDetail
 	if Curated(id) {
-		item, err = p.Lookup(ctx, id, version, rule)
+		item, err = p.Lookup(ctx, id, version, all)
 	} else {
-		item, err = p.LookupPersonal(ctx, id, version, rule, old)
+		item, err = p.LookupPersonal(ctx, id, version, all, old)
 	}
 	if errors.Is(err, errNoMatchingVersion) {
-		err = p.doesNotFit(id, "")
-		if other := counterpart(id); other != "" {
-			if entry, otherErr := p.Lookup(ctx, other, "", rule); otherErr == nil {
-				err = fmt.Errorf("%w. %s@%s fits; to use it instead, run \"hearthroom component add %s@%s\" first", err, other, entry.Version, other, entry.Version)
-			}
-		}
+		return p.doesNotFit(ctx, id, "")
 	}
 	if err != nil {
 		return err
+	}
+	if p.forget(id, item.Version) {
+		return errPlanAgain
 	}
 	if old != nil && !strings.EqualFold(item.Source, old.Source) {
 		return fmt.Errorf("%s now points to %s; the lock records %s", id, item.Source, old.Source)
@@ -315,7 +391,7 @@ func (p *Installer) resolve(ctx context.Context, id string, parent *need) error 
 	}
 	requires := pkg.Manifest.Requires.Components
 	for _, name := range slices.Sorted(maps.Keys(requires)) {
-		if err := p.resolve(ctx, name, &need{id, name, requires[name]}); err != nil {
+		if err := p.resolve(ctx, name, &need{id + "@" + item.Version, name, requires[name]}); err != nil {
 			return err
 		}
 	}

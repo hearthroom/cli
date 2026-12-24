@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -200,5 +201,21 @@ func TestComponentSearchAndGuideCLI(t *testing.T) {
 	}
 	if !strings.Contains(compOut, "createVirtualInput({ container })") {
 		t.Fatalf("component guide missing live AGENTS.md:\n%s", compOut)
+	}
+}
+
+func TestComponentSearchSaysThereAreMore(t *testing.T) {
+	cfg := authTestEnv(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		more := r.URL.Query().Get("offset") == "24"
+		_, _ = fmt.Fprintf(w, `{"items":[{"id":"community/a","version":"1.0.0","title":"A"},{"id":"community/b","version":"1.0.0","title":"B"}],"hasNext":%v}`, more)
+	}))
+	defer srv.Close()
+	for offset, want := range map[string]bool{"24": true, "26": false} {
+		out, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "search", "--offset", offset)
+		if err != nil || strings.Contains(out, "add --offset 26") != want {
+			t.Errorf("offset %s: %v\n%s", offset, err, out)
+		}
 	}
 }

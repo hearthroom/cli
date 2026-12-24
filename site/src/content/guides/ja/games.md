@@ -61,7 +61,7 @@ hearthroom component ls my-game
 hearthroom component lock my-game
 ```
 
-`component add <id>[@version]` は、固定したコミットのコンポーネントをダウンロードし、すべてのファイルを SHA-256 で照合したうえで `assets/components/` にコピーし、検証済みマニフェストを `.hearthroom/component-manifests/` にキャッシュし、`hearthroom.lock.json` に記録して `assets/manifest.json` を自動更新します（`--no-manifest` で省略可）。バージョンを省略すると最新版が入ります。公式ソースまたはコミュニティソースのコンポーネントへの依存も一緒にインストールされます。`official/<name>` と `community/<name>` は同じコンポーネントで、`official/*` が安定版、`community/*` が最新版です。カードに入るのはどちらか一方だけで、ほかのコンポーネントがどちらを必要としていても、カードにあるほうが使われます。古すぎる場合は、同じソースの中で、すべてのコンポーネントに合うバージョンへ上がります。切り替えるときは、もう一方を追加すると置き換わります。新しいバージョンでプレイヤーのセーブ形式が変わる場合、コマンドはいったん停止し、`--accept-save-format` を付けると続行します。追加したファイルはカードの一部になり、カードのホスティングに従って配信されます。
+`component add <id>[@version]` は、固定したコミットのコンポーネントをダウンロードし、すべてのファイルを SHA-256 で照合したうえで `assets/components/` にコピーし、検証済みマニフェストを `.hearthroom/component-manifests/` にキャッシュし、`hearthroom.lock.json` に記録して `assets/manifest.json` を自動更新します（`--no-manifest` で省略可）。バージョンを省略すると、ほかのコンポーネントにも合う最新版が入ります。公式ソースまたはコミュニティソースのコンポーネントへの依存も一緒にインストールされます。`official/<name>` と `community/<name>` は同じコンポーネントで、`official/*` が安定版、`community/*` が最新版です。カードに入るのはどちらか一方だけで、ほかのコンポーネントがどちらを必要としていても、カードにあるほうが使われます。古すぎる場合は、同じソースの中で、すべてのコンポーネントに合うバージョンへ上がります。切り替えるときは、もう一方を追加すると置き換わります。新しいバージョンでプレイヤーのセーブ形式が変わる場合、コマンドはいったん停止し、`--accept-save-format` を付けると続行します。追加したファイルはカードの一部になり、カードのホスティングに従って配信されます。
 
 バージョンが変わるのは `hearthroom component update` を実行したときだけで、キャッシュと `assets/manifest.json` も同時に更新されます。`component verify` はオンラインにアクセスせずにインストール済みのファイルをロックと照合し、`component remove <id>` はコンポーネントを取り除いて `assets/manifest.json` を更新し、`component restore` はロックの固定コミット（オフライン時は `--source-dir`）から不足しているコンポーネントやマニフェストキャッシュを復元します。各コンポーネントにはインターフェースの詳細を記したエージェントガイドがあり、そのファイルは `component.json` で指定されています。
 

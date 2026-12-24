@@ -234,7 +234,7 @@ func TestAddReplacesTheCoreFromTheOtherSource(t *testing.T) {
 
 	// The other components still decide which versions fit.
 	have, err := p.run(dir, false, "community/game-core@1.0.8")
-	if err == nil || !strings.Contains(err.Error(), "community/game-turn-ux requires") || len(have) != 2 {
+	if err == nil || !strings.Contains(err.Error(), "community/game-turn-ux@1.1.0 requires") || len(have) != 2 {
 		t.Errorf("%v, %v", have, err)
 	}
 }
@@ -366,10 +366,55 @@ func TestEveryRangeCounts(t *testing.T) {
 		if err == nil || len(have) != 2 || strings.Contains(err.Error(), "component add") {
 			t.Fatalf("%v, %v", have, err)
 		}
-		for _, want := range []string{"community/next requires community/game-core (^2.0.0)", "community/strict requires community/game-core (~1.9.0)"} {
+		for _, want := range []string{"community/next@1.0.0 requires community/game-core (^2.0.0)", "community/strict@1.0.0 requires community/game-core (~1.9.0)"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("want %q in %v", want, err)
 			}
+		}
+	})
+	t.Run("many alternatives", func(t *testing.T) {
+		p, dir := catalog(), t.TempDir()
+		var refs []string
+		for i := range 30 {
+			id := fmt.Sprintf("community/part-%d", i)
+			p.releases = append(p.releases, release{id + "@1.0.0", map[string]string{"community/game-core": fmt.Sprintf("^1.%d.0 || ^2.0.0", i%9)}})
+			refs = append(refs, id)
+		}
+		if have, err := p.run(dir, false, refs...); err != nil || !slices.Contains(have, "community/game-core@2.0.0") {
+			t.Fatalf("%v, %v", have, err)
+		}
+	})
+	t.Run("a prerelease only suits who asks for it", func(t *testing.T) {
+		p, dir := catalog(), t.TempDir()
+		p.releases = append(p.releases, release{"community/game-core@2.1.0-beta.1", nil},
+			release{"community/early@1.0.0", map[string]string{"community/game-core": ">=1.9.0-beta.1"}})
+		p.mustRun(dir, false, []string{"community/early@1.0.0", "community/game-core@1.10.0", "community/game-turn-ux@1.1.0"}, "community/early", "community/game-turn-ux")
+	})
+	t.Run("a version that was dropped has no say", func(t *testing.T) {
+		p, dir := catalog(), t.TempDir()
+		p.releases = append(p.releases,
+			release{"community/engine@1.5.0", map[string]string{"community/game-core": "^1.0.0"}},
+			release{"community/engine@2.0.0", map[string]string{"community/game-core": "^2.0.0"}},
+			release{"community/kit@1.0.0", map[string]string{"community/engine": "^1.0.0"}})
+		p.mustRun(dir, false, []string{"community/engine@1.5.0", "community/game-core@1.10.0", "community/kit@1.0.0"}, "community/engine", "community/kit")
+		p.mustRun(dir, true, []string{"community/engine@1.5.0", "community/game-core@1.10.0", "community/kit@1.0.0"})
+	})
+	t.Run("nor do the components it brought in", func(t *testing.T) {
+		p, dir := catalog(), t.TempDir()
+		p.releases = append(p.releases,
+			release{"community/engine@1.5.0", map[string]string{"community/game-core": "^1.0.0"}},
+			release{"community/engine@2.0.0", map[string]string{"community/extra": "^1.0.0"}},
+			release{"community/extra@1.0.0", map[string]string{"community/game-core": "^2.0.0"}},
+			release{"community/kit@1.0.0", map[string]string{"community/engine": "^1.0.0"}})
+		p.mustRun(dir, false, []string{"community/engine@1.5.0", "community/game-core@1.10.0", "community/kit@1.0.0"}, "community/engine", "community/kit")
+	})
+	t.Run("no switch that an installed component refuses", func(t *testing.T) {
+		p, dir := catalog(), t.TempDir()
+		p.releases = append(p.releases, release{"community/ten@1.0.0", map[string]string{"official/game-core": "^1.10.0"}})
+		p.mustRun(dir, false, []string{"community/strict@1.0.0", "official/game-core@1.9.10"}, "official/game-core", "community/strict")
+		_, err := p.run(dir, false, "community/ten")
+		if err == nil || strings.Contains(err.Error(), "component add") || !strings.Contains(err.Error(), "community/strict@1.0.0 requires") {
+			t.Fatalf("%v", err)
 		}
 	})
 	t.Run("the suggested switch works", func(t *testing.T) {

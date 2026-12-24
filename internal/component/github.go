@@ -195,7 +195,7 @@ type gitRef struct {
 	} `json:"object"`
 }
 
-func (g GitHub) ComponentTag(ctx context.Context, repo, name, exact string, rule *semver.Constraints) (string, string, error) {
+func (g GitHub) ComponentTag(ctx context.Context, repo, name, exact string, rule Range) (string, string, error) {
 	g.refuseMoves = true
 	prefix := "refs/tags/" + name + "@"
 	data, err := g.get(ctx, "api.github.com", "/repos/"+repo+"/git/matching-refs/tags/"+url.PathEscape(name+"@"), 512<<10)
@@ -234,6 +234,9 @@ func (g GitHub) ComponentTag(ctx context.Context, repo, name, exact string, rule
 			published = append(published, version)
 		}
 		slices.Sort(published)
+		if exact == "" && rule != nil {
+			return "", "", fmt.Errorf("%s: %w %s; tagged versions: %s", name, errNoMatchingVersion, rule, strings.Join(published, ", "))
+		}
 		return "", "", fmt.Errorf("%s: requested version is not published; tagged versions: %s", name, strings.Join(published, ", "))
 	}
 	version := choices[0].Original()

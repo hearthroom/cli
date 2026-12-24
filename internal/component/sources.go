@@ -10,8 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Masterminds/semver/v3"
-
 	"github.com/hearthroom/cli/internal/gamecontract"
 )
 
@@ -149,7 +147,7 @@ func (d personalComponent) catalogDetail(repo string) CatalogDetail {
 // source, what is blocked, and whether the account sees adult content. Without
 // that answer nothing is installed. The tag, commit, declaration, manifest,
 // digests, license and rating are read from GitHub at the pinned commit.
-func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constraints *semver.Constraints, previous *Locked) (CatalogDetail, error) {
+func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constraints Range, previous *Locked) (CatalogDetail, error) {
 	namespace, name, _ := strings.Cut(id, "/")
 	account, sources, err := c.accountSource(ctx, namespace)
 	if err != nil {

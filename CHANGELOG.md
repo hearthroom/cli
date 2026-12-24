@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.41
+
+- Reviewers can put a claimed card on hold with `review hold`, and release any hold, including another reviewer's, with `review unhold`. Releasing someone else's hold needs a reason, and that reviewer is notified.
+- `card check` warns when a sandbox display rule has a `<style>` or `</style>` tag inside `<script>`: the play page removes it before the script runs, so the card can fail to start. Create the element with `document.createElement("style")` instead.
+- When the game component catalog answers "not found" because games are open to a test list only, the message says so: sign in first, or this account is not on the list.
+
 ## 0.13.40
 
 - The built-in mock replies of `game preview` take the next option of a list, and the next number of a bounded integer, each time a context uses the same tool. They always took the first, so a game stopped once its rules no longer allowed that choice.
@@ -31,7 +37,6 @@
 
 ## Unreleased
 
-- `card check` warns when a sandbox display rule has a `<style>` or `</style>` tag inside `<script>`: the play page removes it before the script runs, so the card can fail to start. Create the element with `document.createElement("style")` instead.
 - `search` no longer prints a card's total length; its card stats column shows the retention rate once enough players qualify. `card view` lists the setting length, Lorebook entries and display rules instead of a total, and no opening count.
 - `card preview` keeps a display rule's `targets`, so a rule limited to AI, user or system messages stays off the others, as on the play page.
 - `play --help` describes `--model` the way the provider applies it: the flag sets the model for that turn only; without it a turn uses the card's saved model for the account, else the provider default. The earlier sentence said an omitted `--model` kept the previous model.

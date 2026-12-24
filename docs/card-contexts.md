@@ -141,6 +141,16 @@ Calls draw from the batch reserve. When a context call settles, its unused reser
 
 Two limits apply. Per account, quotes, `quoteMany` and `batch.open` share one request limit (60 per minute by default). Over it the server answers 429 with `Retry-After`, which the SDK reports as `RATE_LIMITED`. `quoteMany` counts one request per item (1–16) and is refused whole when the allowance is short; `batch.close` is not limited. Separately the server watches call frequency: an unusual, sustained rate is recorded and then pauses only the conversation that triggered it (`PAUSED`, with a retry delay). Normal play, including background calls from your script, is not capped by credit amount.
 
+## Pacing your calls
+
+Every `sdk.context`, `sdk.channel` and `sdk.state` call shares the player's connection to the platform. When a card sends many at once, some wait their turn and still succeed. When it keeps sending far more than play needs, a call is refused with `RATE_LIMITED` and a delay in `err.data.retryAfter`. A refused call did nothing.
+
+- Wait the delay, then send the call again. Do not retry in a tight loop.
+- Resend `run` with the same `idempotencyKey`. If the first one was accepted, you get its answer back and pay once. A new key starts a new, separately charged call.
+- Before you resend a write, check that a newer one has not already gone through.
+- Read what changed, not everything. Keep the last `seq` you have and pass it as `afterSeq`; read again when a call ends or the player acts, not on a timer.
+- Ask for `models` once and reuse the answer for every seat with the same settings.
+
 ## Getting a result into `main`
 
 Nothing is written back automatically. Choose what your script does:
@@ -171,7 +181,7 @@ An author's DLC may declare contexts bound to its own Lorebook entries and its o
 | `LIMIT_REACHED` | Instance count limit, or fixed material and the latest turn do not fit the context budget |
 | `INSUFFICIENT` | Credits or batch budget too low |
 | `CHARGE_LIMIT` | Estimate above `maxChargePerCall` |
-| `PAUSED`, `RATE_LIMITED` | Frequency pause or quote rate limit; wait the retry delay |
+| `PAUSED`, `RATE_LIMITED` | Frequency pause, or too many calls or quotes at once; wait the retry delay |
 | `MODEL_UNSUPPORTED` | Selected model cannot do the context's tool |
 | `BATCH_CLOSED` | Batch closed, expired or unknown |
 | `NETWORK` | Anything else |

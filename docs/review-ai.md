@@ -9,6 +9,9 @@ taken from the `HEARTHROOM_REVIEW_KEY` environment variable, sent as the
 `X-Review-Agent-Key` header; no sign-in is needed and nothing expires. `report`
 is for signed-in managers (`hearthroom auth login`) and never sends the key.
 The server decides who may use each command; anyone else gets an error.
+A signed-in reviewer who runs a command meant for the key gets
+`403 review_agent_only`, and the message names the command to use instead or
+says that there is none.
 
 A suggestion is advisory. A qualifying suggestion may trigger the site's automatic approval policy.
 
@@ -29,6 +32,7 @@ signed-in account, even if the shadow-review key is set.
 hearthroom review new queue
 hearthroom review new claim <submissionId>
 hearthroom review new show <submissionId>
+hearthroom review new originality <submissionId>
 hearthroom review new approve <submissionId> --generation <generation>
 hearthroom review new reject <submissionId> --generation <generation> --reason <code> --note '<author explanation>'
 hearthroom review new handover <submissionId> --generation <generation> --reason '<reason for reviewers>'
@@ -38,6 +42,14 @@ Claim one submission and use the returned `generation` for its decision. Use
 `show` to read the submitted version while you hold the claim. A rejection can
 repeat `--reason` to send multiple codes from the review dashboard. The
 explanation provided with `--note` is shown to the author.
+
+`originality` lists other authors' cards whose setting overlaps the submission
+you hold, with the overlapping passages quoted from this submission. It also
+works for submissions claimed from the other queues. Its fields
+match the automated reviewer's `review originality`, described under
+[Evidence commands](#evidence-commands). `{ "available": false }` comes with
+`reason`: `too_short` when the setting is too short to compare, or `no_snapshot`
+when its text was not kept.
 
 Handover releases your claim and moves the submission to the manual review
 queue. The author still sees a pending review. The handover reason is visible

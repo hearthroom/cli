@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.37 (unreleased)
+
+- `review new originality <submissionId>` shows signed-in reviewers which cards by other authors overlap a claimed new card, with the overlapping passages quoted. Its output has the same fields as `review originality`.
+- When a signed-in reviewer runs a command meant for the automated reviewer (`403 review_agent_only`), the error names the command to use instead, or says that there is none.
+
 ## 0.13.4 (unreleased)
 
 - Opening pages larger than 512 KiB and up to 100 MB: `card push` sends them on their own after the display rules (only when the page changed), and `card pull` reads them in full instead of writing an empty `opening.html`. When the provider can no longer supply the page, pull keeps the local file and warns. Removing `opening.html` from a folder that pushed or pulled the page now removes it from the card on providers that support clearing (older ones leave it, as before); an empty file clears it as before. Pull no longer deletes `opening.html` when the card's display rules could not be read. Pages up to 512 KiB travel as they did, and the size limit still follows the platform contract.

@@ -11,11 +11,13 @@ Staff tools for card review submissions: list the queue, read a submission
 and the evidence around it, and record an advisory suggestion or flags for one.
 Suggestions do not decide a review. The server decides which accounts may use
 each command. Signed-in reviewers use review new, review updates, review manual,
-or review entries to decide submissions in the corresponding queue.
+or review entries to decide submissions in the corresponding queue, and
+review new originality to check a claimed new card for copied text.
 
-Evidence: originality (overlap with other authors' cards), author (the author's
-history and pace), author-cards (the author's other cards), card (a card's live
-version) and author-note (your own notes on the author).
+Evidence for the automated reviewer: originality (overlap with other authors'
+cards), author (the author's history and pace), author-cards (the author's other
+cards), card (a card's live version) and author-note (your own notes on the
+author).
 
 Every command prints JSON.
 

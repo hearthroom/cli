@@ -822,6 +822,7 @@
       "review/new/approve",
       "review/new/claim",
       "review/new/handover",
+      "review/new/originality",
       "review/new/queue",
       "review/new/reject",
       "review/new/show"
@@ -843,6 +844,12 @@
     "slug": "review/new/handover",
     "command": "hearthroom review new handover",
     "short": "Send a claimed new card to manual review",
+    "parent": "review/new"
+  },
+  {
+    "slug": "review/new/originality",
+    "command": "hearthroom review new originality",
+    "short": "List other authors' cards whose setting overlaps a claimed new card, with the overlapping text",
     "parent": "review/new"
   },
   {

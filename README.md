@@ -113,6 +113,7 @@ The import report lists every field that had no place to go. Nothing is dropped 
 | `media models` · `media generate --model … --prompt "…" --dir <folder> --allow-spend` | Image models with price and sizes; generate an image (purchased credits) and save it to your library |
 | `play [dir] -m "…" --allow-spend` | Send a turn and stream the reply; `--history`, `--stop`, `--model`, `--json` |
 | `models` · `wallet` · `whoami` | Provider catalog, balance, identity |
+| `review new queue` · `review new claim <id>` · `review new show <id>` · `review new originality <id>` · `review new approve <id>` · `review new reject <id>` · `review new handover <id>` | Review new cards with a signed-in reviewer account; see [docs/review-ai.md](docs/review-ai.md) |
 | `review queue` · `review show <id>` · `review originality <id>` · `review author <id>` · `review author-cards <id>` · `review card <number>` · `review author-note <id>` · `review suggest <id>` · `review tag <id>` · `review report` · `review rating <number>` | Staff card-review tools; the server decides who may use them. Prints JSON; see [docs/review-ai.md](docs/review-ai.md) |
 | `upgrade` | Update to the latest release (`--check` only reports) |
 

@@ -77,7 +77,7 @@ func (a *App) reviewerCategory(category reviewCategory) *cobra.Command {
 	long := category.description + ". " + category.standard + " Claim a submission, review it, then use the returned generation to approve or reject it."
 	if category.tab == "new" {
 		lane = "?lane=new"
-		long += " Use handover to send it to the manual review queue."
+		long += " Use originality to see text it shares with other authors' cards, and handover to send it to the manual review queue."
 	}
 	cmd := &cobra.Command{Use: category.tab, Short: category.description, Long: long}
 	queue := &cobra.Command{
@@ -110,7 +110,7 @@ func (a *App) reviewerCategory(category reviewCategory) *cobra.Command {
 	}
 	cmd.AddCommand(queue, claim, show, a.reviewerDecision("approve", category, lane), a.reviewerDecision("reject", category, lane))
 	if category.tab == "new" {
-		cmd.AddCommand(a.reviewNewHandover())
+		cmd.AddCommand(a.reviewNewOriginality(), a.reviewNewHandover())
 	}
 	return cmd
 }

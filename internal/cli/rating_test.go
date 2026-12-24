@@ -70,6 +70,7 @@ func TestSubmitReportsLockedR18Rating(t *testing.T) {
 // cardReplies is consumed in order, one status per submit; the last repeats.
 type ratingSite struct {
 	mu          sync.Mutex
+	notice      string
 	evaluated   int
 	drafts      []map[string]any
 	submits     []map[string]any
@@ -152,7 +153,11 @@ func (s *ratingSite) server(t *testing.T) *httptest.Server {
 		if s.listed {
 			listing = "approved"
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": body["roleId"], "status": listing, "versionId": "ver-1", "submissionId": "sub-1", "submissionStatus": "pending"})
+		reply := map[string]any{"id": body["roleId"], "status": listing, "versionId": "ver-1", "submissionId": "sub-1", "submissionStatus": "pending"}
+		if s.notice != "" {
+			reply["notice"] = map[string]string{"code": "submitted_as_ordinary_card", "message": s.notice}
+		}
+		_ = json.NewEncoder(w).Encode(reply)
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -524,6 +529,37 @@ func TestSubmitListedCardWaitsForReview(t *testing.T) {
 	}
 	if !strings.Contains(stdout, `"submissionId": "sub-1"`) || !strings.Contains(stdout, `"submissionStatus": "pending"`) || !strings.Contains(stdout, `"review": "pending"`) {
 		t.Fatalf("json: %s", stdout)
+	}
+}
+
+// A card marked as a game can be taken as an ordinary card. The site says so in
+// the author's language, and the author has to see it.
+func TestSubmitPrintsTheSiteNotice(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	site := &ratingSite{}
+	srv := site.server(t)
+	dir := ratingFolder(t, card.State{Target: "owned", RoleID: "role-1"})
+	if err := card.WriteRating(dir, &card.Rating{Answers: card.RatingAnswers{Version: 1, Topics: map[string]string{"sex": "sex.kiss"}, Other: "other.none"}, Rating: "P"}); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"card", "submit", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg}
+	plain, _, err := runCLI(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site.notice = "這次以一般卡片送審。"
+	stdout, _, err := runCLI(t, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, rest, _ := strings.Cut(plain, "\n")
+	if want := first + "\n" + site.notice + "\n" + rest; stdout != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", stdout, want)
+	}
+	stdout, _, err = runCLI(t, append(args, "--json")...)
+	if err != nil || !strings.Contains(stdout, `"code": "submitted_as_ordinary_card"`) {
+		t.Fatalf("json: %s, %v", stdout, err)
 	}
 }
 

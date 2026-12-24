@@ -552,6 +552,9 @@ listing quota. Run it only when the author asks.`,
 				VersionID        string `json:"versionId"`
 				SubmissionID     string `json:"submissionId"`
 				SubmissionStatus string `json:"submissionStatus"`
+				Notice           struct {
+					Message string `json:"message"`
+				} `json:"notice"`
 			}
 			_ = json.Unmarshal(raw, &out)
 			if out.SubmissionStatus == "" {
@@ -570,6 +573,9 @@ listing quota. Run it only when the author asks.`,
 				statusText = "waiting for review"
 			}
 			a.Out.Line("Submitted card %s for review with rating %s: %s", f.State.RoleID, rating.Rating, statusText)
+			if out.Notice.Message != "" {
+				a.Out.Line("%s", out.Notice.Message)
+			}
 			if out.SubmissionID != "" {
 				a.Out.Line("  submission: %s", out.SubmissionID)
 			}

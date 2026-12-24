@@ -114,6 +114,61 @@ func runInGamePreview[T any](t *testing.T, chrome, dir, query string, scripts ..
 	return out
 }
 
+// Saves carry a version, as the sandbox contract describes.
+func TestGameSDKSaveVersions(t *testing.T) {
+	chrome, err := FindChrome()
+	if err != nil {
+		t.Skip("no local Chrome found:", err)
+	}
+	dir := writeGameFixture(t, `window.sdk.stage.open('full');`, nil)
+	const outcome = `const { save } = window.sdk;
+  const outcome = async (run) => { try { return String(await run()); } catch (e) { return e.code || String(e); } };`
+	got := runInGamePreview[[]string](t, chrome, dir, "", `(async () => {
+  `+outcome+`
+  const out = [String(window.sdk.capabilities().saveGuard), String(save.version('a'))];
+  // Saves in a row need not wait for each other.
+  const first = save.set('a', 1, { ifVersion: null });
+  const v1 = save.version('a');
+  const second = save.set('a', 2, { ifVersion: v1 });
+  const v2 = save.version('a');
+  await Promise.all([first, second]);
+  out.push(String(/^[A-Za-z0-9_-]{1,64}$/.test(v1) && v1 !== v2));
+  // An old version writes nothing.
+  out.push(await outcome(() => save.set('a', 3, { ifVersion: v1 })), String(save.get('a')), String(save.version('a') === v2));
+  out.push(await outcome(() => save.remove('a', { ifVersion: null })), String(save.get('a')));
+  // A write without it always goes through; the next one with it is refused once.
+  await save.set('a', 4);
+  out.push(await outcome(() => save.set('a', 5, { ifVersion: save.version('a') })), String(save.get('a')));
+  out.push(await outcome(() => save.set('a', 6, { ifVersion: save.version('a') })), String(save.get('a')));
+  out.push(await outcome(() => save.set('a', 7, { ifVersion: 1 })), await outcome(() => save.version('b.c')));
+  return out;
+})()`, `(async () => {
+  `+outcome+`
+  const out = [String(save.get('a')), String(save.version('a') !== null)];
+  out.push(await outcome(() => save.remove('a', { ifVersion: save.version('a') })), String(save.get('a')), String(save.version('a')));
+  return out;
+})()`)
+	want := [][]string{
+		{"true", "null", "true", "OUTDATED", "2", "true", "OUTDATED", "2", "OUTDATED", "4", "undefined", "6", "INVALID_ARGS", "INVALID_ARGS"},
+		{"6", "true", "undefined", "undefined", "null"}, // after a reload
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+
+	// A host without this refuses before anything is written.
+	off := runInGamePreview[[]string](t, chrome, dir, "?saveGuard=off", `(async () => {
+  `+outcome+`
+  const out = [String(window.sdk.capabilities().saveGuard), await outcome(() => save.version('a'))];
+  out.push(await outcome(() => save.set('a', 1, { ifVersion: null })), await outcome(() => save.remove('a', { ifVersion: null })), String(save.get('a')));
+  out.push(await outcome(() => save.set('a', 2)), String(save.get('a')));
+  return out;
+})()`)[0]
+	if want := []string{"false", "NOT_SUPPORTED", "NOT_SUPPORTED", "NOT_SUPPORTED", "undefined", "undefined", "2"}; !reflect.DeepEqual(off, want) {
+		t.Errorf("without versions: got %q, want %q", off, want)
+	}
+}
+
 // A seat that reads the shared event stream is sent what the play page sends it.
 func TestGameSDKChannelInChrome(t *testing.T) {
 	chrome, err := FindChrome()

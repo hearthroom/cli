@@ -7,6 +7,7 @@
 - `component add` with the other source's copy, such as `component add community/game-core`, replaces the one in the card. Asset keys and the other components stay as they are.
 - `component add` and `component update` stop before a component changes the format of players' saves. Add `--accept-save-format` to continue.
 - `component search` says when there are more components than it lists.
+- `game preview` answers `sdk.save.version()` and the `ifVersion` option of `save.set()` and `save.remove()`, so a card can try its handling of `OUTDATED` before pushing. `?saveGuard=off` behaves like a host without them.
 
 ## 0.13.42
 

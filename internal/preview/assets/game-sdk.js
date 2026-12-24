@@ -15,6 +15,8 @@
  *   Moving the stream back with `main`, and the total event cap, are not simulated.
  * - AI calls (`sdk.context.run`, `sdk.context.quote*`, `sdk.batch.*`, `sdk.message.send`)
  *   return deterministic local mock responses at 0 credits.
+ * - `sdk.save` keeps a version per key. A write that carries `ifVersion` is refused with
+ *   `OUTDATED` when the key has another version, which includes a write without it.
  * - `sdk.workshop.dlc` lists sample author DLC (or preview/game-dlc.json) and enforces the
  *   click, `beforeReload` and reload rules. State lives in sessionStorage across reloads.
  */
@@ -102,8 +104,47 @@
     }
     return persistedSaves[convId];
   }
+  // Every write gives the key a new version. The page knows the versions it loaded
+  // and those of its own writes with ifVersion, as on the play page.
+  const saveGuard = mode !== 'missing' && params.get('saveGuard') !== 'off';
+  const SAVE_VERSION_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const persistedVersions = loadStorage('save-versions', {});
+  const knownVersions = {};
+  const newVersion = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  function saveVersions(convId) {
+    const versions = (persistedVersions[convId] ||= {});
+    for (const key of Object.keys(saveBucket(convId))) versions[key] ||= newVersion();
+    knownVersions[convId] ||= { ...versions };
+    return { versions, known: knownVersions[convId] };
+  }
+  function requireSaveGuard() {
+    if (!saveGuard) throw sdkError('NOT_SUPPORTED', 'saves cannot carry a version here; check sdk.capabilities().saveGuard');
+  }
+  // Checks ifVersion before anything is written; returns whether it was given.
+  function checkSaveVersion(key, options) {
+    if (!options || typeof options !== 'object' || !('ifVersion' in options)) return false;
+    const { ifVersion } = options;
+    if (ifVersion !== null && !(typeof ifVersion === 'string' && SAVE_VERSION_RE.test(ifVersion))) {
+      throw sdkError('INVALID_ARGS', 'ifVersion must be null or a value from save.version()');
+    }
+    requireSaveGuard();
+    const { versions } = saveVersions(currentConvId);
+    if ((versions[key] ?? null) !== ifVersion) {
+      knownVersions[currentConvId] = { ...versions };
+      throw sdkError('OUTDATED', 'this save was written elsewhere since; save.get, save.keys and save.version are up to date');
+    }
+    return true;
+  }
+  function setSaveVersion(key, version, checked) {
+    const { versions, known } = saveVersions(currentConvId);
+    for (const at of checked ? [versions, known] : [versions]) {
+      if (version) at[key] = version;
+      else delete at[key];
+    }
+  }
   function flushSaves() {
     persistStorage('saves', persistedSaves);
+    persistStorage('save-versions', persistedVersions);
   }
 
   // Archives & conversation state.
@@ -621,6 +662,7 @@
       // The preview has no player model picker; cards fall back to their own list.
       modelPicker: false,
       saves: true,
+      saveGuard,
       archive: true,
       send: true,
       edit: true,
@@ -733,7 +775,14 @@
       keys() {
         return Object.keys(saveBucket(currentConvId));
       },
-      async set(key, value) {
+      version(key) {
+        requireSaveGuard();
+        if (typeof key !== 'string' || !SAVE_KEY_RE.test(key)) {
+          throw sdkError('INVALID_ARGS', 'Invalid save key: ' + key);
+        }
+        return saveVersions(currentConvId).known[key] ?? null;
+      },
+      async set(key, value, options) {
         if (typeof key !== 'string' || !SAVE_KEY_RE.test(key)) {
           throw sdkError('INVALID_ARGS', 'Invalid save key: ' + key);
         }
@@ -741,6 +790,7 @@
         if (serialized === undefined || utf8Bytes(serialized) > SAVE_MAX_VALUE_BYTES) {
           throw sdkError('INVALID_ARGS', 'save value is too large');
         }
+        const checked = checkSaveVersion(key, options);
         const bucket = saveBucket(currentConvId);
         if (!Object.prototype.hasOwnProperty.call(bucket, key) && Object.keys(bucket).length >= SAVE_MAX_KEYS) {
           throw sdkError('LIMIT_REACHED', 'Save key limit reached (10 keys)');
@@ -750,12 +800,15 @@
         if (others + utf8Bytes(serialized) > SAVE_MAX_TOTAL_BYTES) {
           throw sdkError('INVALID_ARGS', 'save quota exceeded');
         }
+        setSaveVersion(key, newVersion(), checked);
         bucket[key] = clone(value);
         flushSaves();
         calls.push(['save.set', key]);
       },
-      async remove(key) {
+      async remove(key, options) {
+        const checked = checkSaveVersion(key, options);
         const bucket = saveBucket(currentConvId);
+        setSaveVersion(key, null, checked);
         delete bucket[key];
         flushSaves();
         calls.push(['save.remove', key]);

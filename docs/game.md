@@ -119,6 +119,10 @@ The preview answers `sdk.workshop.dlc.list()` and `set()` with three samples: on
 
 The preview does not load a DLC's own scripts, so check the real content in a trial play.
 
+### Trying saves that carry a version
+
+`sdk.save.version(key)` and the `ifVersion` option of `save.set()` and `save.remove()` work as on the platform: a write whose version is no longer the current one is refused with `OUTDATED` and changes nothing. A write without `ifVersion` always goes through, so the next one with it is refused once. `?saveGuard=off` behaves like a host without this feature, where they answer `NOT_SUPPORTED`.
+
 ## Godot 4 Web exports
 
 Use `--engine godot` with `official/engine-godot` to host single-threaded Godot 4.3+ GDScript Web exports (`variant/thread_support=false`, Compatibility Renderer). Place the exported `game.js`, `game.wasm`, `game.pck` (and optional `game.audio.worklet.js`) under `assets/godot/` and copy `addons/hearthroom/` from `official/engine-godot` into your Godot project so GDScript can call `Hearthroom.dispatch()`, `Hearthroom.run_turn()`, and `Hearthroom.checkpoint()` over `JavaScriptBridge`. Both `library` and `github` hosting accept `.wasm` and `.pck` up to 100 MiB per file (`github` hosting is recommended for large builds). C# and multi-threaded exports are not supported.

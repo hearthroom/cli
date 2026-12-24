@@ -54,6 +54,8 @@ func TestContextPreflightRejectionNamesFileAndField(t *testing.T) {
 		{`{"index":0,"context":"settle","field":"voice","reason":"invalid"}`, []string{"contexts/settle.json", "voice", "dialogue", "narrative", "none"}},
 		{`{"index":1,"field":"id","reason":"invalid"}`, []string{"contexts/advisor.json", "id"}},
 		{`{"index":0,"context":"settle","field":"contextBudget","reason":"over_budget"}`, []string{"contexts/settle.json", "contextBudget", "maxOutputTokens"}},
+		{`{"index":0,"context":"settle","field":"model.prefer","reason":"not_found"}`, []string{"contexts/settle.json", "model.prefer", "hearthroom models --author"}},
+		{`{"index":0,"context":"settle","field":"model","reason":"model_unconfirmed"}`, []string{"contexts/settle.json", "push again later"}},
 		{`{"index":0,"context":"settle","field":"worldbooks","reason":"not_found"}`, []string{"contexts/settle.json", "worldbooks", "Lorebook"}},
 		{`{"index":0,"context":"settle","field":"secret","reason":"unknown"}`, []string{"contexts/settle.json", "secret"}},
 		{`{"index":0,"context":"settle","field":"preset","reason":"invalid"}`, []string{"contexts/settle.json", "prompt_order is empty", `"character_id":0`}},

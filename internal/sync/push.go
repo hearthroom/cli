@@ -513,14 +513,15 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 }
 
 type trialResponse struct {
-	ClientKey  string            `json:"clientKey"`
-	RoleID     string            `json:"roleId"`
-	Created    bool              `json:"created"`
-	ExpiresAt  string            `json:"expiresAt"`
-	Slots      map[string]any    `json:"slots"`
-	Sections   map[string]string `json:"sections"`
-	Changed    []string          `json:"changed"`
-	Worldbooks map[string]struct {
+	ClientKey    string            `json:"clientKey"`
+	RoleID       string            `json:"roleId"`
+	Created      bool              `json:"created"`
+	ExpiresAt    string            `json:"expiresAt"`
+	Slots        map[string]any    `json:"slots"`
+	Sections     map[string]string `json:"sections"`
+	Changed      []string          `json:"changed"`
+	ModelNotices []modelNotice     `json:"modelNotices"`
+	Worldbooks   map[string]struct {
 		WorldbookID string `json:"worldbookId"`
 	} `json:"worldbooks"`
 	Worldbook *struct {
@@ -588,6 +589,7 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		}
 		return nil, openingPageRejected(stateRejected(err, true))
 	}
+	res.noteModels(tr.ModelNotices)
 	f.State.Target = "trial"
 	f.State.RoleID = tr.RoleID
 	f.State.API = c.API
@@ -886,12 +888,14 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	if opts.Force || f.State.LocalHashes[card.SectionCard] != cardDigest {
 		var docResp struct {
 			Document struct {
-				Warnings []string `json:"warnings"`
+				Warnings     []string      `json:"warnings"`
+				ModelNotices []modelNotice `json:"modelNotices"`
 			} `json:"document"`
 		}
 		if err := c.OpenPost(ctx, "/role/"+roleID+"/document", map[string]any{"fields": cardFields}, &docResp); err != nil {
 			return nil, fmt.Errorf("write card fields: %w", err)
 		}
+		res.noteModels(docResp.Document.ModelNotices)
 		if len(docResp.Document.Warnings) > 0 {
 			res.Warnings = append(res.Warnings, docResp.Document.Warnings...)
 		}
@@ -934,9 +938,13 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			if welcome["roleWelcome"] == "" && !blankOK {
 				res.Skipped = append(res.Skipped, card.SectionWelcome+" (welcome.md is empty; owned cards need an opening, opening choices or opening.html)")
 			} else {
-				if err := c.OpenPatch(ctx, "/role/"+roleID+"/welcome", welcome, nil); err != nil {
+				var saved struct {
+					ModelNotices []modelNotice `json:"modelNotices"`
+				}
+				if err := c.OpenPatch(ctx, "/role/"+roleID+"/welcome", welcome, &saved); err != nil {
 					return nil, fmt.Errorf("write opening: %w", err)
 				}
+				res.noteModels(saved.ModelNotices)
 				f.State.LocalHashes[card.SectionWelcome] = digests[card.SectionWelcome]
 				res.Changed = append(res.Changed, card.SectionWelcome)
 			}

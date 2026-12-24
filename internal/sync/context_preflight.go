@@ -192,11 +192,15 @@ func ContextRejection(declarations []json.RawMessage, err error, place func(id s
 			what = "names a card tool in tools that the card does not declare"
 		case "model":
 			what = "names a model family in model that the provider does not offer"
+		case "model.prefer":
+			what = "lists models in model.prefer that are not available; run `hearthroom models --author` for the values to use, or remove model"
 		case "include":
 			what = "includes a context in include that is not declared"
 		default:
 			what = "refers to something in " + subject + " that does not exist"
 		}
+	case "model_unconfirmed":
+		what = "names a model that cannot be checked right now; push again later, the model does not need to change"
 	case "not_allowed":
 		what = subject + " uses client assembly, which this provider has not enabled for you"
 	case "over_budget":

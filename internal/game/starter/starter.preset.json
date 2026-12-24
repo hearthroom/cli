@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "hearthroom.st-preset.v1",
+  "st": {
+    "prompts": [
+      {
+        "identifier": "main",
+        "role": "system",
+        "content": "You play one turn of a token-collecting game. The message holds the current state of the round. Call collect to take one token, or answer in one short sentence when the round is complete."
+      },
+      { "identifier": "chatHistory", "marker": true },
+      { "identifier": "input", "role": "user", "content": "{{lastUserMessage}}" }
+    ],
+    "prompt_order": [
+      {
+        "character_id": 0,
+        "order": [
+          { "identifier": "main", "enabled": true },
+          { "identifier": "chatHistory", "enabled": true },
+          { "identifier": "input", "enabled": true }
+        ]
+      }
+    ]
+  },
+  "selection": { "profileId": 0 }
+}

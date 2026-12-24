@@ -61,7 +61,27 @@ func Read(path string, profile *int64) ([]byte, Report, error) {
 	return raw, report, err
 }
 
-func Check(raw []byte, profile *int64) (Report, error) {
+// MinimalExample is the smallest useful st object, shown when a preset has no
+// prompt order.
+const MinimalExample = `{"prompts":[{"identifier":"main","role":"system","content":"Your instructions."},{"identifier":"chatHistory","marker":true},{"identifier":"input","role":"user","content":"{{lastUserMessage}}"}],"prompt_order":[{"character_id":0,"order":[{"identifier":"main","enabled":true},{"identifier":"chatHistory","enabled":true},{"identifier":"input","enabled":true}]}]}`
+
+// CheckDocument checks the preset of a context, which is always a Hearthroom
+// document and never a bare SillyTavern file. As on the platform, profile 0 is
+// selected when the document does not name one.
+func CheckDocument(raw []byte) (Report, error) {
+	root, err := decodeObject(raw)
+	if err != nil {
+		return Report{}, err
+	}
+	if _, wrapped := root["schemaVersion"]; !wrapped {
+		return Report{}, fmt.Errorf(`a context preset needs "schemaVersion": %q and an st object`, schemaVersion)
+	}
+	return check(raw, nil, true)
+}
+
+func Check(raw []byte, profile *int64) (Report, error) { return check(raw, profile, false) }
+
+func check(raw []byte, profile *int64, defaultProfile bool) (Report, error) {
 	report := Report{Format: "st", Warnings: []string{}}
 	if len(raw) > documentLimit || !utf8.Valid(raw) {
 		return report, errors.New("preset files must be UTF-8 JSON within the file size limit")
@@ -83,6 +103,9 @@ func Check(raw []byte, profile *int64) (Report, error) {
 		st, _ = root["st"].(object)
 		selection, _ = root["selection"].(object)
 		selected, ok := integer(selection["profileId"])
+		if defaultProfile && selection["profileId"] == nil && (selection != nil || root["selection"] == nil) {
+			ok = true
+		}
 		if st == nil || !ok {
 			return report, errors.New("a Hearthroom document needs an st object and an integer selection.profileId")
 		}
@@ -254,7 +277,7 @@ func selectProfile(profiles map[int64][]any, wanted *int64) (int64, error) {
 		return ids[0], nil
 	}
 	if len(ids) == 0 {
-		return 0, errors.New("the file has no prompt order profiles")
+		return 0, errors.New("prompt_order is empty, so no prompt would be sent. Declare the prompts and list them in a profile. A minimal st object: " + MinimalExample)
 	}
 	return 0, fmt.Errorf("choose a profile with --profile-id or selection.profileId. Available profiles: %v", ids)
 }

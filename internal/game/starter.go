@@ -23,6 +23,9 @@ var counter []byte
 //go:embed starter/launch.mjs
 var launch string
 
+//go:embed starter/starter.preset.json
+var starterPreset string
+
 //go:embed starter/replay.mjs
 var replayScript []byte
 
@@ -118,10 +121,10 @@ func Init(ctx context.Context, catalog component.Catalog, dir string, opts Start
 	}
 	contextFiles := map[string]string{
 		"starter.json":        `{"id":"starter","name":"Game starter","preset":"contexts/starter.preset.json","history":"none","assembly":"platform","playerLore":"deny","playerPersona":"omit","tools":["collect"]}`,
-		"starter.preset.json": `{"schemaVersion":"hearthroom.st-preset.v1","st":{"prompts":[],"prompt_order":[]},"selection":{"profileId":0}}`,
+		"starter.preset.json": starterPreset,
 	}
 	for name, data := range contextFiles {
-		if err := os.WriteFile(filepath.Join(stage, "contexts", name), []byte(data+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(stage, "contexts", name), []byte(strings.TrimSpace(data)+"\n"), 0o644); err != nil {
 			return err
 		}
 	}

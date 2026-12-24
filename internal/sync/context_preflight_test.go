@@ -56,6 +56,8 @@ func TestContextPreflightRejectionNamesFileAndField(t *testing.T) {
 		{`{"index":0,"context":"settle","field":"contextBudget","reason":"over_budget"}`, []string{"contexts/settle.json", "contextBudget", "maxOutputTokens"}},
 		{`{"index":0,"context":"settle","field":"worldbooks","reason":"not_found"}`, []string{"contexts/settle.json", "worldbooks", "Lorebook"}},
 		{`{"index":0,"context":"settle","field":"secret","reason":"unknown"}`, []string{"contexts/settle.json", "secret"}},
+		{`{"index":0,"context":"settle","field":"preset","reason":"invalid"}`, []string{"contexts/settle.json", "prompt_order is empty", `"character_id":0`}},
+		{`{"index":1,"context":"advisor","field":"preset","reason":"invalid"}`, []string{"contexts/advisor.json", "role", "macros"}},
 		{`{"field":"main.assembly","reason":"not_allowed"}`, []string{"main.assembly"}},
 	}
 	for _, tc := range cases {
@@ -64,7 +66,10 @@ func TestContextPreflightRejectionNamesFileAndField(t *testing.T) {
 			w.WriteHeader(400)
 			fmt.Fprintf(w, `{"error":"invalid_arguments","message":"card_context_invalid","retryable":false,"detail":%s}`, tc.detail)
 		}))
-		f := &card.Folder{ContextsPresent: true, Contexts: []json.RawMessage{json.RawMessage(`{"id":"settle"}`), json.RawMessage(`{"id":"advisor"}`)}}
+		f := &card.Folder{ContextsPresent: true, Contexts: []json.RawMessage{
+			json.RawMessage(`{"id":"settle","preset":{"schemaVersion":"hearthroom.st-preset.v1","st":{"prompts":[],"prompt_order":[]},"selection":{"profileId":0}}}`),
+			json.RawMessage(`{"id":"advisor","preset":{"schemaVersion":"hearthroom.st-preset.v1","st":{"prompts":[],"prompt_order":[{"character_id":0,"order":[]}]},"selection":{"profileId":0}}}`),
+		}}
 		client := api.New(server.URL, server.URL, "test", func(context.Context) (string, error) { return "tok", nil })
 		err := remoteContextPreflight(context.Background(), client, f, card.Payload{}, "", &PushResult{})
 		server.Close()

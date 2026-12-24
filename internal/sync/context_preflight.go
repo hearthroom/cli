@@ -10,6 +10,7 @@ import (
 
 	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/card"
+	"github.com/hearthroom/cli/internal/preset"
 )
 
 type ContextPreflight struct {
@@ -161,6 +162,16 @@ func ContextRejection(declarations []json.RawMessage, err error, place func(id s
 	} else if index, ok := detail["index"].(float64); ok {
 		where = fmt.Sprintf("Context declaration %d", int(index)+1)
 	}
+	var contextPreset json.RawMessage
+	for _, raw := range declarations {
+		var declaration struct {
+			ID     string          `json:"id"`
+			Preset json.RawMessage `json:"preset"`
+		}
+		if json.Unmarshal(raw, &declaration) == nil && declaration.ID == id {
+			contextPreset = declaration.Preset
+		}
+	}
 	subject := field
 	if subject == "" {
 		subject = "a field"
@@ -208,6 +219,12 @@ func ContextRejection(declarations []json.RawMessage, err error, place func(id s
 			what = "input.schema uses a keyword, pattern or size outside the subset contexts accept (the same subset as card tools, with tighter size limits)"
 		case "voice":
 			what = `voice must be "dialogue", "narrative", or "none"`
+		case "preset":
+			// The provider does not say why. The local check knows most reasons.
+			if _, err := preset.CheckDocument(contextPreset); err != nil {
+				return where + ": its preset was not accepted: " + err.Error()
+			}
+			what = "its preset was not accepted; check that every enabled prompt has the role system, user or assistant, an injection_position of 0 or 1, and only macros the platform supports, such as {{user}}, {{char}} and {{lastUserMessage}}"
 		default:
 			what = subject + " has a value the provider does not accept"
 		}

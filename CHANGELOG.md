@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.44
+
+- A card made by `game init` can be pushed as it is. Its context preset had no prompts, and the platform refused the card with "preset invalid". For a card made earlier, `game check` shows what to put in `contexts/starter.preset.json`.
+- `game check` checks the preset of every context, and `card push` says what is wrong when the platform refuses one.
+
 ## 0.13.43
 
 - The official and community copies of a component now stand in for each other. A card with `community/game-core` can install components that ask for `official/game-core`, and the other way round. The copy in the card stays, and moves to a newer version of its own source when a component needs one.

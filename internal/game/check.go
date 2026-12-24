@@ -18,6 +18,7 @@ import (
 	"github.com/hearthroom/cli/internal/check"
 	"github.com/hearthroom/cli/internal/component"
 	"github.com/hearthroom/cli/internal/gamecontract"
+	"github.com/hearthroom/cli/internal/preset"
 )
 
 const PromoLimit = 2 << 20
@@ -134,6 +135,9 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 	if meta.Game != nil {
 		checkDeclaration(folder.Dir, meta.Game, add)
 	}
+	if requireGame {
+		checkContextPresets(folder, add)
+	}
 	if hasGame && (folder.Rules == nil || folder.Rules.PageMode != "sandbox") {
 		meta.DeclarationOnly = true
 		meta.HasLock = false
@@ -178,6 +182,37 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 		add("card.json/hosting/github/root", "HOSTING_ROOT", "Use a portable repository-relative directory.")
 	}
 	return meta, findings
+}
+
+// checkContextPresets reports presets the platform would refuse on push, which
+// answers only that the preset is invalid.
+func checkContextPresets(folder *card.Folder, add func(string, string, string)) {
+	for _, raw := range folder.Contexts {
+		var declaration struct {
+			ID     string          `json:"id"`
+			Preset json.RawMessage `json:"preset"`
+		}
+		if json.Unmarshal(raw, &declaration) != nil {
+			continue // card.Load reports it
+		}
+		if _, err := preset.CheckDocument(declaration.Preset); err != nil {
+			add(contextPresetFile(folder.Dir, declaration.ID), "CONTEXT_PRESET", err.Error())
+		}
+	}
+}
+
+// contextPresetFile names the preset file a context refers to; the loaded
+// declaration already holds the file's content.
+func contextPresetFile(dir, id string) string {
+	file := card.ContextsDir + "/" + id + ".json"
+	var source struct {
+		Preset string `json:"preset"`
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(file)))
+	if err != nil || json.Unmarshal(raw, &source) != nil || source.Preset == "" {
+		return file
+	}
+	return source.Preset
 }
 
 func checkDeclaration(dir string, declaration *Declaration, add func(string, string, string)) {

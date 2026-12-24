@@ -86,3 +86,28 @@ func TestCheckVoiceSlotPlacementAndDuplicates(t *testing.T) {
 		}
 	})
 }
+
+// The platform compiles these context presets, so game check must not refuse them.
+func TestCheckDocumentSelectsProfileZero(t *testing.T) {
+	st := `"schemaVersion":"hearthroom.st-preset.v1","st":` + MinimalExample
+	for name, doc := range map[string]string{
+		"no selection":   `{` + st + `}`,
+		"null selection": `{` + st + `,"selection":null}`,
+		"no profile":     `{` + st + `,"selection":{"toolReply":true}}`,
+		"profile 0":      `{` + st + `,"selection":{"profileId":0}}`,
+	} {
+		if report, err := CheckDocument([]byte(doc)); err != nil || len(report.Warnings) != 0 {
+			t.Errorf("%s: %v %v", name, err, report.Warnings)
+		}
+	}
+	for name, doc := range map[string]string{
+		"profile 1":       `{` + st + `,"selection":{"profileId":1}}`,
+		"selection array": `{` + st + `,"selection":[]}`,
+		"no document":     MinimalExample,
+		"empty":           `{"schemaVersion":"hearthroom.st-preset.v1","st":{"prompts":[],"prompt_order":[]}}`,
+	} {
+		if _, err := CheckDocument([]byte(doc)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

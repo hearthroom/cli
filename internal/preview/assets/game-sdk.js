@@ -10,6 +10,9 @@
  *   and still count toward the `archive.write` 10/min rate limit.
  * - On page load, `history.capabilities()` starts with `{ available: false, reason: 'no_conversation' }`
  *   until the initial `reset` arrives on `history.onChange`.
+ * - `sdk.channel` keeps one event stream per conversation; a context whose history is
+ *   `{ from: 'channel' }` is sent the events it may see since its previous call, then `vars`.
+ *   Moving the stream back with `main`, and the total event cap, are not simulated.
  * - AI calls (`sdk.context.run`, `sdk.context.quote*`, `sdk.batch.*`, `sdk.message.send`)
  *   return deterministic local mock responses at 0 credits.
  */
@@ -360,6 +363,143 @@
     persistStorage('contexts', contextTranscripts);
   }
 
+  // The card's shared event stream. A position is the last event reached: its seq, or a
+  // negative number for the start of a game. Each links to the one before it, so writing
+  // after a restore starts a branch and leaves the other positions as they were.
+  const contextsOn = mode !== 'no-contexts' && mode !== 'missing';
+  const channelHistories = cfg.channelHistories || {};
+  const CHANNEL_CHECKPOINTS = 16;
+  const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const SOURCE_RE = /^[A-Za-z0-9_.:-]{1,128}$/;
+  const channelState = loadStorage('channels', { nextToken: 1, streams: {} });
+
+  function flushChannels() {
+    persistStorage('channels', channelState);
+  }
+
+  function channelStream() {
+    return (channelState.streams[currentConvId] ??= { head: null, nextSeq: 1, nextGame: -1, before: {}, events: {}, checkpoints: [] });
+  }
+
+  function channelPosition(stream) {
+    if (stream.head === null) {
+      stream.head = stream.nextGame--;
+      stream.before[stream.head] = null;
+    }
+    return stream.head;
+  }
+
+  function channelTimeline(stream) {
+    const out = new Set();
+    for (let at = stream.head; at !== null; at = stream.before[at]) out.add(at);
+    return out;
+  }
+
+  // Vars as the platform writes them: keys sorted, <, > and & escaped.
+  function varsText(vars) {
+    const write = (v) => {
+      if (Array.isArray(v)) return '[' + v.map(write).join(',') + ']';
+      if (!v || typeof v !== 'object') return JSON.stringify(v);
+      return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + write(v[k])).join(',') + '}';
+    };
+    return write(JSON.parse(JSON.stringify(vars))).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  }
+
+  // The last position a context has answered from. A call that did not complete, or was
+  // blank with an invalid tool call, is no history: the next one is sent its events again.
+  function channelAnswered(stream, entries) {
+    const timeline = channelTimeline(stream);
+    const answers = entries.filter(
+      (e) => e.role === 'assistant' && e.channel && timeline.has(e.channel.to) && e.status === 'complete' && (e.content.trim() || e.toolCall?.valid !== false)
+    );
+    return Math.max(0, ...answers.map((e) => e.channel.to));
+  }
+
+  // What a seat was sent by one call: the visible events in (after, to], then vars.
+  function channelTurn(stream, history, { after, to }, vars) {
+    const { audience, kinds } = history.select;
+    const seen = [...channelTimeline(stream)]
+      .filter((seq) => seq > 0)
+      .sort((a, b) => a - b)
+      .map((seq) => stream.events[seq])
+      .filter((e) => e.audience.some((tag) => audience.includes(tag)) && (!kinds?.length || kinds.includes(e.kind)));
+    const marker = history.fold?.marker;
+    const markers = marker ? seen.filter((e) => e.kind === marker) : [];
+    const events = seen
+      .filter((e) => e.seq > after && e.seq <= to)
+      .filter((e) => e.kind === marker || !markers.some((m) => m.seq > e.seq && e.audience.every((tag) => m.audience.includes(tag))))
+      .map((e) =>
+        history.render
+          .replaceAll('{{speaker}}', () => e.speaker || '')
+          .replaceAll('{{kind}}', () => e.kind)
+          .replaceAll('{{text}}', () => e.text)
+      )
+      .join('\n');
+    const input = varsText(vars);
+    if (!events) return input;
+    return input === '{}' ? events : events + '\n\n' + input;
+  }
+
+  function isPlainObject(v) {
+    if (!v || typeof v !== 'object') return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  }
+
+  function checkArg(ok, message) {
+    if (!ok) throw sdkError('INVALID_ARGS', message);
+  }
+
+  function checkOptions(options, allowed) {
+    if (options == null) return {};
+    checkArg(isPlainObject(options), 'options must be an object');
+    for (const key of Object.keys(options)) checkArg(allowed.includes(key), 'unknown option "' + key + '"');
+    const { source } = options;
+    checkArg(!source || (typeof source === 'string' && SOURCE_RE.test(source)), 'source must be "card" or a workshopId');
+    return options;
+  }
+
+  // The preview has no DLC, so the card is the only source.
+  function checkCardSource({ source }) {
+    if (source && source !== 'card') throw sdkError('CONTEXT_UNAVAILABLE', 'The preview has no DLC');
+  }
+
+  function checkChannel() {
+    if (!contextsOn) throw sdkError('NOT_SUPPORTED', 'Contexts are disabled in this preview mode');
+  }
+
+  function channelEvent(e) {
+    checkArg(isPlainObject(e), 'each event must be { kind, audience, text, speaker?, meta? }');
+    const { kind, audience, text, speaker, meta } = e;
+    checkArg(typeof kind === 'string' && /^[A-Za-z0-9_-]{1,48}$/.test(kind), 'kind must be 1-48 letters, digits, "_" or "-"');
+    checkArg(
+      Array.isArray(audience) && audience.length >= 1 && audience.length <= 16 && audience.every((tag) => typeof tag === 'string' && NAME_RE.test(tag)),
+      'audience must be 1-16 tags of letters, digits, "_" or "-"'
+    );
+    checkArg(typeof text === 'string' && utf8Bytes(text) <= 2048 && !text.includes('\0'), 'text must be a string of at most 2048 bytes without NUL');
+    checkArg(
+      speaker == null || (typeof speaker === 'string' && [...speaker].length <= 64 && !speaker.includes('\0')),
+      'speaker must be a string of at most 64 characters without NUL'
+    );
+    let metaJSON = '{}';
+    if (meta != null) {
+      try {
+        metaJSON = isPlainObject(meta) ? JSON.stringify(meta) : '';
+      } catch {
+        metaJSON = '';
+      }
+      checkArg(metaJSON && utf8Bytes(metaJSON) <= 512 && !metaJSON.includes('\\u0000'), 'meta must be a plain object of at most 512 bytes as JSON, without NUL');
+    }
+    // Only the script reads meta, and nothing hands it back.
+    return { kind, audience: [...new Set(audience)], text, speaker: speaker || '' };
+  }
+
+  function checkpointIndex(stream, token) {
+    const index = stream.checkpoints.findIndex((c) => c.token === token);
+    if (index < 0) throw sdkError('CONTEXT_UNAVAILABLE', 'No such checkpoint in this conversation');
+    return index;
+  }
+
   const zeroQuote = { expectedCharge: 0, maxCharge: 0, expiresAt: '2099-12-31T12:00:00Z' };
   let batchSeq = 0;
   let messageSeq = 0;
@@ -375,13 +515,12 @@
     emit('theme:change');
   }
 
-  const contextsOn = mode !== 'no-contexts' && mode !== 'missing';
-
   const sdk = {
     version: '1',
     capabilities: () => ({
       contexts: contextsOn,
       runningBubble: contextsOn,
+      channels: contextsOn,
       // The preview has no player model picker; cards fall back to their own list.
       modelPicker: false,
       saves: true,
@@ -772,6 +911,12 @@
             idempotencyKey: opKey || null,
             vars: clone(vars || {}),
           };
+          if (channelHistories[contextId]) {
+            const stream = channelStream();
+            const to = channelPosition(stream);
+            userEntry.channel = { after: channelAnswered(stream, admitted), to };
+            flushChannels();
+          }
           admitted.push(userEntry);
         }
         const custom = pickCustomReply(contextId, opts.tool);
@@ -808,6 +953,7 @@
             toolCall: clone(toolCall),
             charged: 0,
             settled: true,
+            ...(userEntry.channel && { channel: userEntry.channel }),
           });
         }
         flushContexts();
@@ -835,7 +981,15 @@
         const list = Array.isArray(contextTranscripts[key]) ? contextTranscripts[key] : [];
         const afterSeq = Number(opts.afterSeq || 0);
         const limit = Number(opts.limit || 100);
-        const entries = list.filter((e) => e.seq > afterSeq).slice(0, limit);
+        const stream = channelStream();
+        const timeline = channelTimeline(stream);
+        const history = channelHistories[contextId];
+        const entries = list
+          .filter((e) => e.seq > afterSeq && (!e.channel || timeline.has(e.channel.to)))
+          .slice(0, limit)
+          .map(({ channel, ...e }) =>
+            channel && history && e.role === 'user' ? { ...e, content: channelTurn(stream, history, channel, e.vars) } : e
+          );
         return {
           entries: clone(entries),
           nextAfterSeq: entries.length ? entries[entries.length - 1].seq : afterSeq,
@@ -846,6 +1000,66 @@
       },
       async truncate() {
         return { ok: true };
+      },
+      async drop(contextId, options) {
+        checkChannel();
+        checkArg(typeof contextId === 'string' && NAME_RE.test(contextId) && contextId !== 'main', 'context id must be 1-64 letters, digits, "_" or "-", and not "main"');
+        const o = checkOptions(options, ['instance', 'source']);
+        checkArg(!o.instance || (typeof o.instance === 'string' && NAME_RE.test(o.instance)), 'instance must be 1-64 letters, digits, "_" or "-"');
+        const key = scopeKey(contextId, o.instance, o.source);
+        if (!contextTranscripts[key]) throw sdkError('CONTEXT_UNAVAILABLE', 'No such context instance');
+        delete contextTranscripts[key];
+        flushContexts();
+        calls.push(['context.drop', contextId]);
+      },
+    },
+    channel: {
+      async append(events, options) {
+        checkChannel();
+        const list = Array.isArray(events) ? events : [events];
+        checkArg(list.length >= 1 && list.length <= 64, 'events must be 1-64 items');
+        checkCardSource(checkOptions(options, ['source']));
+        const checked = list.map(channelEvent);
+        const stream = channelStream();
+        for (const event of checked) {
+          const seq = stream.nextSeq++;
+          stream.before[seq] = channelPosition(stream);
+          stream.events[seq] = { seq, ...event };
+          stream.head = seq;
+        }
+        flushChannels();
+        calls.push(['channel.append', checked.length]);
+        return { seq: stream.head };
+      },
+      async checkpoint(options) {
+        checkChannel();
+        checkCardSource(checkOptions(options, ['source']));
+        const stream = channelStream();
+        const token = 'preview-checkpoint-' + channelState.nextToken++;
+        stream.checkpoints.push({ token, at: channelPosition(stream) });
+        if (stream.checkpoints.length > CHANNEL_CHECKPOINTS) stream.checkpoints.shift();
+        flushChannels();
+        calls.push(['channel.checkpoint', token]);
+        return { token };
+      },
+      // Preview calls end at once, so there is none in flight to stop.
+      async restore(token, options) {
+        checkChannel();
+        checkArg(token == null || token === '' || (typeof token === 'string' && SOURCE_RE.test(token)), 'token must be a token from sdk.channel.checkpoint()');
+        checkCardSource(checkOptions(options, ['source']));
+        const stream = channelStream();
+        stream.head = token ? stream.checkpoints[checkpointIndex(stream, token)].at : null;
+        flushChannels();
+        calls.push(['channel.restore', token || null]);
+      },
+      async unpin(token, options) {
+        checkChannel();
+        checkArg(typeof token === 'string' && SOURCE_RE.test(token), 'token must be a token from sdk.channel.checkpoint()');
+        checkCardSource(checkOptions(options, ['source']));
+        const stream = channelStream();
+        stream.checkpoints.splice(checkpointIndex(stream, token), 1);
+        flushChannels();
+        calls.push(['channel.unpin', token]);
       },
     },
     message: {

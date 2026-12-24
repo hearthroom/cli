@@ -250,6 +250,11 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 		return "", err
 	}
 
+	channels, err := channelHistories(cardDir)
+	if err != nil {
+		return "", err
+	}
+
 	// Extract <style> and <script> blocks from enabled rules (in rule order).
 	var styles []string
 	if cssBytes, err := os.ReadFile(filepath.Join(cardDir, card.CardCSSFile)); err == nil && len(cssBytes) > 0 {
@@ -312,6 +317,7 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 		"mode":               mode,
 		"toolSchemas":        toolSchemas,
 		"replies":            replies,
+		"channelHistories":   channels,
 		"variables":          varsData,
 		"historyReadyMs":     historyReadyMs,
 		"archiveDelayMs":     archiveDelayMs,
@@ -525,3 +531,46 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 #stage { position: fixed; inset: 0; z-index: 3000; width: 100vw; height: 100dvh; overflow: hidden; background: var(--chat-bg); }
 #stage[hidden] { display: none; }
 }`
+
+// channelHistories maps each context that reads the card's shared event stream
+// to its history declaration. Nothing else of a declaration reaches the page.
+func channelHistories(cardDir string) (map[string]json.RawMessage, error) {
+	entries, err := os.ReadDir(filepath.Join(cardDir, card.ContextsDir))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	out := map[string]json.RawMessage{}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") || strings.HasSuffix(entry.Name(), ".preset.json") {
+			continue
+		}
+		file := filepath.Join(cardDir, card.ContextsDir, entry.Name())
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		var declaration struct {
+			ID      string          `json:"id"`
+			History json.RawMessage `json:"history"`
+		}
+		if err := json.Unmarshal(raw, &declaration); err != nil {
+			return nil, fmt.Errorf("parse %s: %w", file, err)
+		}
+		var history struct {
+			From   string `json:"from"`
+			Render string `json:"render"`
+			Select struct {
+				Audience []string `json:"audience"`
+			} `json:"select"`
+		}
+		// Other contexts name their history with a string.
+		if json.Unmarshal(declaration.History, &history) != nil || history.From != "channel" {
+			continue
+		}
+		if len(history.Select.Audience) == 0 || !strings.Contains(history.Render, "{{text}}") {
+			return nil, fmt.Errorf("%s: a history from the channel needs select.audience and a render containing {{text}}", file)
+		}
+		out[declaration.ID] = declaration.History
+	}
+	return out, nil
+}

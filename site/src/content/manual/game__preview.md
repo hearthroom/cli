@@ -26,6 +26,8 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
   and emit a revision-less reset followed by a revision-bearing reset on history.onChange
 - concurrent archive writes reject immediately with BUSY and still count toward 10/min
 - history.capabilities() starts unavailable (no_conversation) on load until initial reset
+- sdk.channel keeps the shared event stream, and sdk.context.list shows what each seat
+  reading it was sent
 
 ## Usage
 

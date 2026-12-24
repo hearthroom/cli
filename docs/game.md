@@ -86,7 +86,7 @@ Run `hearthroom game test my-game --log commands.json --replies tool-calls.json`
 
 ## Local preview
 
-Run `hearthroom game preview my-game` to render a full-page game card locally with a built-in synthetic SDK (offline, zero credits, no push required), capture phone (`390x844`, mobile touch emulated) and desktop (`1440x900`) screenshots under `preview/game-shots/`, and list console, exception and asset-request errors in `report.json`. Pass `--serve` to keep an interactive local URL open, `--theme both` for dark and light shots, or `--replies <file>` to supply custom mock AI replies (otherwise schema-valid mock replies are synthesized from `card.json` `tools`).
+Run `hearthroom game preview my-game` to render a full-page game card locally with a built-in synthetic SDK (offline, zero credits, no push required), capture phone (`390x844`, mobile touch emulated) and desktop (`1440x900`) screenshots under `preview/game-shots/`, and list console, exception and asset-request errors in `report.json`. Pass `--serve` to keep an interactive local URL open, `--theme both` for dark and light shots, or `--replies <file>` to supply custom mock AI replies (otherwise schema-valid mock replies are synthesized from `card.json` `tools`). The preview keeps the [shared event stream](card-contexts.md#shared-event-stream), so `sdk.context.list` shows what each seat was sent; it lasts for one browser tab, and moving the stream back with the main chat is not simulated.
 
 ## Godot 4 Web exports
 

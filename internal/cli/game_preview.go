@@ -52,7 +52,9 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
 - archive.save/open/start/fork close the stage, emit stage:close then conversation:switch,
   and emit a revision-less reset followed by a revision-bearing reset on history.onChange
 - concurrent archive writes reject immediately with BUSY and still count toward 10/min
-- history.capabilities() starts unavailable (no_conversation) on load until initial reset`,
+- history.capabilities() starts unavailable (no_conversation) on load until initial reset
+- sdk.channel keeps the shared event stream, and sdk.context.list shows what each seat
+  reading it was sent`,
 		Example: `  hearthroom game preview ./my-game
   hearthroom game preview ./my-game --sizes 390x844 --theme both
   hearthroom game preview ./my-game --serve --open

@@ -144,7 +144,7 @@ func TestGameSDKChannelInChrome(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "preview"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	replies := `{"flaky":[{"status":"failed","text":""},{"text":" ","toolCall":{"valid":false}},{"text":"ok"}]}`
+	replies := `{"flaky":[{"status":"failed"},{"text":" ","toolCall":{"valid":false}},{"text":"ok"}],"broken":[{"status":"failed"}]}`
 	if err := os.WriteFile(filepath.Join(dir, "preview", "game-replies.json"), []byte(replies), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -194,6 +194,10 @@ func TestGameSDKChannelInChrome(t *testing.T) {
   // A failed call, or a blank one with an invalid tool call, has not used up its events.
   for (let i = 0; i < 4; i++) await sdk.context.run('flaky', {});
   out.flaky = await sent('flaky');
+
+  // A mock reply that only names a failure is one: no text and no tool call.
+  const failed = await sdk.context.run('broken', {}, { tool: 'weather' });
+  out.failed = JSON.stringify([failed.status, failed.text, failed.toolCall]);
 
   // Vars read as the platform writes them: keys sorted, <, > and & escaped.
   await sdk.context.run('flaky', { b: 1, 10: [{ d: 1, c: '<&>' }], 2: 0, gone: undefined });
@@ -284,6 +288,7 @@ func TestGameSDKChannelInChrome(t *testing.T) {
 		Leaked      bool     `json:"leaked"`
 		Vars        string   `json:"vars"`
 		Flaky       []string `json:"flaky"`
+		Failed      string   `json:"failed"`
 		Sorted      string   `json:"sorted"`
 		Folded      []string `json:"folded"`
 		Restored    int      `json:"restored"`
@@ -315,6 +320,7 @@ func TestGameSDKChannelInChrome(t *testing.T) {
 		Narrator:    2,
 		Vars:        `{"day":1}`,
 		Flaky:       []string{"hello\nmorning\nagain", "hello\nmorning\nagain", "hello\nmorning\nagain", "{}"},
+		Failed:      `["failed","",null]`,
 		Sorted:      `{"10":[{"c":"\u003c\u0026\u003e","d":1}],"2":0,"b":1}`,
 		Folded:      []string{"[speech] Ann: hello\n[speech] Bob: morning", "[speech] Ann: again\n[dawn] GM: summary"},
 		Restored:    3,

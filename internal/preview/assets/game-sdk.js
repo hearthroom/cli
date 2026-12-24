@@ -923,13 +923,14 @@
         let status = 'complete';
         let replyText = '';
         let toolCall = null;
-        if (custom && typeof custom === 'object' && ('toolCall' in custom || 'text' in custom || 'args' in custom)) {
+        const failed = custom?.status && custom.status !== 'complete';
+        if (custom && typeof custom === 'object' && (failed || 'toolCall' in custom || 'text' in custom || 'args' in custom)) {
           status = custom.status || 'complete';
           replyText = typeof custom.text === 'string' ? custom.text : '';
           toolCall =
             custom.toolCall !== undefined
               ? custom.toolCall
-              : opts.tool
+              : opts.tool && (!failed || 'args' in custom)
                 ? { valid: custom.valid !== false, name: opts.tool, args: custom.args || {} }
                 : null;
         } else {

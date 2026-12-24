@@ -1,9 +1,11 @@
 # Changelog
 
-## 0.13.39 (unreleased)
+## 0.13.39
 
 - `game preview` runs the shared event stream: `sdk.channel.append`, `checkpoint`, `restore`, `unpin` and `sdk.context.drop`. A context declared with `history: { "from": "channel" }` gets the events it may see, and `sdk.context.list` shows what each seat was sent, so a card with several seats can be checked before pushing.
 - `game preview` offers `sdk.context.showRunning` and `sdk.workshop.dlc`, so a card that calls them no longer fails in preview only. The preview has no DLC: `dlc.list()` returns an empty list, and `dlc.set()` is refused with `HOST_DENIED`.
+- `game preview` stops and names the file when `contexts/` holds broken JSON, or when a context reading the event stream lacks `select.audience` or a `render` with `{{text}}`. It used to ignore that folder.
+- `game preview` treats a mock reply of only `{"status": "failed"}` as a failed call. It used to answer as if the call had succeeded.
 
 ## 0.13.38
 

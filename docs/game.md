@@ -72,6 +72,10 @@ hearthroom component source ls
 hearthroom component source rm github:owner/repo
 ```
 
+`official/<name>` and `community/<name>` are the same component at different stages, and a card holds one of them. A component that asks for either is satisfied by the one in the card. To switch, add the other one: `hearthroom component add community/game-core` replaces `official/game-core` and keeps the asset keys and the other components.
+
+When a new version stores saves in another format, `component add` and `component update` stop and list it, because players of a published card may lose progress. Read the component's notes on old saves, then add `--accept-save-format` to continue.
+
 Other sources install from published tags of the form `name@version`. Install reads the tag from GitHub, asks the site whether the source or commit is blocked, and checks every packaged file before writing the component lock. An update checks that the current source repository still matches the repository in the lock.
 
 Source authors run `component pack` to refresh file sizes, digests and the source index. It prints the source page link. The source reader supports `README.md` and `README.<language>.md` at the source root and within each component directory. Keep each file within 64 KiB.

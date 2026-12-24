@@ -18,8 +18,9 @@ hearthroom component update [id] [flags]
 ## Options
 
 ```
-      --dir string    card folder (default ".")
-      --no-manifest   do not update assets/manifest.json after changing components
+      --accept-save-format   continue when a component changes the format of players' saves
+      --dir string           card folder (default ".")
+      --no-manifest          do not update assets/manifest.json after changing components
 ```
 
 ## Global options

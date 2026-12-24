@@ -65,6 +65,7 @@ type Manifest struct {
 	Entry       string   `json:"entry"`
 	Files       []File   `json:"files"`
 	AgentGuide  string   `json:"agentGuide"`
+	SaveVersion int      `json:"saveVersion"`
 	Requires    struct {
 		Protocol     int               `json:"protocol"`
 		Capabilities []string          `json:"capabilities"`

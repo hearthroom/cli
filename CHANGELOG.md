@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.43 (unreleased)
+
+- The official and community copies of a component now stand in for each other. A card with `community/game-core` can install components that ask for `official/game-core`, and the other way round. The copy in the card stays, and moves to a newer version of its own source when a component needs one.
+- `component update` finishes on cards whose engine was published against the community core, and also updates a component that others depend on.
+- `component add` with the other source's copy, such as `component add community/game-core`, replaces the one in the card. Asset keys and the other components stay as they are.
+- `component add` and `component update` stop before a component changes the format of players' saves. Add `--accept-save-format` to continue.
+
 ## 0.13.42
 
 - The component library is open to everyone. Searching the official and community sources, installing from them and running `game init` need no account; other sources need a sign-in. A component that does not exist is reported as not found, without mentioning a test list.

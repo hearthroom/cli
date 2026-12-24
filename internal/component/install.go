@@ -102,19 +102,36 @@ type Installer struct {
 	Catalog
 	waiting map[string]bool
 	loaded  map[string]Package
+	named   map[string]bool // asked for in this command
+	update  bool
 	lock    Lock
 }
 
+// Plan works out the lock and the packages that add or update refs. A card holds
+// one copy of a component that both curated sources publish: a dependency on
+// either is met by the copy the card has, and naming the other one replaces it.
 func (c Catalog) Plan(ctx context.Context, lock Lock, refs []string, update bool) (Lock, []Package, error) {
-	p := &Installer{Catalog: c, lock: lock, waiting: map[string]bool{}, loaded: map[string]Package{}}
+	p := &Installer{Catalog: c, waiting: map[string]bool{}, loaded: map[string]Package{}, named: map[string]bool{}, update: update}
+	p.lock = lock
+	p.lock.Components = slices.Clone(lock.Components)
 	for _, ref := range refs {
-		id, exact, err := ParseReference(ref)
+		id, _, err := ParseReference(ref)
 		if err != nil {
 			return lock, nil, err
 		}
-		if update && existingItem(lock, id) == nil {
+		other := counterpart(id)
+		if p.named[other] && !update {
+			return lock, nil, fmt.Errorf("%s and %s are the same component; a card holds one of them, so name only one", other, id)
+		}
+		p.named[id] = true
+		if !update {
+			p.lock.Components = slices.DeleteFunc(p.lock.Components, func(item Locked) bool { return item.ID == other })
+		} else if existingItem(lock, id) == nil {
 			return lock, nil, fmt.Errorf("%s is not installed; use component add", id)
 		}
+	}
+	for _, ref := range refs {
+		id, exact, _ := ParseReference(ref)
 		if err := p.resolve(ctx, id, exact, nil, nil); err != nil {
 			return lock, nil, err
 		}
@@ -126,43 +143,55 @@ func (c Catalog) Plan(ctx context.Context, lock Lock, refs []string, update bool
 		packages = append(packages, item)
 	}
 	slices.SortFunc(packages, func(a, b Package) int { return strings.Compare(a.Lock.ID, b.Lock.ID) })
-	lock.Components = slices.Clone(lock.Components)
-	lock.Set(entries)
-	if err := checkCuratedSourceConflicts(lock.Components); err != nil {
-		return lock, nil, err
-	}
-	return lock, packages, nil
+	p.lock.Set(entries)
+	return p.lock, packages, nil
 }
 
-func checkCuratedSourceConflicts(items []Locked) error {
-	officialNames := make(map[string]bool)
-	communityNames := make(map[string]bool)
-	for _, item := range items {
-		ns, name, ok := strings.Cut(item.ID, "/")
-		if !ok || name == "" {
-			continue
-		}
-		if ns == "official" {
-			officialNames[name] = true
-		} else if ns == "community" {
-			communityNames[name] = true
-		}
+// counterpart returns the ID of the same component in the other curated source,
+// or "". The two sources share one version line: the official source only
+// publishes files that the community source released under the same version.
+func counterpart(id string) string {
+	switch source, name, _ := strings.Cut(id, "/"); source {
+	case "official":
+		return "community/" + name
+	case "community":
+		return "official/" + name
 	}
-	var conflicts []string
-	for name := range officialNames {
-		if communityNames[name] {
-			conflicts = append(conflicts, name)
-		}
+	return ""
+}
+
+// installedAs finds id in the lock, or the copy from the other curated source.
+func installedAs(lock Lock, id string) *Locked {
+	if item := existingItem(lock, id); item != nil {
+		return item
 	}
-	if len(conflicts) == 0 {
-		return nil
+	if other := counterpart(id); other != "" {
+		return existingItem(lock, other)
 	}
-	slices.Sort(conflicts)
-	name := conflicts[0]
-	return fmt.Errorf("conflicting sources for %s: cannot lock both official/%s and community/%s in the same card; keep official/%s for the stable line or switch to community/%s for the latest community line (remove one first with \"hearthroom component remove\")", name, name, name, name, name)
+	return nil
+}
+
+// inCard returns the ID under which this card has, or is about to have, the
+// component a dependency asks for.
+func (p *Installer) inCard(id string) string {
+	other := counterpart(id)
+	if other == "" || p.named[id] {
+		return id
+	}
+	if _, loaded := p.loaded[id]; loaded || existingItem(p.lock, id) != nil && !p.named[other] {
+		return id
+	}
+	if _, loaded := p.loaded[other]; loaded || p.named[other] || existingItem(p.lock, other) != nil {
+		return other
+	}
+	return id
 }
 
 func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *semver.Constraints, parent *Locked) error {
+	wanted := id
+	if parent != nil {
+		id = p.inCard(id)
+	}
 	if p.waiting[id] {
 		return fmt.Errorf("component dependency cycle at %s", id)
 	}
@@ -175,18 +204,6 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 	}
 	p.waiting[id] = true
 	defer delete(p.waiting, id)
-
-	if Curated(id) {
-		ns, name, _ := strings.Cut(id, "/")
-		otherNS := "community"
-		if ns == "community" {
-			otherNS = "official"
-		}
-		otherID := otherNS + "/" + name
-		if _, loaded := p.loaded[otherID]; loaded || p.waiting[otherID] || existingItem(p.lock, otherID) != nil {
-			return fmt.Errorf("conflicting sources for %s: cannot lock both official/%s and community/%s in the same card; keep official/%s for the stable line or switch to community/%s for the latest community line (remove one first with \"hearthroom component remove\")", name, name, name, name, name)
-		}
-	}
 
 	old := existingItem(p.lock, id)
 	if parent != nil && !Curated(id) {
@@ -205,7 +222,7 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 		}
 	}
 	pinned := exact
-	if pinned == "" && parent != nil && old != nil {
+	if pinned == "" && parent != nil && old != nil && !(p.update && p.named[id]) {
 		if v, err := semver.StrictNewVersion(old.Version); err == nil && constraints.Check(v) {
 			pinned = old.Version
 		}
@@ -218,6 +235,9 @@ func (p *Installer) resolve(ctx context.Context, id, exact string, constraints *
 		item, err = p.LookupPersonal(ctx, id, pinned, constraints, old)
 	}
 	if err != nil {
+		if id != wanted && errors.Is(err, errNoMatchingVersion) {
+			return fmt.Errorf("%s needs %s %s, and %w. To use the one from the other source instead, run \"hearthroom component add %s\" first", parent.ID, wanted, constraints, err, wanted)
+		}
 		return err
 	}
 	if old != nil && !strings.EqualFold(item.Source, old.Source) {

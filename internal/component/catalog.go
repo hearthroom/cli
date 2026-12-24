@@ -121,6 +121,8 @@ func (c Catalog) Lookup(ctx context.Context, id, exact string, constraints *semv
 	return c.matchHistory(ctx, entry, constraints)
 }
 
+var errNoMatchingVersion = errors.New("no published version matches")
+
 func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constraints *semver.Constraints) (CatalogDetail, error) {
 	var versions []*semver.Version
 	for _, past := range entry.Versions {
@@ -131,7 +133,7 @@ func (c Catalog) matchHistory(ctx context.Context, entry CatalogDetail, constrai
 	}
 	slices.SortFunc(versions, func(a, b *semver.Version) int { return b.Compare(a) })
 	if len(versions) == 0 {
-		return CatalogDetail{}, fmt.Errorf("%s: no published version matches %s", entry.ID, constraints)
+		return CatalogDetail{}, fmt.Errorf("%s: %w %s", entry.ID, errNoMatchingVersion, constraints)
 	}
 	return c.Lookup(ctx, entry.ID, versions[0].Original(), nil)
 }

@@ -32,6 +32,14 @@ type fixtureComponent struct {
 	Commit   string
 	Requires map[string]string
 	Files    map[string]string
+	Save     int // save format, 1 when not set
+}
+
+func (fc fixtureComponent) repo() string {
+	if strings.HasPrefix(fc.ID, "community/") {
+		return "hearthroom/components-community"
+	}
+	return "hearthroom/components"
 }
 
 func (fc fixtureComponent) manifestBytes(t *testing.T) ([]byte, string) {
@@ -75,7 +83,7 @@ func (fc fixtureComponent) manifestBytes(t *testing.T) ([]byte, string) {
 			"tools":     []string{},
 			"variables": nil,
 		},
-		"saveVersion": 1,
+		"saveVersion": max(1, fc.Save),
 		"agentGuide":  "AGENTS.md",
 		"files":       files,
 	}
@@ -102,7 +110,7 @@ func newComponentFixtureClient(t *testing.T, fixtures []fixtureComponent) *api.C
 		latestByID[fc.ID] = fc
 		rawByKey[key] = raw
 		sumByKey[key] = sum
-		base := "/hearthroom/components/" + fc.Commit + "/"
+		base := "/" + fc.repo() + "/" + fc.Commit + "/"
 		githubFiles[base+fc.Dir+"/component.json"] = raw
 		for p, body := range fc.Files {
 			githubFiles[base+fc.Dir+"/"+p] = []byte(body)
@@ -134,7 +142,7 @@ func newComponentFixtureClient(t *testing.T, fixtures []fixtureComponent) *api.C
 			entry := map[string]any{
 				"id":             fc.ID,
 				"version":        fc.Version,
-				"source":         "github:hearthroom/components",
+				"source":         "github:" + fc.repo(),
 				"directory":      fc.Dir,
 				"commit":         fc.Commit,
 				"manifestSha256": sumByKey[key],
@@ -433,6 +441,44 @@ func TestComponentAddAndUpdatePreserveCustomAssetKeys(t *testing.T) {
 	}
 	if out, stderr, err := runCLIWithClient(t, clientV2, cfg, "game", "check", cardDir, "--offline"); err != nil {
 		t.Fatalf("game check failed: %v\n%s\n%s", err, out, stderr)
+	}
+}
+
+func TestComponentAddSwitchesSourceAndAsksAboutSaves(t *testing.T) {
+	cfg := authTestEnv(t)
+	core := func(id, version, digit string, save int) fixtureComponent {
+		return fixtureComponent{ID: id, Version: version, Kind: "core", Dir: "components/game-core", Commit: strings.Repeat(digit, 40), Save: save,
+			Files: map[string]string{"dist/index.mjs": "export const v = '" + version + "';\n", "media/cover.webp": "RIFF\x04\x00\x00\x00WEBP", "AGENTS.md": "# Core\n"}}
+	}
+	client := newComponentFixtureClient(t, []fixtureComponent{core("official/game-core", "1.0.0", "1", 1), core("community/game-core", "1.1.0", "2", 1), core("community/game-core", "2.0.0", "3", 2)})
+	dir := filepath.Join(t.TempDir(), "card")
+	run := func(args ...string) (string, error) {
+		out, _, err := runCLIWithClient(t, client, cfg, append(args, "--dir", dir)...)
+		return out, err
+	}
+	if _, _, err := runCLIWithClient(t, client, cfg, "game", "init", dir, "--engine", "dom"); err != nil {
+		t.Fatal(err)
+	}
+	locked := func() string {
+		raw, err := os.ReadFile(filepath.Join(dir, "hearthroom.lock.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	before := locked()
+	if _, err := run("component", "add", "community/game-core"); err == nil || !strings.Contains(err.Error(), "save format 1 → 2") || locked() != before {
+		t.Fatalf("the save format changed without asking: %v", err)
+	}
+	out, err := run("component", "add", "community/game-core@1.1.0")
+	if err != nil || !strings.Contains(out, "Replaced official/game-core@1.0.0.") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := run("component", "update"); err == nil || !strings.Contains(err.Error(), "--accept-save-format") {
+		t.Fatalf("update: %v", err)
+	}
+	if _, err := run("component", "update", "--accept-save-format"); err != nil || !strings.Contains(locked(), "community/game-core@2.0.0") || strings.Contains(locked(), "official/game-core") {
+		t.Fatalf("update after accepting: %v\n%s", err, locked())
 	}
 }
 

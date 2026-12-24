@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -128,7 +129,7 @@ func (a *App) componentShow() *cobra.Command {
 
 func (a *App) componentInstall(update bool) *cobra.Command {
 	var dir string
-	var noManifest bool
+	var noManifest, acceptSaveFormat bool
 	cmd := &cobra.Command{
 		Use:   "add <id[@version]>",
 		Short: "Install a published component at a pinned version and sync game manifests",
@@ -141,6 +142,7 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 			var next component.Lock
 			var manifestEntries int
 			var manifestSynced bool
+			var replaced []string
 			err = component.WithLock(f.Dir, func() error {
 				old, err := component.LoadLock(f.Dir)
 				if err != nil {
@@ -166,6 +168,11 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				if !acceptSaveFormat {
+					if err := component.CheckSaveFormat(f.Dir, old, packages); err != nil {
+						return err
+					}
+				}
 				if err := component.InstallWithOptions(f.Dir, nextLock, packages, !update, !noManifest); err != nil {
 					return err
 				}
@@ -183,6 +190,11 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 						manifestSynced = true
 					}
 				}
+				for _, item := range old.Components {
+					if !slices.ContainsFunc(nextLock.Components, func(now component.Locked) bool { return now.ID == item.ID }) {
+						replaced = append(replaced, item.ID+"@"+item.Version)
+					}
+				}
 				next = nextLock
 				return nil
 			})
@@ -191,6 +203,9 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 			}
 			if err := a.printInstalled(next); err != nil {
 				return err
+			}
+			if !a.Out.JSON && len(replaced) != 0 {
+				a.Out.Line("Replaced %s.", strings.Join(replaced, ", "))
 			}
 			if !a.Out.JSON && manifestSynced {
 				a.Out.Line("Updated %s (%d entries).", game.AssetFile, manifestEntries)
@@ -205,6 +220,7 @@ func (a *App) componentInstall(update bool) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&dir, "dir", ".", "card folder")
 	cmd.Flags().BoolVar(&noManifest, "no-manifest", false, "do not update assets/manifest.json after changing components")
+	cmd.Flags().BoolVar(&acceptSaveFormat, "accept-save-format", false, "continue when a component changes the format of players' saves")
 	return cmd
 }
 

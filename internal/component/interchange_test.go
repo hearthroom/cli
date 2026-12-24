@@ -1,0 +1,320 @@
+package component_test
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/hearthroom/cli/internal/api"
+	"github.com/hearthroom/cli/internal/component"
+)
+
+const interchangeCode = "export const ok = 1;\n"
+
+// published is a small catalog: "official/game-core@1.9.8" to its requirements,
+// newest version last. save holds the save formats that are not 1.
+type published struct {
+	t        *testing.T
+	releases []release
+	save     map[string]int
+}
+
+type release struct {
+	ref  string
+	deps map[string]string
+}
+
+func (p *published) manifest(r release) string {
+	id, version, _ := strings.Cut(r.ref, "@")
+	deps, _ := json.Marshal(r.deps)
+	if r.deps == nil {
+		deps = []byte("{}")
+	}
+	return fmt.Sprintf(`{"id":%q,"version":%q,"kind":"core","engine":"none","rating":"G","title":{"en":"T","zh-Hant":"T"},"summary":{"en":"S","zh-Hant":"S"},"license":"MIT","authors":["demo"],"cover":"media/cover.webp","entry":"dist/index.mjs","requires":{"protocol":2,"capabilities":[],"components":%s},"files":[{"path":"dist/index.mjs","bytes":%d,"sha256":%q}],"provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":%d,"agentGuide":"AGENTS.md"}`,
+		id, version, deps, len(interchangeCode), sha(interchangeCode), max(1, p.save[r.ref]))
+}
+
+func sha(text string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(text))) }
+
+func (p *published) catalog() component.Catalog {
+	repos := map[string]string{"official": "hearthroom/components", "community": "hearthroom/components-community"}
+	commit := func(r release) string { return sha(r.ref)[:40] }
+	client := api.New("https://provider.test", "https://site.test", "test", nil)
+	client.HTTP = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		answer := func(status int, body string) (*http.Response, error) {
+			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+		}
+		wanted, onSite := strings.CutPrefix(req.URL.Path, "/v1/components/")
+		var found *component.CatalogDetail
+		var versions []component.CatalogEntry
+		for _, r := range slices.Backward(p.releases) {
+			id, version, _ := strings.Cut(r.ref, "@")
+			source, name, _ := strings.Cut(id, "/")
+			if onSite && id == wanted {
+				entry := component.CatalogEntry{ID: id, Version: version, Source: "github:" + repos[source], Directory: "components/" + name,
+					Commit: commit(r), ManifestSHA256: sha(p.manifest(r)), Rating: "G", License: "MIT"}
+				versions = append(versions, entry)
+				if asked := req.URL.Query().Get("version"); found == nil && (asked == "" || asked == version) {
+					found = &component.CatalogDetail{CatalogEntry: entry}
+				}
+			}
+			switch base := "/" + repos[source] + "/" + commit(r) + "/components/" + name + "/"; req.URL.Path {
+			case base + "component.json":
+				return answer(200, p.manifest(r))
+			case base + "dist/index.mjs":
+				return answer(200, interchangeCode)
+			}
+		}
+		if found == nil {
+			return answer(404, `{"error":"not_found"}`)
+		}
+		raw, _ := json.Marshal(found)
+		var body map[string]any
+		_ = json.Unmarshal(raw, &body)
+		body["versions"] = versions
+		raw, _ = json.Marshal(body)
+		return answer(200, string(raw))
+	})}
+	return component.Catalog{Site: client, GitHub: component.GitHub{HTTP: client.HTTP}}
+}
+
+// run installs or updates in a real card folder and returns "id@version" of all
+// locked components.
+func (p *published) run(dir string, update bool, refs ...string) ([]string, error) {
+	p.t.Helper()
+	old, err := component.LoadLock(dir)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	if update && len(refs) == 0 {
+		for _, item := range old.Components {
+			refs = append(refs, item.ID)
+		}
+	}
+	lock, packages, err := p.catalog().Plan(p.t.Context(), old, refs, update)
+	if err == nil {
+		err = component.Install(dir, lock, packages)
+	}
+	lock, loadErr := component.LoadLock(dir)
+	if loadErr != nil {
+		p.t.Fatal(loadErr)
+	}
+	if verifyErr := component.VerifyLock(dir, lock); verifyErr != nil {
+		p.t.Fatalf("the card was left broken: %v", verifyErr)
+	}
+	var have []string
+	for _, item := range lock.Components {
+		have = append(have, item.ID+"@"+item.Version)
+	}
+	return have, err
+}
+
+func (p *published) mustRun(dir string, update bool, want []string, refs ...string) {
+	p.t.Helper()
+	have, err := p.run(dir, update, refs...)
+	if err != nil {
+		p.t.Fatalf("%v: %v", refs, err)
+	}
+	if !slices.Equal(have, want) {
+		p.t.Fatalf("%v: locked %v, want %v", refs, have, want)
+	}
+}
+
+func coreCatalog(t *testing.T) *published {
+	return &published{t: t, save: map[string]int{}, releases: []release{
+		{"official/game-core@1.9.8", nil},
+		{"official/game-core@1.9.10", nil},
+		{"community/game-core@1.0.8", nil},
+		{"community/game-core@1.9.10", nil},
+		{"community/game-core@1.9.12", nil},
+		{"community/engine-phaser@1.0.4", map[string]string{"community/game-core": "^1.0.0"}},
+		{"community/engine-phaser@1.0.5", map[string]string{"official/game-core": "^1.0.0"}},
+		{"community/game-turn-ux@1.1.0", map[string]string{"official/game-core": "^1.9.0"}},
+		{"community/ai-judge@1.2.0", map[string]string{"official/game-core": "^1.0.0"}},
+		{"community/needs-newest@1.0.0", map[string]string{"community/game-core": "^1.9.12"}},
+	}}
+}
+
+func TestDependencyUsesTheCoreInTheCard(t *testing.T) {
+	p := coreCatalog(t)
+	dir := t.TempDir()
+	p.mustRun(dir, false, []string{"community/game-core@1.9.10"}, "community/game-core@1.9.10")
+	p.mustRun(dir, false, []string{"community/game-core@1.9.10", "community/game-turn-ux@1.1.0"}, "community/game-turn-ux")
+	p.mustRun(dir, false, []string{"community/ai-judge@1.2.0", "community/game-core@1.9.10", "community/game-turn-ux@1.1.0"}, "community/ai-judge")
+
+	// The other way round, and with both named in one command in either order.
+	dir = t.TempDir()
+	p.mustRun(dir, false, []string{"official/game-core@1.9.10"}, "official/game-core")
+	p.mustRun(dir, false, []string{"community/engine-phaser@1.0.4", "official/game-core@1.9.10"}, "community/engine-phaser@1.0.4")
+	for _, refs := range [][]string{{"community/game-turn-ux", "community/game-core"}, {"community/game-core", "community/game-turn-ux"}} {
+		p.mustRun(t.TempDir(), false, []string{"community/game-core@1.9.12", "community/game-turn-ux@1.1.0"}, refs...)
+	}
+	// Nothing in the card yet: the component's own choice.
+	p.mustRun(t.TempDir(), false, []string{"community/ai-judge@1.2.0", "official/game-core@1.9.10"}, "community/ai-judge")
+}
+
+func TestDependencyRaisesTheCoreInItsOwnSource(t *testing.T) {
+	p := coreCatalog(t)
+	dir := t.TempDir()
+	p.mustRun(dir, false, []string{"community/game-core@1.0.8"}, "community/game-core@1.0.8")
+	p.mustRun(dir, false, []string{"community/game-core@1.9.12", "community/game-turn-ux@1.1.0"}, "community/game-turn-ux")
+
+	// The official source is behind: change nothing and say how to go on.
+	dir = t.TempDir()
+	p.mustRun(dir, false, []string{"official/game-core@1.9.10"}, "official/game-core")
+	have, err := p.run(dir, false, "community/needs-newest")
+	if err == nil || !strings.Contains(err.Error(), "hearthroom component add community/game-core") || !slices.Equal(have, []string{"official/game-core@1.9.10"}) {
+		t.Fatalf("%v, %v", have, err)
+	}
+	p.mustRun(dir, false, []string{"community/game-core@1.9.12"}, "community/game-core")
+	p.mustRun(dir, false, []string{"community/game-core@1.9.12", "community/needs-newest@1.0.0"}, "community/needs-newest")
+}
+
+// A card whose engine was published against the community core updates in one go,
+// and the core itself is updated too.
+func TestUpdateKeepsTheSourceOfTheCore(t *testing.T) {
+	p := coreCatalog(t)
+	dir := t.TempDir()
+	p.mustRun(dir, false, []string{"community/engine-phaser@1.0.4", "community/game-core@1.9.10"}, "community/game-core@1.9.10", "community/engine-phaser@1.0.4")
+	p.mustRun(dir, true, []string{"community/engine-phaser@1.0.5", "community/game-core@1.9.10"}, "community/engine-phaser")
+	p.mustRun(dir, true, []string{"community/engine-phaser@1.0.5", "community/game-core@1.9.12"})
+	p.mustRun(dir, false, []string{"community/engine-phaser@1.0.5", "community/game-core@1.9.12", "community/game-turn-ux@1.1.0"}, "community/game-turn-ux")
+}
+
+func TestAddReplacesTheCoreFromTheOtherSource(t *testing.T) {
+	p := coreCatalog(t)
+	dir := t.TempDir()
+	p.mustRun(dir, false, []string{"community/game-turn-ux@1.1.0", "official/game-core@1.9.10"}, "community/game-turn-ux")
+	const old, next = "components/official/game-core@1.9.10/dist/index.mjs", "components/community/game-core@1.9.12/dist/index.mjs"
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(name string) string {
+		raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	write("assets/manifest.json", fmt.Sprintf(`{"version":1,"assets":{"my-core":{"path":%q,"type":"script","bytes":%d,"sha256":%q}}}`, old, len(interchangeCode), sha(interchangeCode)))
+	write("rules.json", `["assets/`+old+`"]`)
+
+	// An edited core is never replaced.
+	write("assets/"+old, "// mine\n")
+	previous, _ := component.LoadLock(dir)
+	lock, packages, err := p.catalog().Plan(t.Context(), previous, []string{"community/game-core"}, false)
+	if err == nil {
+		err = component.Install(dir, lock, packages)
+	}
+	if err == nil || read("assets/"+old) != "// mine\n" {
+		t.Fatalf("an edited core was replaced: %v", err)
+	}
+	write("assets/"+old, interchangeCode)
+
+	p.mustRun(dir, false, []string{"community/game-core@1.9.12", "community/game-turn-ux@1.1.0"}, "community/game-core")
+	if _, err := os.Stat(filepath.Join(dir, "assets/components/official/game-core@1.9.10")); !os.IsNotExist(err) {
+		t.Errorf("the old core is still there: %v", err)
+	}
+	if text := read("assets/manifest.json"); !strings.Contains(text, `"my-core"`) || !strings.Contains(text, next) || strings.Contains(text, old) {
+		t.Errorf("asset keys: %s", text)
+	}
+	if text := read("rules.json"); !strings.Contains(text, next) {
+		t.Errorf("rules: %s", text)
+	}
+
+	// The other components still decide which versions fit.
+	have, err := p.run(dir, false, "community/game-core@1.0.8")
+	if err == nil || !strings.Contains(err.Error(), "community/game-turn-ux requires") || len(have) != 2 {
+		t.Errorf("%v, %v", have, err)
+	}
+}
+
+func TestOneCommandCannotNameBothSources(t *testing.T) {
+	p := coreCatalog(t)
+	have, err := p.run(t.TempDir(), false, "official/game-core", "community/game-core")
+	if err == nil || !strings.Contains(err.Error(), "official/game-core") || !strings.Contains(err.Error(), "community/game-core") || len(have) != 0 {
+		t.Fatalf("%v, %v", have, err)
+	}
+}
+
+func TestRemoveKeepsTheCoreOthersNeed(t *testing.T) {
+	p := coreCatalog(t)
+	dir := t.TempDir()
+	p.mustRun(dir, false, []string{"community/game-core@1.9.12", "community/game-turn-ux@1.1.0"}, "community/game-core", "community/game-turn-ux")
+	if _, err := component.Remove(dir, "community/game-core"); err == nil || !strings.Contains(err.Error(), "cannot remove community/game-core because community/game-turn-ux requires it") {
+		t.Fatalf("%v", err)
+	}
+}
+
+// All of the published components fit on one card with either core, in any order.
+func TestEveryComponentFitsWithEitherCore(t *testing.T) {
+	p := coreCatalog(t)
+	ids := map[string]bool{}
+	for _, r := range p.releases {
+		if id, _, _ := strings.Cut(r.ref, "@"); !strings.HasSuffix(id, "/game-core") && !strings.HasSuffix(id, "/needs-newest") {
+			ids[id] = true
+		}
+	}
+	forward := slices.Sorted(maps.Keys(ids))
+	backward := slices.Clone(forward)
+	slices.Reverse(backward)
+	for _, core := range []string{"official/game-core", "community/game-core"} {
+		for _, order := range [][]string{forward, backward} {
+			dir := t.TempDir()
+			var have []string
+			for _, ref := range append([]string{core}, order...) {
+				var err error
+				if have, err = p.run(dir, false, ref); err != nil {
+					t.Fatalf("%s, then %s: %v", core, ref, err)
+				}
+			}
+			if cores := strings.Count(strings.Join(have, " "), "/game-core@"); cores != 1 || len(have) != len(ids)+1 {
+				t.Errorf("%s: %v", core, have)
+			}
+		}
+	}
+}
+
+// Only the author can decide that saves change, whichever way the version came.
+func TestSaveFormatChange(t *testing.T) {
+	p := coreCatalog(t)
+	p.save["community/game-core@1.9.12"] = 2
+	for name, tc := range map[string]struct {
+		installed, ref string
+		update         bool
+		want           string
+	}{
+		"other source":     {"official/game-core@1.9.10", "community/game-core", false, "official/game-core@1.9.10 → community/game-core@1.9.12 (save format 1 → 2)"},
+		"raised by others": {"community/game-core@1.0.8", "community/needs-newest", false, "community/game-core@1.0.8 → community/game-core@1.9.12 (save format 1 → 2)"},
+		"update":           {"community/game-core@1.9.10", "community/game-core", true, "save format 1 → 2"},
+		"back again":       {"community/game-core@1.9.12", "community/game-core@1.9.10", false, "save format 2 → 1"},
+		"same format":      {"community/game-core@1.9.10", "official/game-core@1.9.8", false, ""},
+		"first install":    {"community/ai-judge", "community/engine-phaser", false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if _, err := p.run(dir, false, tc.installed); err != nil {
+				t.Fatal(err)
+			}
+			old, _ := component.LoadLock(dir)
+			_, packages, err := p.catalog().Plan(t.Context(), old, []string{tc.ref}, tc.update)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = component.CheckSaveFormat(dir, old, packages)
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "--accept-save-format")) {
+				t.Fatalf("want %q, got %v", tc.want, err)
+			}
+		})
+	}
+}

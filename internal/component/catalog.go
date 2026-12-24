@@ -173,7 +173,9 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 		}
 		if page.HasNext {
 			var narrowed CatalogPage
-			if err := c.siteGet(ctx, "/components", query, &narrowed); err == nil {
+			if err := c.siteGet(ctx, "/components", query, &narrowed); err != nil {
+				page.Warnings = append(page.Warnings, "Some results may be missing: "+err.Error())
+			} else {
 				seen := make(map[string]bool, len(page.Items))
 				for _, item := range page.Items {
 					seen[item.ID] = true

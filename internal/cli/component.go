@@ -51,7 +51,7 @@ func (a *App) componentPack() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				join = strings.TrimRight(a.Site, "/") + "/games/components/sources/gh/" + canonical
+				join = strings.TrimRight(a.Site, "/") + component.SourcePagePath + canonical
 			}
 			result, err := component.Pack(dir, check, target)
 			if err != nil {

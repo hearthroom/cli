@@ -52,7 +52,7 @@ After you sign in, you can open the page of a source you have not added and brow
 
 3. Write a `README.md` at the root for the source page and one in each component folder for its component page. `README.zh-Hant.md`, `README.zh-Hans.md`, `README.en.md`, `README.ja.md` and `README.ko.md` are shown to visitors in that language, with `README.md` as the fallback. Each file can be up to 64 KiB. The site shows Markdown only, treats embedded HTML as text, and turns relative links and images into GitHub addresses at the same commit. Say in the root README what the source accepts and how to contribute.
 
-4. Run `hearthroom component pack` at the repository root. It writes the size and SHA-256 of every file into `files` of each `component.json`, generates the source index `hearthroom-index.json`, and prints the link to the source's page on the site, for example `https://sukisuki.ai/games/components/sources/gh/owner/repo`. Commit the updated `component.json` files and the index.
+4. Run `hearthroom component pack` at the repository root. It writes the size and SHA-256 of every file into `files` of each `component.json`, generates the source index `hearthroom-index.json`, and prints the link to the source's page on the site, for example `https://sukisuki.ai/components/sources/gh/owner/repo`. Commit the updated `component.json` files and the index.
 
 5. Tag each release `<component name>@<version>`, for example `door@1.0.0`. Installs resolve the tag, not the default branch; a version listed in the index without its tag cannot be installed yet.
 

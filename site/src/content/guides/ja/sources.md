@@ -52,7 +52,7 @@ hearthroom component source rm github:owner/repo
 
 3. ソースページ用の `README.md` をルートに、コンポーネントページ用の `README.md` を各コンポーネントのフォルダに書きます。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md`、`README.ko.md` はその言語の訪問者に表示され、該当するものがなければ `README.md` が使われます。各ファイルは 64 KiB までです。サイトが表示するのは Markdown のみで、埋め込まれた HTML はテキストとして扱われます。相対リンクと相対パスの画像は、同じコミットの GitHub のアドレスに置き換えられます。ルートの README には、そのソースが何を受け入れ、どのように貢献できるかを書いてください。
 
-4. リポジトリのルートで `hearthroom component pack` を実行します。各 `component.json` の `files` にすべてのファイルのサイズと SHA-256 を書き込み、ソースのインデックス `hearthroom-index.json` を生成し、サイト上のソースページへのリンクを出力します。リンクは `https://sukisuki.ai/games/components/sources/gh/owner/repo` のような形式です。更新された `component.json` とインデックスをコミットしてください。
+4. リポジトリのルートで `hearthroom component pack` を実行します。各 `component.json` の `files` にすべてのファイルのサイズと SHA-256 を書き込み、ソースのインデックス `hearthroom-index.json` を生成し、サイト上のソースページへのリンクを出力します。リンクは `https://sukisuki.ai/components/sources/gh/owner/repo` のような形式です。更新された `component.json` とインデックスをコミットしてください。
 
 5. リリースごとに `<component name>@<version>` の形式でタグを付けます。たとえば `door@1.0.0` です。インストール時に解決されるのはデフォルトブランチではなくタグなので、インデックスに載っていてもタグのないバージョンはまだインストールできません。
 

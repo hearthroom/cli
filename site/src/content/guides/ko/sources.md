@@ -52,7 +52,7 @@ hearthroom component source rm github:owner/repo
 
 3. 소스 페이지에 쓸 `README.md`를 루트에, 컴포넌트 페이지에 쓸 `README.md`를 각 컴포넌트 폴더에 작성합니다. `README.zh-Hant.md`, `README.zh-Hans.md`, `README.en.md`, `README.ja.md`, `README.ko.md`는 해당 언어의 방문자에게 표시되고, 없으면 `README.md`가 대신 쓰입니다. 파일마다 64 KiB까지입니다. 사이트는 Markdown만 표시하고, 삽입된 HTML은 텍스트로 처리하며, 상대 링크와 상대 경로 이미지는 같은 커밋의 GitHub 주소로 바꿉니다. 루트 README에는 이 소스가 무엇을 받아들이고 어떻게 기여할 수 있는지 적으십시오.
 
-4. 저장소 루트에서 `hearthroom component pack`을 실행합니다. 각 `component.json`의 `files`에 모든 파일의 크기와 SHA-256을 기록하고, 소스 인덱스 `hearthroom-index.json`을 생성한 뒤, 사이트의 소스 페이지 링크를 출력합니다. 링크는 `https://sukisuki.ai/games/components/sources/gh/owner/repo`와 같은 형식입니다. 갱신된 `component.json` 파일과 인덱스를 커밋하십시오.
+4. 저장소 루트에서 `hearthroom component pack`을 실행합니다. 각 `component.json`의 `files`에 모든 파일의 크기와 SHA-256을 기록하고, 소스 인덱스 `hearthroom-index.json`을 생성한 뒤, 사이트의 소스 페이지 링크를 출력합니다. 링크는 `https://sukisuki.ai/components/sources/gh/owner/repo`와 같은 형식입니다. 갱신된 `component.json` 파일과 인덱스를 커밋하십시오.
 
 5. 릴리스마다 `<component name>@<version>` 형식으로 태그를 붙입니다. 예를 들면 `door@1.0.0`입니다. 설치할 때는 기본 브랜치가 아니라 태그를 기준으로 하므로, 인덱스에 올라 있더라도 태그가 없는 버전은 아직 설치할 수 없습니다.
 

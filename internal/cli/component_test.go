@@ -51,8 +51,12 @@ func TestComponentPackChecksFilesAndIndex(t *testing.T) {
 		err := cmd.Execute()
 		return stdout.String(), err
 	}
-	if _, err := run("pack", root, "--repo", "hearthroom/components-community"); err != nil {
+	packed, err := run("pack", root, "--repo", "hearthroom/components-community")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(packed, "/components/sources/gh/hearthroom/components-community") || strings.Contains(packed, "/games/") {
+		t.Fatalf("join link: %s", packed)
 	}
 	if !json.Valid(read(index)) || !bytes.Contains(read(index), []byte(`"rating": "R"`)) || !bytes.Contains(read(index), []byte(`"keywords"`)) {
 		t.Fatalf("incorrect index: %s", read(index))

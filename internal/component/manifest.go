@@ -126,8 +126,10 @@ func Repository(input, site string) (string, error) {
 		switch {
 		case strings.EqualFold(u.Hostname(), "github.com"):
 			repo = strings.TrimPrefix(u.Path, "/")
-		case siteURL != nil && strings.EqualFold(u.Hostname(), siteURL.Hostname()) && strings.HasPrefix(u.Path, "/games/components/sources/gh/"):
-			repo = strings.TrimPrefix(u.Path, "/games/components/sources/gh/")
+		case siteURL != nil && strings.EqualFold(u.Hostname(), siteURL.Hostname()) && strings.HasPrefix(u.Path, SourcePagePath):
+			repo = strings.TrimPrefix(u.Path, SourcePagePath)
+		case siteURL != nil && strings.EqualFold(u.Hostname(), siteURL.Hostname()) && strings.HasPrefix(u.Path, oldSourcePagePath):
+			repo = strings.TrimPrefix(u.Path, oldSourcePagePath)
 		default:
 			return "", fmt.Errorf("invalid GitHub repository or source link %q", input)
 		}

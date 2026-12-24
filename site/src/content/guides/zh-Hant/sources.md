@@ -52,7 +52,7 @@ hearthroom component source rm github:owner/repo
 
 3. 在根目錄寫一份 `README.md` 作為源頁面，每個組件資料夾也各寫一份作為組件頁面。`README.zh-Hant.md`、`README.zh-Hans.md`、`README.en.md`、`README.ja.md` 和 `README.ko.md` 會依訪客的語言顯示，沒有對應語言時改用 `README.md`。每個檔案上限 64 KiB。網站只顯示 Markdown，內嵌的 HTML 會當成純文字，相對連結與圖片會轉成同一個 commit 的 GitHub 網址。請在根目錄的 README 寫明這個源收錄什麼、要怎麼貢獻。
 
-4. 在倉庫根目錄執行 `hearthroom component pack`。它會把每個檔案的大小與 SHA-256 寫進各 `component.json` 的 `files`，產生源索引 `hearthroom-index.json`，並輸出這個源在網站上的頁面連結，例如 `https://sukisuki.ai/games/components/sources/gh/owner/repo`。把更新後的各個 `component.json` 和索引一起 commit。
+4. 在倉庫根目錄執行 `hearthroom component pack`。它會把每個檔案的大小與 SHA-256 寫進各 `component.json` 的 `files`，產生源索引 `hearthroom-index.json`，並輸出這個源在網站上的頁面連結，例如 `https://sukisuki.ai/components/sources/gh/owner/repo`。把更新後的各個 `component.json` 和索引一起 commit。
 
 5. 每次發布都打上 `<component name>@<version>` 標籤，例如 `door@1.0.0`。安裝時解析的是標籤，不是預設分支；索引裡列出、但還沒有對應標籤的版本，暫時無法安裝。
 

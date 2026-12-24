@@ -3,6 +3,9 @@
 ## 0.13.42 (unreleased)
 
 - `game preview` answers `sdk.workshop.dlc` with three sample author DLC, or the ones in `preview/game-dlc.json`, so a card can try its own DLC switches before pushing. `set()` needs a player click, runs `beforeReload` first and reloads the page once for display content. The list used to be empty.
+- The component library is open to everyone. Searching the official and community sources, installing from them and running `game init` need no account; other sources need a sign-in. A component that does not exist is reported as not found, without mentioning a test list.
+- `component pack` prints the source link at its new address, `/components/sources/gh/`. `component source add` accepts both the new and the old address.
+- Component commands say when to try again after too many requests, and `component search` warns when part of the results could not be read.
 
 ## 0.13.41
 

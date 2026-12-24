@@ -2,7 +2,7 @@
 
 You can submit a classic or sandbox card as a game. A reviewer decides whether to list it in Games. You can use your own engine or submit without an engine, components, card tools, contexts or variables.
 
-Component search, installs and `game init` are open only to accounts on the test list for now. Sign in with `hearthroom auth login`. The [update notes](https://sukisuki.ai/updates) will announce when they open to everyone.
+Searching the official and community sources, installing from them and running `game init` need no account. Sign in with `hearthroom auth login` to use other sources.
 
 ## Submit an existing card
 

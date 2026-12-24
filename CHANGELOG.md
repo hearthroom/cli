@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.13.38 (unreleased)
+## 0.13.39 (unreleased)
+
+- `game preview` offers `sdk.context.showRunning` and `sdk.workshop.dlc`, so a card that calls them no longer fails in preview only. The preview has no DLC: `dlc.list()` returns an empty list, and `dlc.set()` is refused with `HOST_DENIED`.
+
+## 0.13.38
 
 - `card check` knows the sandbox page's current SDK, including `sdk.context.showRunning` and `sdk.workshop.dlc`. It no longer reports the nested `sdk.workshop.dlc.*` and `sdk.workshop.packs.*` calls as missing; a misspelled one is still an error.
 

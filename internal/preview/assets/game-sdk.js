@@ -375,10 +375,13 @@
     emit('theme:change');
   }
 
+  const contextsOn = mode !== 'no-contexts' && mode !== 'missing';
+
   const sdk = {
     version: '1',
     capabilities: () => ({
-      contexts: mode !== 'no-contexts' && mode !== 'missing',
+      contexts: contextsOn,
+      runningBubble: contextsOn,
       // The preview has no player model picker; cards fall back to their own list.
       modelPicker: false,
       saves: true,
@@ -742,6 +745,12 @@
       async pickModel() {
         throw sdkError('NOT_SUPPORTED', 'The player model picker is not available in preview');
       },
+      // The preview draws no running bubble, so there is nothing to hide.
+      async showRunning(visible) {
+        if (!contextsOn) throw sdkError('NOT_SUPPORTED', 'Contexts are disabled in this preview mode');
+        if (typeof visible !== 'boolean') throw sdkError('INVALID_ARGS', 'visible must be true or false');
+        calls.push(['context.showRunning', visible]);
+      },
       async run(contextId, vars, opts = {}) {
         calls.push(['context.run', contextId, opts.tool || '']);
         if (mode === 'no-contexts' || mode === 'missing') {
@@ -972,6 +981,20 @@
     workshop: {
       async list() {
         return { items: [] };
+      },
+      // The preview has no DLC: the list is empty, and no id can be switched.
+      dlc: {
+        async list() {
+          return { items: [], canChange: false };
+        },
+        async set(workshopId, enabled, options) {
+          const save = options?.beforeReload;
+          const isId = typeof workshopId === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(workshopId);
+          if (!isId || typeof enabled !== 'boolean' || (save !== undefined && typeof save !== 'function')) {
+            throw sdkError('INVALID_ARGS', 'use set(workshopId, true or false, { beforeReload? })');
+          }
+          throw sdkError('HOST_DENIED', 'The preview has no DLC');
+        },
       },
       packs: {
         async get() {

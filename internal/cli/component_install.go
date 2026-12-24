@@ -19,7 +19,7 @@ import (
 
 func (a *App) componentCatalog() component.Catalog {
 	client := a.Client()
-	return component.Catalog{Site: client, GitHub: component.GitHub{HTTP: client.HTTP}}
+	return component.Catalog{Site: client, GitHub: component.GitHub{HTTP: client.HTTP, Token: os.Getenv("GITHUB_TOKEN")}}
 }
 
 func (a *App) componentSearch() *cobra.Command {
@@ -114,7 +114,7 @@ func (a *App) componentShow() *cobra.Command {
 			if component.Curated(id) {
 				entry, err = catalog.Lookup(cmd.Context(), id, version, nil)
 			} else {
-				entry, err = catalog.LookupPersonal(cmd.Context(), id, version, nil, nil)
+				entry, err = catalog.ShowPersonalVersion(cmd.Context(), id, version)
 			}
 			if err != nil {
 				return err

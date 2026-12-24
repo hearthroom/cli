@@ -4,7 +4,7 @@ title: Component sources
 
 # Component sources
 
-A source is a public GitHub repository of game components. The component catalog on the Games page lists them by source, and `hearthroom component` installs from them.
+A source is a public GitHub repository of game components. The [Components page](https://sukisuki.ai/components) lists them by source, and `hearthroom component` installs from them.
 
 | Source | Scope & maintenance | Who sees it |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Each source sets its own rules for what it accepts, in its README and contributi
 
 ## Adding a source
 
-On the Games page, open the component catalog and choose Add source, then enter the repository as `owner/repo` or its GitHub address. A source can also share a link to its page on the site; open it and choose Add this source. From the command line:
+Open the [Components page](https://sukisuki.ai/components) and choose Add source, then enter the repository as `owner/repo` or its GitHub address. A source can also share a link to its page on the site; open it and choose Add this source. From the command line:
 
 ```sh
 hearthroom component source add github:owner/repo

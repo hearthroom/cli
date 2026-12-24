@@ -18,12 +18,17 @@ import (
 const memberSources = "/me/component-sources"
 
 type AccountSource struct {
-	Owner   string          `json:"owner"`
-	Repo    string          `json:"repo"`
-	Name    string          `json:"name"`
-	Title   json.RawMessage `json:"title,omitempty"`
-	Blocked bool            `json:"blocked,omitempty"`
+	Owner  string          `json:"owner"`
+	Repo   string          `json:"repo"`
+	Name   string          `json:"name"`
+	Title  json.RawMessage `json:"title,omitempty"`
+	Status string          `json:"status,omitempty"`
+	// BlockedCommits is nil when the site did not say, which is not the same as none.
+	BlockedCommits []string `json:"blockedCommits"`
 }
+
+// Blocked is about the whole source; single commits are in BlockedCommits.
+func (s AccountSource) Blocked() bool { return s.Status == "blocked" }
 
 func (s AccountSource) repository() (string, error) {
 	if strings.Contains(s.Repo, "/") {
@@ -35,6 +40,8 @@ func (s AccountSource) repository() (string, error) {
 type AccountSources struct {
 	Items []AccountSource `json:"items"`
 	Max   int             `json:"max"`
+	// AllowAdult is the account's own setting for adult content.
+	AllowAdult bool `json:"allowAdult"`
 }
 
 func (c Catalog) Sources(ctx context.Context) (AccountSources, error) {
@@ -64,20 +71,28 @@ func (c Catalog) RemoveSource(ctx context.Context, input string) error {
 }
 
 func (c Catalog) findSource(ctx context.Context, namespace string) (AccountSource, string, error) {
+	source, _, err := c.accountSource(ctx, namespace)
+	if err != nil {
+		return source, "", err
+	}
+	repo, err := source.repository()
+	return source, repo, err
+}
+
+func (c Catalog) accountSource(ctx context.Context, namespace string) (AccountSource, AccountSources, error) {
 	sources, err := c.Sources(ctx)
 	if err != nil {
-		return AccountSource{}, "", err
+		return AccountSource{}, sources, err
 	}
 	for _, s := range sources.Items {
 		if s.Name == namespace {
-			if s.Blocked {
-				return s, "", fmt.Errorf("component source %s is blocked", namespace)
+			if s.Blocked() {
+				return s, sources, fmt.Errorf("component source %s is blocked", namespace)
 			}
-			repo, err := s.repository()
-			return s, repo, err
+			return s, sources, nil
 		}
 	}
-	return AccountSource{}, "", fmt.Errorf("component source %s was not added to this account", namespace)
+	return AccountSource{}, sources, fmt.Errorf("component source %s was not added to this account", namespace)
 }
 
 type personalComponent struct {
@@ -129,11 +144,21 @@ func (d personalComponent) catalogDetail(repo string) CatalogDetail {
 	}
 }
 
-// LookupPersonal pins the source tag before requesting authorization for that
-// exact commit. The server must confirm the commit and membership.
+// LookupPersonal resolves a component of an added source for installation. The
+// site only answers what its database knows: whether the account added the
+// source, what is blocked, and whether the account sees adult content. Without
+// that answer nothing is installed. The tag, commit, declaration, manifest,
+// digests, license and rating are read from GitHub at the pinned commit.
 func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constraints *semver.Constraints, previous *Locked) (CatalogDetail, error) {
 	namespace, name, _ := strings.Cut(id, "/")
-	_, repo, err := c.findSource(ctx, namespace)
+	account, sources, err := c.accountSource(ctx, namespace)
+	if err != nil {
+		return CatalogDetail{}, err
+	}
+	if account.Status != "ok" || account.BlockedCommits == nil {
+		return CatalogDetail{}, fmt.Errorf("the site did not confirm that component source %s may be installed; try again later", namespace)
+	}
+	repo, err := account.repository()
 	if err != nil {
 		return CatalogDetail{}, err
 	}
@@ -144,61 +169,124 @@ func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constrain
 	if err != nil {
 		return CatalogDetail{}, err
 	}
-	q := c.detailQuery()
-	q.Set("version", version)
-	q.Set("commit", commit)
-	q.Set("install", "1")
-	var proof personalComponent
-	err = c.siteDo(ctx, http.MethodGet, memberSources+"/"+repo+"/components/"+name+"?"+q.Encode(), nil, &proof)
+	if slices.ContainsFunc(account.BlockedCommits, func(blocked string) bool { return strings.EqualFold(blocked, commit) }) {
+		return CatalogDetail{}, fmt.Errorf("%s@%s is blocked at commit %s", id, version, commit)
+	}
+	entry, raw, err := c.GitHub.taggedComponent(ctx, repo, commit, id, version)
 	if err != nil {
 		return CatalogDetail{}, err
 	}
-	if proof.ID != id || proof.Version != version || !proof.Added || proof.Commit != commit || !gamecontract.RelativePath(proof.Dir) {
-		return CatalogDetail{}, fmt.Errorf("the account source did not authorize installation of %s@%s at commit %s", id, version, commit)
+	if entry.Rating == "R" && !sources.AllowAdult {
+		return CatalogDetail{}, fmt.Errorf("%s@%s is rated R; allow adult content in your account's settings on the site to install it", id, version)
 	}
-	data, err := c.GitHub.File(ctx, repo, commit, SourceFile, IndexLimit)
+	return CatalogDetail{
+		CatalogEntry: CatalogEntry{
+			ID: id, Source: "github:" + repo, Version: version, Directory: entry.Dir, Commit: commit,
+			Rating: entry.Rating, License: entry.License,
+			ManifestSHA256: digest(raw), Manifest: raw,
+			Title: c.localized(entry.Title), Summary: c.localized(entry.Summary), Keywords: entry.Keywords,
+		},
+	}, nil
+}
+
+// taggedComponent reads what a source declares at a commit: the component has to
+// be listed by the source and its index, and its manifest has to agree with them.
+func (g GitHub) taggedComponent(ctx context.Context, repo, commit, id, version string) (IndexEntry, []byte, error) {
+	data, err := g.File(ctx, repo, commit, SourceFile, IndexLimit)
 	if err != nil {
-		return CatalogDetail{}, err
+		return IndexEntry{}, nil, err
 	}
 	if err := gamecontract.Validate("hearthroom-source", data); err != nil {
-		return CatalogDetail{}, err
+		return IndexEntry{}, nil, err
 	}
 	var source Source
 	if err := json.Unmarshal(data, &source); err != nil {
-		return CatalogDetail{}, err
+		return IndexEntry{}, nil, err
 	}
-	if source.Name != namespace || !slices.Contains(source.Components, proof.Dir) {
-		return CatalogDetail{}, fmt.Errorf("%s@%s is not declared by the tagged source", id, version)
+	// The index is not held to the schema: another component of a kind this
+	// build does not know must not block this one. The entry that is used is
+	// compared with its manifest, which is.
+	if data, err = g.File(ctx, repo, commit, IndexFile, IndexLimit); err != nil {
+		return IndexEntry{}, nil, err
 	}
-	raw, err := c.GitHub.File(ctx, repo, commit, proof.Dir+"/"+ComponentFile, IndexLimit)
+	var index Index
+	if err := json.Unmarshal(data, &index); err != nil {
+		return IndexEntry{}, nil, fmt.Errorf("decode %s %s: %w", repo, IndexFile, err)
+	}
+	namespace, _, _ := strings.Cut(id, "/")
+	at := slices.IndexFunc(index.Components, func(entry IndexEntry) bool { return entry.ID == id })
+	if source.Name != namespace || at < 0 || index.Components[at].Version != version || !slices.Contains(source.Components, index.Components[at].Dir) {
+		return IndexEntry{}, nil, fmt.Errorf("%s@%s is not declared by the tagged source", id, version)
+	}
+	entry := index.Components[at]
+	raw, err := g.File(ctx, repo, commit, entry.Dir+"/"+ComponentFile, IndexLimit)
 	if err != nil {
-		return CatalogDetail{}, err
+		return entry, nil, err
 	}
-	if !sameObject(raw, proof.Manifest) {
-		return CatalogDetail{}, fmt.Errorf("%s@%s: tagged component differs from the authorized manifest", id, version)
+	if err := validateFetchedComponent(raw, id); err != nil {
+		return entry, nil, fmt.Errorf("%s: %w", id, err)
 	}
 	var manifest Manifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
-		return CatalogDetail{}, err
+		return entry, nil, err
 	}
 	license := manifest.License
 	if license == "" {
 		license = source.License
 	}
 	if err := checkLicense("", license); err != nil {
-		return CatalogDetail{}, err
+		return entry, nil, err
 	}
-	if manifest.Rating != proof.Rating || license != proof.License {
-		return CatalogDetail{}, fmt.Errorf("%s@%s: tagged rating or license differs from the authorized component", id, version)
+	if manifest.ID != id || manifest.Version != version || manifest.Kind != entry.Kind || manifest.Engine != entry.Engine ||
+		manifest.Rating != entry.Rating || license != entry.License {
+		return entry, nil, fmt.Errorf("%s@%s: the component manifest differs from the source index", id, version)
 	}
-	detail := proof.catalogDetail(repo)
-	detail.ManifestSHA256, detail.Manifest = digest(raw), raw
+	return entry, raw, nil
+}
+
+// ShowPersonalVersion is LookupPersonal with the README of that version.
+func (c Catalog) ShowPersonalVersion(ctx context.Context, id, version string) (CatalogDetail, error) {
+	detail, err := c.LookupPersonal(ctx, id, version, nil, nil)
+	if err != nil {
+		return detail, err
+	}
+	for _, file := range []struct{ name, lang string }{{"README." + c.language() + ".md", c.language()}, {"README.md", "default"}} {
+		data, err := c.GitHub.File(ctx, detail.Source, detail.Commit, detail.Directory+"/"+file.name, IndexLimit)
+		if errors.Is(err, errGitHubNotFound) {
+			continue
+		}
+		if err != nil {
+			return detail, err
+		}
+		text, lang := string(data), file.lang
+		detail.Readme, detail.ReadmeLang = &text, &lang
+		break
+	}
 	return detail, nil
+}
+
+// language is the language the site would answer in: Traditional Chinese unless
+// asked, and English for one it does not have.
+func (c Catalog) language() string {
+	switch c.Lang {
+	case "":
+		return "zh-Hant"
+	case "zh-Hant", "zh-Hans", "en", "ja", "ko":
+		return c.Lang
+	}
+	return "en"
+}
+
+func (c Catalog) localized(labels map[string]string) string {
+	if text := labels[c.language()]; text != "" {
+		return text
+	}
+	return labels["en"]
 }
 
 func (c Catalog) personalPage(ctx context.Context, source AccountSource, query url.Values) (CatalogPage, error) {
 	var page CatalogPage
-	if source.Blocked {
+	if source.Blocked() {
 		return page, fmt.Errorf("component source %s is blocked", source.Name)
 	}
 	repo, err := source.repository()

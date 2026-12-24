@@ -139,7 +139,7 @@ they do not add a sharing menu to Arkolink Console. The Provider currently
 has no MCP transport for this workflow.
 
 Global flags: `--json`, `--api <url>` (provider), `--site <url>` (community site), `--config-dir`.
-Environment: `HEARTHROOM_TOKEN` (bearer for scripts and CI, skips the browser), `HEARTHROOM_API`, `HEARTHROOM_SITE`, `HEARTHROOM_CONFIG_DIR`, `HEARTHROOM_NO_UPDATE_NOTIFIER`.
+Environment: `HEARTHROOM_TOKEN` (bearer for scripts and CI, skips the browser), `HEARTHROOM_API`, `HEARTHROOM_SITE`, `HEARTHROOM_CONFIG_DIR`, `HEARTHROOM_NO_UPDATE_NOTIFIER`, `GITHUB_TOKEN` (your own GitHub token, for a higher request limit when installing components from other sources).
 
 ## Using it with an AI agent
 

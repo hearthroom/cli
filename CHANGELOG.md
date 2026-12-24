@@ -4,6 +4,9 @@
 
 - `game preview` answers `sdk.workshop.dlc` with three sample author DLC, or the ones in `preview/game-dlc.json`, so a card can try its own DLC switches before pushing. `set()` needs a player click, runs `beforeReload` first and reloads the page once for display content. The list used to be empty.
 - The component library is open to everyone. Searching the official and community sources, installing from them and running `game init` need no account; other sources need a sign-in. A component that does not exist is reported as not found, without mentioning a test list.
+- Installing from a source you added reads its tag, index and manifest straight from GitHub and checks them there. The site is only asked whether you added the source, whether the source or that commit is blocked, and whether your account allows adult content; without an answer nothing is installed. Blocked sources are now marked in `component source list`.
+- When GitHub's request limit is reached, the message says when to try again. Set `GITHUB_TOKEN` to your own GitHub token for a higher limit; it is sent to GitHub's API only.
+- An expired sign-in no longer stops commands that read the official and community sources, and `component guide` reports a refused request instead of showing a recipe in its place.
 - `component pack` prints the source link at its new address, `/components/sources/gh/`. `component source add` accepts both the new and the old address.
 - `card submit` prints the site's notice when there is one, such as a card marked as a game that was submitted as an ordinary card.
 - Component commands say when to try again after too many requests, and `component search` warns when part of the results could not be read.

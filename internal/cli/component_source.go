@@ -40,7 +40,7 @@ func (a *App) componentSource() *cobra.Command {
 				rows := make([][]string, 0, len(sources.Items))
 				for _, item := range sources.Items {
 					status := ""
-					if item.Blocked {
+					if item.Blocked() {
 						status = "Blocked"
 					}
 					rows = append(rows, []string{item.Name, item.Owner + "/" + item.Repo, status})

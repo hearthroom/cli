@@ -4,7 +4,7 @@ title: 組件源
 
 # 組件源
 
-源是存放遊戲組件的公開 GitHub 倉庫。遊戲專區的組件目錄依源分類列出組件，`hearthroom component` 也從源安裝組件。
+源是存放遊戲組件的公開 GitHub 倉庫。[組件頁](https://sukisuki.ai/components)依源分類列出組件，`hearthroom component` 也從源安裝組件。
 
 | 源 | 定位與維護方 | 可見範圍 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ title: 組件源
 
 ## 新增源
 
-在遊戲專區打開組件目錄，選擇「新增源」，再輸入 `owner/repo` 形式的倉庫名稱或 GitHub 網址。源也可以分享它在網站上的頁面連結，打開後選擇「加入這個源」即可。在指令列操作：
+打開[組件頁](https://sukisuki.ai/components)，選擇「新增源」，再輸入 `owner/repo` 形式的倉庫名稱或 GitHub 網址。源也可以分享它在網站上的頁面連結，打開後選擇「加入這個源」即可。在指令列操作：
 
 ```sh
 hearthroom component source add github:owner/repo

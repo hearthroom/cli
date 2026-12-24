@@ -196,15 +196,15 @@ func (c Catalog) Search(ctx context.Context, query url.Values) (CatalogPage, err
 	if name == "" && c.Site.Token != nil {
 		token, err := c.Site.Token(ctx)
 		if err != nil && !errors.Is(err, api.ErrNoToken) {
-			return page, err
+			page.Warnings = append(page.Warnings, "Other sources could not be read: "+err.Error())
 		}
-		if token != "" {
+		if err == nil && token != "" {
 			sources, err := c.Sources(ctx)
 			if err != nil {
 				page.Warnings = append(page.Warnings, "Other sources could not be read: "+err.Error())
 			} else {
 				for _, source := range sources.Items {
-					if source.Blocked {
+					if source.Blocked() {
 						continue
 					}
 					items, err := c.personalPage(ctx, source, query)

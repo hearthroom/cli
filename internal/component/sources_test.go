@@ -2,7 +2,6 @@ package component
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,110 +15,163 @@ type fixtureTransport func(*http.Request) (*http.Response, error)
 
 func (f fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
 
-func TestPersonalInstallUsesAccountAndTaggedCommit(t *testing.T) {
-	const commit = "1111111111111111111111111111111111111111"
-	const file = "abc"
-	const id = "demo-tools/doors"
-	const version = "1.2.3"
-	manifest := fmt.Sprintf(`{"id":%q,"version":%q,"kind":"template","engine":"none","rating":"G","title":{"en":"Doors","zh-Hant":"門"},"summary":{"en":"Open a door","zh-Hant":"開門"},"license":"MIT","authors":["demo"],"cover":"media/cover.webp","requires":{"protocol":2,"capabilities":[],"components":{}},"files":[{"path":"assets/test.txt","bytes":3,"sha256":%q}],"provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`, id, version, digest([]byte(file)))
-	cases := []struct {
-		name   string
-		token  string
-		owner  string
-		status int
-		code   string
-	}{
-		{"account-a", "a", "alpha", 200, ""},
-		{"account-b", "b", "bravo", 200, ""},
-		{"tag moved", "a", "alpha", 409, "tag_commit_mismatch"},
-		{"tag blocked", "a", "alpha", 403, "source_blocked"},
+const (
+	sourceCommit  = "1111111111111111111111111111111111111111"
+	blockedCommit = "2222222222222222222222222222222222222222"
+)
+
+// personalSource is a source at one commit, answered the way the site and GitHub
+// answer. The site part is copied from the site's own response.
+type personalSource struct {
+	sources   string // GET /v1/me/component-sources
+	status    int
+	rating    string
+	index     func(string) string
+	requires  string
+	downloads []string
+	site      []string
+}
+
+func (f *personalSource) manifest(name string) string {
+	requires := "{}"
+	if name == "doors" && f.requires != "" {
+		requires = f.requires
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			repo := tc.owner + "/game-tools"
-			var downloaded int
-			var wantLang string
-			client := api.New("https://provider.test", "https://site.test", "fixture", func(context.Context) (string, error) {
-				return tc.token, nil
-			})
-			client.HTTP = &http.Client{Transport: fixtureTransport(func(req *http.Request) (*http.Response, error) {
-				var body string
-				status := http.StatusOK
-				switch req.URL.Host {
-				case "site.test":
-					if req.Header.Get("Authorization") != "Bearer "+tc.token {
-						t.Fatal("wrong account")
-					}
-					switch req.URL.Path {
-					case "/v1/me/component-sources":
-						body = fmt.Sprintf(`{"items":[{"owner":%q,"repo":"game-tools","name":"demo-tools"}],"max":20}`, tc.owner)
-					case "/v1/me/component-sources/" + repo + "/components/doors":
-						q := req.URL.Query()
-						if q.Get("lang") != wantLang || q.Get("commit") != commit || q.Get("install") != "1" || q.Get("version") != version {
-							t.Fatalf("unexpected install proof: %v", q)
-						}
-						body = fmt.Sprintf(`{"id":%q,"version":%q,"dir":"components/doors","commit":%q,"added":true,"rating":"G","license":"MIT","readme":"# Doors","readmeLang":"default","manifest":%s}`, id, version, commit, manifest)
-						if tc.status != 200 {
-							status = tc.status
-							body = fmt.Sprintf(`{"error":%q}`, tc.code)
-						}
-					default:
-						t.Fatalf("unexpected site path %s", req.URL.Path)
-					}
-				case "api.github.com":
-					if req.Header.Get("Authorization") != "" || req.URL.Path != "/repos/"+repo+"/git/matching-refs/tags/doors@" {
-						t.Fatalf("unexpected GitHub tag request %s", req.URL)
-					}
-					body = fmt.Sprintf(`[{"ref":"refs/tags/doors@1.2.3","object":{"type":"commit","sha":%q}}]`, commit)
-				case "raw.githubusercontent.com":
-					if req.Header.Get("Authorization") != "" || !strings.HasPrefix(req.URL.Path, "/"+repo+"/"+commit+"/") {
-						t.Fatalf("asset was not pinned to the authorized account repository: %s", req.URL)
-					}
-					downloaded++
-					switch {
-					case strings.HasSuffix(req.URL.Path, "/hearthroom-source.json"):
-						body = `{"protocol":1,"name":"demo-tools","owner":"demo","contact":"https://example.test","license":"MIT","title":{"en":"Demo","zh-Hant":"範例"},"components":["components/doors"]}`
-					case strings.HasSuffix(req.URL.Path, "/component.json"):
-						body = manifest
-					case strings.HasSuffix(req.URL.Path, "/assets/test.txt"):
-						body = file
-					default:
-						t.Fatalf("unexpected file %s", req.URL)
-					}
-				default:
-					t.Fatalf("unexpected host %s", req.URL.Host)
+	return fmt.Sprintf(`{"id":"demo-tools/%s","version":"1.2.3","kind":"template","engine":"none","rating":%q,"title":{"en":"Doors","zh-Hant":"門"},"summary":{"en":"Open a door","zh-Hant":"開門"},"license":"MIT","authors":["demo"],"cover":"media/cover.webp","requires":{"protocol":2,"capabilities":[],"components":%s},"files":[{"path":"assets/test.txt","bytes":3,"sha256":%q}],"provides":{"commands":[],"events":[],"contexts":[],"tools":[],"variables":null},"saveVersion":1,"agentGuide":"AGENTS.md"}`, name, f.rating, requires, digest([]byte("abc")))
+}
+
+func (f *personalSource) catalog(t *testing.T) Catalog {
+	if f.rating == "" {
+		f.rating = "G"
+	}
+	client := api.New("https://provider.test", "https://site.test", "fixture", func(context.Context) (string, error) { return "account", nil })
+	client.HTTP = &http.Client{Transport: fixtureTransport(func(req *http.Request) (*http.Response, error) {
+		status, body := http.StatusOK, ""
+		switch req.URL.Host {
+		case "site.test":
+			f.site = append(f.site, req.URL.Path)
+			if req.Header.Get("Authorization") != "Bearer account" {
+				t.Error("the site was not asked as the account")
+			}
+			if body = f.sources; f.status != 0 {
+				status = f.status
+			}
+		case "api.github.com":
+			name, ok := strings.CutPrefix(req.URL.Path, "/repos/demo/game-tools/git/matching-refs/tags/")
+			if req.Header.Get("Authorization") != "" || !ok {
+				t.Errorf("unexpected GitHub request %s", req.URL)
+			}
+			commit := sourceCommit
+			if name == "locks@" {
+				commit = blockedCommit
+			}
+			body = fmt.Sprintf(`[{"ref":"refs/tags/%s1.2.3","object":{"type":"commit","sha":%q}}]`, name, commit)
+		case "raw.githubusercontent.com":
+			if req.Header.Get("Authorization") != "" {
+				t.Error("an account token was sent to GitHub")
+			}
+			f.downloads = append(f.downloads, req.URL.Path)
+			file := strings.TrimPrefix(strings.TrimPrefix(req.URL.Path, "/demo/game-tools/"+sourceCommit), "/demo/game-tools/"+blockedCommit)
+			switch file {
+			case "/hearthroom-source.json":
+				body = `{"protocol":1,"name":"demo-tools","owner":"demo","contact":"https://example.test","license":"MIT","title":{"en":"Demo","zh-Hant":"範例"},"components":["components/doors","components/locks"]}`
+			case "/hearthroom-index.json":
+				entry := `{"id":"demo-tools/%s","version":"1.2.3","kind":"template","engine":"none","title":{"en":"Doors","zh-Hant":"門"},"summary":{"en":"Open a door","zh-Hant":"開門"},"rating":"` + f.rating + `","license":"MIT","dir":"components/%[1]s"}`
+				body = `{"protocol":1,"components":[` + fmt.Sprintf(entry, "doors") + `,` + fmt.Sprintf(entry, "locks") + `]}`
+				if f.index != nil {
+					body = f.index(body)
 				}
-				return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
-			})}
-			catalog := Catalog{Site: client, GitHub: GitHub{HTTP: client.HTTP}}
-			lock, packages, err := catalog.Plan(context.Background(), EmptyLock(), []string{id + "@" + version}, false)
-			if tc.status != 200 {
-				if err == nil || !strings.Contains(err.Error(), tc.code) || downloaded != 0 {
-					t.Fatalf("blocked tag reached raw content: %v, downloads=%d", err, downloaded)
+			case "/components/doors/component.json":
+				body = f.manifest("doors")
+			case "/components/locks/component.json":
+				body = f.manifest("locks")
+			case "/components/doors/assets/test.txt", "/components/locks/assets/test.txt":
+				body = "abc"
+			case "/components/doors/README.md":
+				body = "# Doors"
+			default:
+				status = http.StatusNotFound
+			}
+		default:
+			t.Errorf("unexpected host %s", req.URL.Host)
+		}
+		return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	return Catalog{Site: client, GitHub: GitHub{HTTP: client.HTTP}}
+}
+
+// accountSources is the site's answer for one added source.
+func accountSources(status, commits, adult string) string {
+	return fmt.Sprintf(`{"items":[{"owner":"demo","repo":"game-tools","name":"demo-tools","title":"範例","contact":"https://example.test","addedAt":1766500000000,"status":%q,"blockedCommits":%s}],"max":20,"allowAdult":%s}`, status, commits, adult)
+}
+
+func TestPersonalInstallReadsTheTaggedCommitFromGitHub(t *testing.T) {
+	const id = "demo-tools/doors"
+	source := &personalSource{sources: accountSources("ok", `["`+blockedCommit+`"]`, "false")}
+	catalog := source.catalog(t)
+	lock, packages, err := catalog.Plan(t.Context(), EmptyLock(), []string{id + "@1.2.3"}, false)
+	if err != nil || len(packages) != 1 || packages[0].Lock.Source != "github:demo/game-tools" || packages[0].Lock.Commit != sourceCommit {
+		t.Fatalf("unexpected install plan: %+v, %v", packages, err)
+	}
+	// The site is asked what it knows and never to read GitHub.
+	for _, path := range source.site {
+		if path != "/v1/me/component-sources" {
+			t.Errorf("installing asked the site for %s", path)
+		}
+	}
+	dir := t.TempDir()
+	if err := Install(dir, lock, packages); err != nil {
+		t.Fatal(err)
+	}
+	readback, err := LoadLock(dir)
+	if err != nil || len(readback.Components) != 1 || readback.Components[0].ManifestSHA256 != digest([]byte(source.manifest("doors"))) {
+		t.Fatalf("read lock: %+v %v", readback, err)
+	}
+	catalog.Lang = "zh-Hans"
+	detail, err := catalog.ShowPersonalVersion(t.Context(), id, "1.2.3")
+	if err != nil || detail.Title != "Doors" || detail.Readme == nil || *detail.Readme != "# Doors" || *detail.ReadmeLang != "default" {
+		t.Fatalf("wrong tagged README: %+v, %v", detail, err)
+	}
+}
+
+func TestPersonalInstallIsRefused(t *testing.T) {
+	ok := accountSources("ok", "[]", "false")
+	for name, tc := range map[string]struct {
+		source personalSource
+		want   string
+	}{
+		"source blocked":       {personalSource{sources: accountSources("blocked", "[]", "true")}, "component source demo-tools is blocked"},
+		"commit blocked":       {personalSource{sources: accountSources("ok", `["`+sourceCommit+`"]`, "true")}, "is blocked at commit"},
+		"dependency blocked":   {personalSource{sources: accountSources("ok", `["`+blockedCommit+`"]`, "true"), requires: `{"demo-tools/locks":"^1.0.0"}`}, "demo-tools/locks@1.2.3 is blocked at commit"},
+		"not added":            {personalSource{sources: `{"items":[],"max":20,"allowAdult":true}`}, "was not added to this account"},
+		"no blocked commits":   {personalSource{sources: strings.Replace(ok, `,"blockedCommits":[]`, "", 1)}, "did not confirm"},
+		"no status":            {personalSource{sources: strings.Replace(ok, `,"status":"ok"`, "", 1)}, "did not confirm"},
+		"site down":            {personalSource{sources: `{"error":"unavailable"}`, status: 503}, "503"},
+		"rated R":              {personalSource{sources: ok, rating: "R"}, "rated R"},
+		"rated R, not said":    {personalSource{sources: strings.Replace(ok, `,"allowAdult":false`, "", 1), rating: "R"}, "rated R"},
+		"index hides rating":   {personalSource{sources: ok, rating: "R", index: func(s string) string { return strings.ReplaceAll(s, `"rating":"R"`, `"rating":"G"`) }}, "differs from the source index"},
+		"not in the index":     {personalSource{sources: ok, index: func(string) string { return `{"protocol":1,"components":[]}` }}, "is not declared by the tagged source"},
+		"undeclared directory": {personalSource{sources: ok, index: func(s string) string { return strings.ReplaceAll(s, `"components/doors"`, `"other/doors"`) }}, "is not declared by the tagged source"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, packages, err := tc.source.catalog(t).Plan(t.Context(), EmptyLock(), []string{"demo-tools/doors"}, false)
+			if err == nil || !strings.Contains(err.Error(), tc.want) || len(packages) != 0 {
+				t.Fatalf("want %q, got %v (%d packages)", tc.want, err, len(packages))
+			}
+			for _, path := range tc.source.downloads {
+				if strings.HasSuffix(path, "/assets/test.txt") && !strings.Contains(name, "dependency") {
+					t.Errorf("component content was downloaded: %s", path)
 				}
-				return
-			}
-			if err != nil || len(packages) != 1 || packages[0].Lock.Source != "github:"+repo || packages[0].Lock.Commit != commit {
-				t.Fatalf("unexpected install plan: %+v, %v", packages, err)
-			}
-			wantLang = "zh-Hans"
-			catalog.Lang = wantLang
-			detail, err := catalog.LookupPersonal(t.Context(), id, version, nil, nil)
-			if err != nil || detail.Readme == nil || *detail.Readme != "# Doors" || detail.ReadmeLang == nil || *detail.ReadmeLang != "default" || detail.Commit != commit {
-				t.Fatalf("wrong tagged README: %+v, %v", detail, err)
-			}
-			dir := t.TempDir()
-			if err := Install(dir, lock, packages); err != nil {
-				t.Fatal(err)
-			}
-			readback, err := LoadLock(dir)
-			if err != nil || len(readback.Components) != 1 {
-				t.Fatalf("read lock: %+v %v", readback, err)
-			}
-			raw, _ := json.Marshal(readback.Components[0])
-			if !strings.Contains(string(raw), digest([]byte(manifest))) {
-				t.Fatalf("lock has no exact manifest digest: %s", raw)
 			}
 		})
+	}
+}
+
+func TestPersonalInstallAllowsAdultAccountsAndNewerNeighbours(t *testing.T) {
+	source := personalSource{sources: accountSources("ok", "[]", "true"), rating: "R", index: func(s string) string {
+		return strings.Replace(s, `"components":[`, `"components":[{"id":"demo-tools/later","version":"1.0.0","kind":"hologram","engine":"none","title":{"en":"Later"},"summary":{"en":"Later"},"rating":"G","license":"MIT","dir":"components/later"},`, 1)
+	}}
+	if _, packages, err := source.catalog(t).Plan(t.Context(), EmptyLock(), []string{"demo-tools/doors"}, false); err != nil || len(packages) != 1 {
+		t.Fatalf("%d packages, %v", len(packages), err)
 	}
 }

@@ -3,12 +3,14 @@ package component
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,11 +19,36 @@ import (
 	"github.com/hearthroom/cli/internal/gamecontract"
 )
 
+var errGitHubNotFound = errors.New("GitHub returned HTTP 404")
+
 var commitPattern = regexp.MustCompile(`^[a-f0-9]{40}$`)
 
 // GitHub reads public files without sending Hearthroom credentials.
 type GitHub struct {
 	HTTP *http.Client
+	// Token is the user's own GitHub token, if any. It raises the hourly limit
+	// and goes to api.github.com only.
+	Token string
+}
+
+// limitError says when a GitHub limit ends and how to get a higher one.
+func (g GitHub) limitError(res *http.Response, api bool) error {
+	wait := "later"
+	seconds, err := strconv.ParseInt(res.Header.Get("Retry-After"), 10, 64)
+	if err != nil {
+		if reset, err := strconv.ParseInt(res.Header.Get("X-RateLimit-Reset"), 10, 64); err == nil {
+			seconds = reset - time.Now().Unix()
+		}
+	}
+	if minutes := (seconds + 59) / 60; minutes == 1 {
+		wait = "in 1 minute"
+	} else if minutes > 1 {
+		wait = fmt.Sprintf("in %d minutes", minutes)
+	}
+	if api && g.Token == "" {
+		return fmt.Errorf("GitHub's limit for requests without a token was reached; try again %s, or set GITHUB_TOKEN to your own GitHub token for a higher limit", wait)
+	}
+	return fmt.Errorf("GitHub's request limit was reached; try again %s", wait)
 }
 
 func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]byte, error) {
@@ -42,6 +69,9 @@ func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]by
 	if host == "api.github.com" {
 		req.Header.Set("Accept", "application/vnd.github+json")
 		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+		if g.Token != "" {
+			req.Header.Set("Authorization", "Bearer "+g.Token)
+		}
 	}
 	res, err := client.Do(req)
 	if err != nil {
@@ -49,8 +79,15 @@ func (g GitHub) get(ctx context.Context, host, endpoint string, max int64) ([]by
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		if res.StatusCode == http.StatusTooManyRequests || res.Header.Get("X-RateLimit-Remaining") == "0" {
-			return nil, fmt.Errorf("GitHub rate limit reached while reading %s", endpoint)
+		if res.StatusCode == http.StatusTooManyRequests || res.StatusCode == http.StatusForbidden &&
+			(res.Header.Get("X-RateLimit-Remaining") == "0" || res.Header.Get("Retry-After") != "") {
+			return nil, g.limitError(res, host == "api.github.com")
+		}
+		if res.StatusCode == http.StatusUnauthorized && host == "api.github.com" && g.Token != "" {
+			return nil, errors.New("GitHub refused GITHUB_TOKEN; replace it, or unset it to read without a token")
+		}
+		if res.StatusCode == http.StatusNotFound {
+			return nil, fmt.Errorf("%w for %s", errGitHubNotFound, endpoint)
 		}
 		return nil, fmt.Errorf("GitHub returned HTTP %d for %s", res.StatusCode, endpoint)
 	}

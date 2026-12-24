@@ -2,6 +2,8 @@ package component_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -104,6 +106,59 @@ func TestSearchWarnsWhenTheSecondPageIsRefused(t *testing.T) {
 	}
 	if got := strings.Join(page.Warnings, "\n"); !strings.Contains(got, "Some results may be missing") || !strings.Contains(got, "try again in 30 seconds") {
 		t.Fatalf("warnings: %q", got)
+	}
+}
+
+// Reading the library needs no account, so a saved sign-in that expired must not
+// stop it.
+func TestExpiredSignInStillReadsTheLibrary(t *testing.T) {
+	expired := errors.New("the stored sign-in has expired; run `hearthroom auth login`")
+	catalog := siteAnswering(t, func(req *http.Request) (int, string, http.Header) {
+		if req.Header.Get("Authorization") != "" {
+			t.Error("a token was sent")
+		}
+		if req.URL.Path == "/v1/components" {
+			return 200, `{"items":[]}`, nil
+		}
+		return 404, `{"error":"not_found"}`, nil
+	})
+	catalog.Site.Token = func(context.Context) (string, error) { return "", expired }
+
+	page, err := catalog.Search(t.Context(), url.Values{"q": {"jump"}})
+	if err != nil || !strings.Contains(strings.Join(page.Warnings, "\n"), "Other sources could not be read: "+expired.Error()) {
+		t.Fatalf("search: %v, %q", err, page.Warnings)
+	}
+	// Missing could also mean "only for your account", so the reason is kept.
+	_, err = catalog.Lookup(t.Context(), "official/game-core", "", nil)
+	if !api.IsStatus(err, http.StatusNotFound) || !strings.Contains(err.Error(), expired.Error()) {
+		t.Fatalf("lookup: %v", err)
+	}
+	if _, err := catalog.Sources(t.Context()); !errors.Is(err, expired) {
+		t.Fatalf("sources: %v", err)
+	}
+}
+
+// Too many sign-in renewals is not too many component requests.
+func TestRefusedSignInRenewalKeepsItsAdvice(t *testing.T) {
+	catalog := siteAnswering(t, func(*http.Request) (int, string, http.Header) { return 200, `{}`, nil })
+	catalog.Site.Token = func(context.Context) (string, error) {
+		return "", fmt.Errorf("could not be refreshed; run `hearthroom auth login` (%w)", &api.Error{Status: 429})
+	}
+	if _, err := catalog.Sources(t.Context()); err == nil || !strings.Contains(err.Error(), "hearthroom auth login") {
+		t.Fatalf("got: %v", err)
+	}
+}
+
+// game-core is also a planned component of the recipes. Failing to read it is
+// not the same as it having no release.
+func TestGuideReportsARefusedLookup(t *testing.T) {
+	for _, query := range []string{"official/game-core", "game-core"} {
+		_, err := siteAnswering(t, func(*http.Request) (int, string, http.Header) {
+			return 429, `{"error":"rate_limited"}`, http.Header{"Retry-After": {"30"}}
+		}).BuildGuide(t.Context(), query, component.GuideOptions{})
+		if err == nil || !strings.Contains(err.Error(), "try again in 30 seconds") {
+			t.Errorf("%s: %v", query, err)
+		}
 	}
 }
 

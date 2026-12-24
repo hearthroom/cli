@@ -78,9 +78,10 @@ func (c Catalog) BuildGuide(ctx context.Context, query string, opts GuideOptions
 			return guide, nil
 		}
 		// Surface lookup errors immediately for pinned @version or unknown explicit IDs.
-		// Known planned components without a live release fall through to canonical recipes.
+		// Only a known planned component without a live release falls through to
+		// canonical recipes; a rate limit or an outage is not a missing release.
 		_, isKnownRecipeComp := cat.ComponentKeywords[id]
-		if version != "" || !isKnownRecipeComp {
+		if version != "" || !isKnownRecipeComp || !isComponentNotFound(err) {
 			return Guide{}, err
 		}
 	} else if bare := strings.ToLower(query); bareComponentName.MatchString(bare) && !isExactRecipeID(cat, bare) {
@@ -228,7 +229,9 @@ func (c Catalog) resolveBareComponentGuide(ctx context.Context, query, bare stri
 	communityID := "community/" + bare
 	guide, err := c.buildComponentGuide(ctx, query, officialID, "", opts)
 	if err == nil {
-		if c.hasComponentEntry(ctx, communityID, opts) {
+		if ok, err := c.hasComponentEntry(ctx, communityID, opts); err != nil {
+			guide.Warnings = append(guide.Warnings, fmt.Sprintf("Could not check whether the community source also provides %s: %v", communityID, err))
+		} else if ok {
 			guide.Warnings = append(guide.Warnings, fmt.Sprintf("Community source also provides %s (latest iteration line); pass %s explicitly to inspect or install it.", communityID, communityID))
 		}
 		return guide, true, nil
@@ -246,18 +249,20 @@ func (c Catalog) resolveBareComponentGuide(ctx context.Context, query, bare stri
 	return Guide{}, false, nil
 }
 
-func (c Catalog) hasComponentEntry(ctx context.Context, id string, opts GuideOptions) bool {
+func (c Catalog) hasComponentEntry(ctx context.Context, id string, opts GuideOptions) (bool, error) {
 	if opts.SourceDir != "" {
 		if _, _, ok := readLocalSourceEntry(opts.SourceDir, id, opts.Lang); ok {
-			return true
+			return true, nil
 		}
 	}
 	if !opts.Offline && c.Site != nil && Curated(id) {
-		if _, err := c.Lookup(ctx, id, "", nil); err == nil {
-			return true
+		_, err := c.Lookup(ctx, id, "", nil)
+		if err != nil && !isComponentNotFound(err) {
+			return false, err
 		}
+		return err == nil, nil
 	}
-	return false
+	return false, nil
 }
 
 func (c Catalog) buildComponentGuide(ctx context.Context, query, id, version string, opts GuideOptions) (Guide, error) {
@@ -334,9 +339,11 @@ func (c Catalog) loadCatalogMap(ctx context.Context, opts GuideOptions) (map[str
 		}
 		var page CatalogPage
 		if err := c.siteGet(ctx, "/components", q, &page); err != nil {
-			if len(result) == 0 {
-				warnings = append(warnings, "Catalog could not be reached ("+err.Error()+"); showing recipe blueprint without live availability.")
+			showing := "recipe blueprint without live availability"
+			if len(result) > 0 {
+				showing = "only what the local source provides"
 			}
+			warnings = append(warnings, "Catalog could not be reached ("+err.Error()+"); showing "+showing+".")
 		} else {
 			for _, item := range page.Items {
 				result[item.ID] = item

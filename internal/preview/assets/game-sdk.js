@@ -287,10 +287,12 @@
   const customReplies = cfg.replies || {};
   const replyCursor = new Map();
 
-  function synthesizeFromSchema(schema, depth) {
+  // turn: how many times this tool was answered before. Lists and bounded integers take the
+  // next value each time, so a card that refuses a choice gets another when it asks again.
+  function synthesizeFromSchema(schema, turn, depth = 0) {
     if (!schema || typeof schema !== 'object' || depth > 5) return {};
     if (Object.prototype.hasOwnProperty.call(schema, 'const')) return clone(schema.const);
-    if (Array.isArray(schema.enum) && schema.enum.length > 0) return clone(schema.enum[0]);
+    if (Array.isArray(schema.enum) && schema.enum.length > 0) return clone(schema.enum[turn % schema.enum.length]);
     if (Object.prototype.hasOwnProperty.call(schema, 'default')) return clone(schema.default);
     const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
     switch (type) {
@@ -299,20 +301,20 @@
         const props = schema.properties || {};
         const req = new Set(Array.isArray(schema.required) ? schema.required : Object.keys(props));
         for (const [k, v] of Object.entries(props)) {
-          if (req.has(k)) out[k] = synthesizeFromSchema(v, depth + 1);
+          if (req.has(k)) out[k] = synthesizeFromSchema(v, turn, depth + 1);
         }
         return out;
       }
       case 'array': {
         const minItems = typeof schema.minItems === 'number' ? Math.max(0, Math.min(schema.minItems, 3)) : 0;
         const arr = [];
-        for (let i = 0; i < minItems; i++) arr.push(synthesizeFromSchema(schema.items || {}, depth + 1));
+        for (let i = 0; i < minItems; i++) arr.push(synthesizeFromSchema(schema.items || {}, turn, depth + 1));
         return arr;
       }
       case 'integer': {
         const lo = typeof schema.minimum === 'number' ? Math.ceil(schema.minimum) : 1;
         const hi = typeof schema.maximum === 'number' ? Math.floor(schema.maximum) : lo;
-        return hi < lo ? lo : lo;
+        return hi < lo ? lo : lo + (turn % (hi - lo + 1));
       }
       case 'number': {
         const lo = typeof schema.minimum === 'number' ? schema.minimum : 1;
@@ -331,7 +333,7 @@
       case 'null':
         return null;
       default:
-        if (schema.properties) return synthesizeFromSchema({ ...schema, type: 'object' }, depth + 1);
+        if (schema.properties) return synthesizeFromSchema({ ...schema, type: 'object' }, turn, depth + 1);
         return {};
     }
   }
@@ -938,7 +940,11 @@
             ? {
                 valid: true,
                 name: opts.tool,
-                args: synthesizeFromSchema(toolSchemas[opts.tool], 0),
+                // Counted up to this call, so the same idempotencyKey gets the same answer.
+                args: synthesizeFromSchema(
+                  toolSchemas[opts.tool],
+                  admitted.filter((entry) => entry.seq < userEntry.seq && entry.toolCall?.name === opts.tool).length
+                ),
               }
             : null;
           replyText = typeof custom === 'string' ? custom : toolCall ? '' : '[preview local mock reply]';
@@ -1085,7 +1091,7 @@
           ? {
               valid: true,
               name: opts.tool,
-              args: (custom && custom.args) || synthesizeFromSchema(toolSchemas[opts.tool], 0),
+              args: (custom && custom.args) || synthesizeFromSchema(toolSchemas[opts.tool], list.filter((m) => m.toolCall?.name === opts.tool).length),
             }
           : null;
         const replyText =

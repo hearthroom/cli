@@ -362,3 +362,43 @@ func TestGameSDKChannelInChrome(t *testing.T) {
 		t.Errorf("without contexts: %v", off.Codes)
 	}
 }
+
+// Built-in mock replies take the next option on each call, so a card that refuses
+// a choice no longer allowed gets another one when it asks again.
+func TestGameSDKMockRepliesTakeTurnsInChrome(t *testing.T) {
+	chrome, err := FindChrome()
+	if err != nil {
+		t.Skip("no local Chrome found:", err)
+	}
+	dir := writeGameFixture(t, `window.sdk.stage.open('full');`, nil)
+	manifest := `{"formatVersion":1,"name":"Vote","language":"en","tools":[
+  {"name":"vote","schema":{"type":"object","required":["target","seat","weight"],"properties":{
+    "target":{"type":"string","enum":["ann","bob","cat"]},
+    "seat":{"type":"integer","minimum":1,"maximum":2},
+    "weight":{"type":"integer","minimum":5}}}},
+  {"name":"speak","schema":{"type":"object","required":["mood"],"properties":{"mood":{"enum":["calm","angry"]}}}}
+]}`
+	if err := os.WriteFile(filepath.Join(dir, "card.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const helpers = `
+  const sdk = window.sdk;
+  const run = async (tool, instance, idempotencyKey) => Object.values((await sdk.context.run('seat', {}, { tool, instance, idempotencyKey })).toolCall.args).join('/');
+  const say = async (tool) => { let got; const off = sdk.on('message:done', (m) => { got = m.toolCall.args.target; }); await sdk.message.send('x', { tool }); off(); return got; };
+`
+	got := runInGamePreview[[]string](t, chrome, dir, "", `(async () => {`+helpers+`
+  return [
+    await run('vote', 'a'), await run('speak', 'a'), await run('vote', 'a', 'retry'), await run('vote', 'a'),
+    // The same key is the same call; another seat has its own turn.
+    await run('vote', 'a', 'retry'), await run('vote', 'a'), await run('vote', 'b'),
+    await say('vote'), await say('vote'),
+  ];
+})()`, `(async () => {`+helpers+`return [await run('vote', 'a'), await say('vote')]; })()`)
+	want := [][]string{
+		{"1/ann/5", "calm", "2/bob/5", "1/cat/5", "2/bob/5", "2/ann/5", "1/ann/5", "ann", "bob"},
+		{"1/bob/5", "cat"}, // a reload carries on
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}

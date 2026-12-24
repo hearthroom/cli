@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.40
+
+- The built-in mock replies of `game preview` take the next option of a list, and the next number of a bounded integer, each time a context uses the same tool. They always took the first, so a game stopped once its rules no longer allowed that choice.
+
 ## 0.13.39
 
 - `game preview` runs the shared event stream: `sdk.channel.append`, `checkpoint`, `restore`, `unpin` and `sdk.context.drop`. A context declared with `history: { "from": "channel" }` gets the events it may see, and `sdk.context.list` shows what each seat was sent, so a card with several seats can be checked before pushing.

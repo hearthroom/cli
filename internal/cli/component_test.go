@@ -209,7 +209,7 @@ func TestComponentSearchSaysThereAreMore(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		more := r.URL.Query().Get("offset") == "24"
-		_, _ = fmt.Fprintf(w, `{"items":[{"id":"community/a","version":"1.0.0","title":"A"},{"id":"community/b","version":"1.0.0","title":"B"}],"hasNext":%v}`, more)
+		_, _ = fmt.Fprintf(w, `{"items":[{"id":"community/a","version":"1.0.0","title":"A"},{"id":"community/b","version":"1.0.0","title":"B"}],"limit":24,"hasNext":%v}`, more)
 	}))
 	defer srv.Close()
 	for offset, want := range map[string]bool{"24": true, "26": false} {

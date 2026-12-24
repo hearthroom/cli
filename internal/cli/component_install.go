@@ -55,7 +55,11 @@ func (a *App) componentSearch() *cobra.Command {
 				}
 				a.Out.Table([]string{"ID", "VERSION", "TITLE"}, rows)
 				if page.HasNext {
-					a.Out.Line("More components match; add --offset %d to see the next ones.", offset+limit)
+					shown := page.Limit
+					if shown == 0 {
+						shown = limit
+					}
+					a.Out.Line("More components match; add --offset %d to see the next ones.", offset+shown)
 				}
 			}
 			if len(page.Recipes) > 0 {

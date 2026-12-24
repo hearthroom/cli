@@ -418,7 +418,7 @@ func TestEveryRangeCounts(t *testing.T) {
 		p.mustRun(dir, false, []string{"community/engine@1.4.0", "community/game-core@1.10.0", "community/guard@1.0.0", "community/kit@1.0.0", "community/user@1.0.0"},
 			"community/engine", "community/guard", "community/kit", "community/user", "community/game-core@1.10.0")
 		p.releases = append(p.releases,
-			release{"community/engine@1.5.0", map[string]string{"community/game-core": "^1.0.0"}},
+			release{"community/engine@1.5.0", map[string]string{"community/game-core": "^1.0.0", "community/kit": "^1.0.0 || ^2.0.0"}},
 			release{"community/engine@2.0.0", map[string]string{"community/kit": "^2.0.0"}},
 			release{"community/kit@2.0.0", map[string]string{"community/game-core": "^2.0.0"}})
 		p.mustRun(dir, true, []string{"community/engine@1.5.0", "community/game-core@1.10.0", "community/guard@1.0.0", "community/kit@1.0.0", "community/user@1.0.0"}, "community/engine")

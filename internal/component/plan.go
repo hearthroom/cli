@@ -15,7 +15,8 @@ import (
 // Installer works out which versions a card gets. All ranges that components
 // put on one dependency count together; when a later one rules out a version
 // already picked, the plan starts over knowing that range too. It does not try
-// older versions of the components that ask.
+// older versions of the components that ask, so it can refuse a card that has a
+// solution; the message then says who needs what.
 type Installer struct {
 	Catalog
 	lock      Lock
@@ -145,6 +146,10 @@ func (p *Installer) check(ctx context.Context, id string, n need) error {
 	if !learned || p.named[id] != "" {
 		return p.doesNotFit(ctx, id, picked.Lock.Version)
 	}
+	by := id + "@" + picked.Lock.Version
+	for target := range p.needs {
+		p.drop(target, func(n need) bool { return n.by == by })
+	}
 	return errPlanAgain
 }
 
@@ -198,19 +203,26 @@ type noFit struct {
 }
 
 // dropUnused removes ranges on the given components that nothing asked for in
-// this round, such as those of a version the plan went back on. A range goes
-// only once: if it comes back, it counts.
+// this round, such as those of a version the plan went back on.
 func (p *Installer) dropUnused(ids ...string) bool {
 	found := false
 	for _, id := range ids {
-		p.needs[id] = slices.DeleteFunc(p.needs[id], func(n need) bool {
-			if p.asked[n] || p.dropped[n] {
-				return false
-			}
-			p.dropped[n], found = true, true
-			return true
-		})
+		found = p.drop(id, func(n need) bool { return !p.asked[n] }) || found
 	}
+	return found
+}
+
+// drop removes ranges on id. A range goes only once, so that planning ends: if
+// it comes back, it counts.
+func (p *Installer) drop(id string, stale func(need) bool) bool {
+	found := false
+	p.needs[id] = slices.DeleteFunc(p.needs[id], func(n need) bool {
+		if p.dropped[n] || !stale(n) {
+			return false
+		}
+		p.dropped[n], found = true, true
+		return true
+	})
 	return found
 }
 

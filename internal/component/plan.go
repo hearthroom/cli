@@ -22,6 +22,8 @@ type Installer struct {
 	installed map[string]Manifest // of the components in the lock
 	named     map[string]string   // asked for in this command, with the exact version or ""
 	needs     map[string][]need
+	asked     map[need]bool // in this round
+	dropped   map[need]bool
 	fetched   map[string]Package
 	loaded    map[string]Package
 	waiting   map[string]bool
@@ -30,7 +32,7 @@ type Installer struct {
 // need is a range that by ("id@version") puts on wanted.
 type need struct{ by, wanted, versions string }
 
-var errPlanAgain = errors.New("the version ranges of these components rule each other out; add or update them one at a time")
+var errPlanAgain = errors.New("a new range rules out a picked version")
 
 // Plan is PlanCard without a folder, so ranges of installed components that are
 // not part of the plan are left to the check before writing.
@@ -43,7 +45,7 @@ func (c Catalog) Plan(ctx context.Context, lock Lock, refs []string, update bool
 // dependency on either is met by the copy the card has, and naming the other one
 // replaces it.
 func (c Catalog) PlanCard(ctx context.Context, dir string, lock Lock, refs []string, update bool) (Lock, []Package, error) {
-	p := &Installer{Catalog: c, lock: lock, installed: map[string]Manifest{}, named: map[string]string{}, needs: map[string][]need{}, fetched: map[string]Package{}}
+	p := &Installer{Catalog: c, lock: lock, installed: map[string]Manifest{}, named: map[string]string{}, needs: map[string][]need{}, dropped: map[need]bool{}, fetched: map[string]Package{}}
 	for _, item := range lock.Components {
 		if other := counterpart(item.ID); existingItem(lock, other) != nil {
 			return lock, nil, fmt.Errorf("this card has both %s and %s, which are the same component; run \"hearthroom component remove\" for one of them first", item.ID, other)
@@ -78,14 +80,16 @@ func (c Catalog) PlanCard(ctx context.Context, dir string, lock Lock, refs []str
 			}
 		}
 	}
-	for round := 0; ; round++ {
+	// Every further round learns a range or drops one, and none is dropped twice.
+	for {
 		err := p.pick(ctx, ids)
-		// Each round learns something. Ranges that keep ruling each other out
-		// would go round in circles.
-		if errors.Is(err, errPlanAgain) && round < 100 {
+		var fit noFit
+		switch {
+		case errors.Is(err, errPlanAgain),
+			errors.As(err, &fit) && p.dropUnused(fit.id),
+			err == nil && p.dropUnused(slices.Collect(maps.Keys(p.needs))...):
 			continue
-		}
-		if err != nil {
+		case err != nil:
 			return lock, nil, err
 		}
 		break
@@ -100,7 +104,7 @@ func (c Catalog) PlanCard(ctx context.Context, dir string, lock Lock, refs []str
 }
 
 func (p *Installer) pick(ctx context.Context, ids []string) error {
-	p.loaded, p.waiting = map[string]Package{}, map[string]bool{}
+	p.loaded, p.waiting, p.asked = map[string]Package{}, map[string]bool{}, map[need]bool{}
 	for _, id := range ids {
 		if err := p.resolve(ctx, id, nil); err != nil {
 			return err
@@ -129,6 +133,7 @@ func (p *Installer) check(ctx context.Context, id string, n need) error {
 	if err != nil {
 		return err
 	}
+	p.asked[n] = true
 	learned := !slices.Contains(p.needs[id], n)
 	if learned {
 		p.needs[id] = append(p.needs[id], n)
@@ -140,7 +145,6 @@ func (p *Installer) check(ctx context.Context, id string, n need) error {
 	if !learned || p.named[id] != "" {
 		return p.doesNotFit(ctx, id, picked.Lock.Version)
 	}
-	p.forget(id, "")
 	return errPlanAgain
 }
 
@@ -187,36 +191,27 @@ func rule(needs []need) (Range, error) {
 	return all, nil
 }
 
-// forget drops what other versions of id asked for, and reports whether any did.
-func (p *Installer) forget(id, version string) bool {
-	found := false
-	for target, needs := range p.needs {
-		p.needs[target] = slices.DeleteFunc(needs, func(n need) bool {
-			by, asked, _ := strings.Cut(n.by, "@")
-			stale := by == id && asked != version
-			found = found || stale
-			return stale
-		})
-	}
-	if !found {
-		return false
-	}
-	// Nor do components that only those versions brought in.
-	for by := range p.fetchedIDs() {
-		_, named := p.named[by]
-		if _, installed := p.installed[by]; !named && !installed && len(p.needs[by]) == 0 {
-			p.forget(by, "")
-		}
-	}
-	return true
+// noFit reports that no version of id meets what is needed from it.
+type noFit struct {
+	error
+	id string
 }
 
-func (p *Installer) fetchedIDs() map[string]bool {
-	ids := map[string]bool{}
-	for _, pkg := range p.fetched {
-		ids[pkg.Lock.ID] = true
+// dropUnused removes ranges on the given components that nothing asked for in
+// this round, such as those of a version the plan went back on. A range goes
+// only once: if it comes back, it counts.
+func (p *Installer) dropUnused(ids ...string) bool {
+	found := false
+	for _, id := range ids {
+		p.needs[id] = slices.DeleteFunc(p.needs[id], func(n need) bool {
+			if p.asked[n] || p.dropped[n] {
+				return false
+			}
+			p.dropped[n], found = true, true
+			return true
+		})
 	}
-	return ids
+	return found
 }
 
 // allNeeds adds what installed components need from id, unless this plan already
@@ -255,7 +250,7 @@ func (p *Installer) doesNotFit(ctx context.Context, id, version string) error {
 			}
 		}
 	}
-	return err
+	return noFit{err, id}
 }
 
 // counterpart returns the ID of the same component in the other curated source,
@@ -371,9 +366,6 @@ func (p *Installer) resolve(ctx context.Context, id string, parent *need) error 
 	}
 	if err != nil {
 		return err
-	}
-	if p.forget(id, item.Version) {
-		return errPlanAgain
 	}
 	if old != nil && !strings.EqualFold(item.Source, old.Source) {
 		return fmt.Errorf("%s now points to %s; the lock records %s", id, item.Source, old.Source)

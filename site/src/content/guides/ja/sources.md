@@ -4,7 +4,7 @@ title: コンポーネントのソース
 
 # コンポーネントのソース
 
-ソースは、ゲームのコンポーネントを収めた公開 GitHub リポジトリです。[「コンポーネント」ページ](https://sukisuki.ai/components)はソースごとにコンポーネントを並べ、`hearthroom component` はソースからインストールします。
+ソースは、コンポーネントを収めた公開 GitHub リポジトリです。[「コンポーネント」ページ](https://sukisuki.ai/components)はソースごとにコンポーネントを並べ、`hearthroom component` はソースからインストールします。
 
 | ソース | 対象と管理 | 表示される範囲 |
 | --- | --- | --- |

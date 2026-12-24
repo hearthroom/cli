@@ -1,13 +1,13 @@
 ---
 slug: "component/search"
 command: "hearthroom component search"
-short: "Search game components and recipes by author wish, keywords, kind, engine, or source"
+short: "Search components and recipes by author wish, keywords, kind, engine, or source"
 parent: "component"
 ---
 
 # hearthroom component search
 
-Search game components and recipes by author wish, keywords, kind, engine, or source
+Search components and recipes by author wish, keywords, kind, engine, or source
 
 ## Usage
 
@@ -37,4 +37,4 @@ hearthroom component search [query...] [flags]
 
 ## See also
 
-- [`hearthroom component`](/manual/component/) — Manage Hearthroom game components and sources
+- [`hearthroom component`](/manual/component/) — Manage Hearthroom components and sources

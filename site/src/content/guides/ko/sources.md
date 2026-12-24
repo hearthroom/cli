@@ -4,7 +4,7 @@ title: 컴포넌트 소스
 
 # 컴포넌트 소스
 
-소스는 게임 컴포넌트를 모아 둔 공개 GitHub 저장소입니다. ['컴포넌트' 페이지](https://sukisuki.ai/components)는 컴포넌트를 소스별로 보여 주고, `hearthroom component`는 소스에서 컴포넌트를 설치합니다.
+소스는 컴포넌트를 모아 둔 공개 GitHub 저장소입니다. ['컴포넌트' 페이지](https://sukisuki.ai/components)는 컴포넌트를 소스별로 보여 주고, `hearthroom component`는 소스에서 컴포넌트를 설치합니다.
 
 | 소스 | 범위 및 관리 | 표시 대상 |
 | --- | --- | --- |

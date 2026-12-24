@@ -24,7 +24,7 @@ AGENTS.md in the folder that says so).
 - [`hearthroom author`](/manual/author/) — Show a community author
 - [`hearthroom card`](/manual/card/) — Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit, withdraw
 - [`hearthroom completion`](/manual/completion/) — Shell completion: install, uninstall, or print the script
-- [`hearthroom component`](/manual/component/) — Manage Hearthroom game components and sources
+- [`hearthroom component`](/manual/component/) — Manage Hearthroom components and sources
 - [`hearthroom game`](/manual/game/) — Create, check, test and preview Hearthroom game cards
 - [`hearthroom lorebook`](/manual/lorebook/) — Build or check lorebook.json, or read and edit individual Lorebook entries
 - [`hearthroom media`](/manual/media/) — Manage your media library, upload card images and generate images

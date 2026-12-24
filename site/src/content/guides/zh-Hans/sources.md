@@ -4,7 +4,7 @@ title: 组件源
 
 # 组件源
 
-源是存放游戏组件的公开 GitHub 仓库。[组件页](https://sukisuki.ai/components)按源列出组件，`hearthroom component` 也从源安装组件。
+源是存放组件的公开 GitHub 仓库。[组件页](https://sukisuki.ai/components)按源列出组件，`hearthroom component` 也从源安装组件。
 
 | 源 | 定位与维护方 | 可见范围 |
 | --- | --- | --- |

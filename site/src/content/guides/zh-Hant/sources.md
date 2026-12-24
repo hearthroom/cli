@@ -4,7 +4,7 @@ title: 組件源
 
 # 組件源
 
-源是存放遊戲組件的公開 GitHub 倉庫。[組件頁](https://sukisuki.ai/components)依源分類列出組件，`hearthroom component` 也從源安裝組件。
+源是存放組件的公開 GitHub 倉庫。[組件頁](https://sukisuki.ai/components)依源分類列出組件，`hearthroom component` 也從源安裝組件。
 
 | 源 | 定位與維護方 | 可見範圍 |
 | --- | --- | --- |

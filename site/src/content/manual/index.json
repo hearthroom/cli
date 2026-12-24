@@ -274,7 +274,7 @@
   {
     "slug": "component",
     "command": "hearthroom component",
-    "short": "Manage Hearthroom game components and sources",
+    "short": "Manage Hearthroom components and sources",
     "parent": "hearthroom",
     "children": [
       "component/add",
@@ -337,7 +337,7 @@
   {
     "slug": "component/search",
     "command": "hearthroom component search",
-    "short": "Search game components and recipes by author wish, keywords, kind, engine, or source",
+    "short": "Search components and recipes by author wish, keywords, kind, engine, or source",
     "parent": "component"
   },
   {

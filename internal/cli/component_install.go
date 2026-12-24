@@ -27,7 +27,7 @@ func (a *App) componentSearch() *cobra.Command {
 	var limit, offset int
 	cmd := &cobra.Command{
 		Use:   "search [query...]",
-		Short: "Search game components and recipes by author wish, keywords, kind, engine, or source",
+		Short: "Search components and recipes by author wish, keywords, kind, engine, or source",
 		Args:  cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			q := url.Values{"limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset)}}
@@ -55,7 +55,7 @@ func (a *App) componentSearch() *cobra.Command {
 				}
 				a.Out.Table([]string{"ID", "VERSION", "TITLE"}, rows)
 				if page.HasNext {
-					a.Out.Line("More components match; add --offset %d to see the next ones.", offset+len(page.Items))
+					a.Out.Line("More components match; add --offset %d to see the next ones.", offset+limit)
 				}
 			}
 			if len(page.Recipes) > 0 {

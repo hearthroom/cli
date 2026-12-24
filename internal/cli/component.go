@@ -20,7 +20,7 @@ func init() {
 }
 
 func (a *App) componentCommand() *cobra.Command {
-	cmd := &cobra.Command{Use: "component", Short: "Manage Hearthroom game components and sources"}
+	cmd := &cobra.Command{Use: "component", Short: "Manage Hearthroom components and sources"}
 	cmd.AddCommand(a.componentPack(), a.componentSubmit(), a.componentSearch(), a.componentGuide(), a.componentShow(),
 		a.componentInstall(false), a.componentInstall(true), a.componentRemove(), a.componentRestore(),
 		a.componentSource(), a.componentInspect("ls"), a.componentInspect("verify"), a.componentInspect("lock"))

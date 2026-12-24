@@ -4,7 +4,7 @@ title: Component sources
 
 # Component sources
 
-A source is a public GitHub repository of game components. The [Components page](https://sukisuki.ai/components) lists them by source, and `hearthroom component` installs from them.
+A source is a public GitHub repository of components. The [Components page](https://sukisuki.ai/components) lists them by source, and `hearthroom component` installs from them.
 
 | Source | Scope & maintenance | Who sees it |
 | --- | --- | --- |

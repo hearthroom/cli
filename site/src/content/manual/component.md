@@ -1,13 +1,13 @@
 ---
 slug: "component"
 command: "hearthroom component"
-short: "Manage Hearthroom game components and sources"
+short: "Manage Hearthroom components and sources"
 parent: "hearthroom"
 ---
 
 # hearthroom component
 
-Manage Hearthroom game components and sources
+Manage Hearthroom components and sources
 
 ## Commands
 
@@ -18,7 +18,7 @@ Manage Hearthroom game components and sources
 - [`hearthroom component pack`](/manual/component/pack/) — Calculate component digests and generate the source index
 - [`hearthroom component remove`](/manual/component/remove/) — Remove a component from the lock and remove its verified installed files
 - [`hearthroom component restore`](/manual/component/restore/) — Restore missing locked component files and cached manifests from pinned commits
-- [`hearthroom component search`](/manual/component/search/) — Search game components and recipes by author wish, keywords, kind, engine, or source
+- [`hearthroom component search`](/manual/component/search/) — Search components and recipes by author wish, keywords, kind, engine, or source
 - [`hearthroom component show`](/manual/component/show/) — Show a published component manifest and its pinned source
 - [`hearthroom component source`](/manual/component/source/) — Manage component sources saved to your account
 - [`hearthroom component submit`](/manual/component/submit/) — Run the source checks and prepare a link to submit a pull request

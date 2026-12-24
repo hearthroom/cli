@@ -26,4 +26,4 @@ hearthroom component verify [dir]
 
 ## See also
 
-- [`hearthroom component`](/manual/component/) — Manage Hearthroom game components and sources
+- [`hearthroom component`](/manual/component/) — Manage Hearthroom components and sources

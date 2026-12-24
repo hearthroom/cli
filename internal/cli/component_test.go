@@ -214,7 +214,7 @@ func TestComponentSearchSaysThereAreMore(t *testing.T) {
 	defer srv.Close()
 	for offset, want := range map[string]bool{"24": true, "26": false} {
 		out, _, err := runCLI(t, "--config-dir", cfg, "--site", srv.URL, "component", "search", "--offset", offset)
-		if err != nil || strings.Contains(out, "add --offset 26") != want {
+		if err != nil || strings.Contains(out, "add --offset 48") != want {
 			t.Errorf("offset %s: %v\n%s", offset, err, out)
 		}
 	}

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.43 (unreleased)
+## 0.13.43
 
 - The official and community copies of a component now stand in for each other. A card with `community/game-core` can install components that ask for `official/game-core`, and the other way round. The copy in the card stays, and moves to a newer version of its own source when a component needs one.
 - `component update` works on cards whose engine was published against the community core. It also updates components that others depend on, to the newest version that fits all of them, and lists what changed.

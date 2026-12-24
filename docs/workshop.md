@@ -152,3 +152,27 @@ draft to make changes available in play.
 Set `scriptCanSwitchPacks: true` to let the card's own script change the package
 selection for the current conversation. The setting defaults to off. Most Lorebook
 entries should use trigger words to keep the always-included context small.
+
+## Switching author DLC from the card
+
+A card's own script can list its author's published DLC and turn one on or off
+when the player clicks, with `sdk.workshop.dlc` in the sandbox or
+`window.stage.workshop.dlc` on the classic page. Player extensions are not listed.
+
+```js
+const { items, canChange } = await sdk.workshop.dlc.list()
+
+button.onclick = async () => {
+  await sdk.workshop.dlc.set(workshopId, true, {
+    beforeReload: () => sdk.save.set('resume', currentScreen()),
+  })
+}
+```
+
+During a conversation the switch changes only that conversation. Lorebook entries
+apply from the next message. A DLC with display content reloads the card page once,
+so `beforeReload` must save the player's place within 5 seconds; otherwise nothing
+changes. Openings only matter before a conversation starts.
+
+The local preview answers both calls with samples; see
+[Trying the author DLC switches](game.md#trying-the-author-dlc-switches).

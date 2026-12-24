@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,7 +69,7 @@ func (r *report) infof(where, f string, a ...any)  { r.add("info", where, f, a..
 
 var (
 	slashForm   = regexp.MustCompile(`(?s)^/(.+)/([a-zA-Z]*)$`)
-	sdkCap      = regexp.MustCompile(`\bsdk\.([a-zA-Z]+)(?:\.([a-zA-Z]+))?`)
+	sdkCap      = regexp.MustCompile(`\bsdk\.([a-zA-Z]+)(?:\.([a-zA-Z]+))?(?:\.([a-zA-Z]+))?`)
 	sdkOn       = regexp.MustCompile("\\bsdk\\.on\\(\\s*['\"`]([^'\"`]+)['\"`]")
 	sdkOffOnce  = regexp.MustCompile(`\bsdk\.(off|once)\b`)
 	saveSet     = regexp.MustCompile("\\bsave\\.set\\(\\s*['\"`]([^'\"`]*)['\"`]")
@@ -449,6 +450,13 @@ func scanScript(code, where string, module bool, r *report) {
 		if !contains(contract.SDK.Keys, key) {
 			r.errorf(where, "sdk.%s does not exist on the sandbox page (keys: %s)", key, strings.Join(contract.SDK.Keys, ", "))
 			continue
+		}
+		// Some capabilities are nested one level deeper, such as workshop.dlc.list.
+		if group := key + "." + method + "."; method != "" && slices.ContainsFunc(caps, func(c string) bool { return strings.HasPrefix(c, group) }) {
+			if m[3] == "" || contains(caps, group+m[3]) {
+				continue
+			}
+			method += "." + m[3]
 		}
 		if method != "" && !contains(caps, key+"."+method) && !(key == "share" && contains(contract.SDK.Share.Properties, method)) {
 			r.errorf(where, "sdk.%s.%s does not exist; a misspelled capability never runs and never errors", key, method)

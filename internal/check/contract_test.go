@@ -75,3 +75,35 @@ func TestSandboxContractIncludesArchiveAndHistoryBehaviors(t *testing.T) {
 		t.Fatal("history.switchResetSequence must document reset sequence")
 	}
 }
+
+// Every capability the contract declares passes card check, including nested
+// ones such as workshop.dlc.list; a misspelled nested name is still an error.
+func TestDeclaredCapabilitiesPassTheScriptCheck(t *testing.T) {
+	findings := func(script string) []string {
+		r := &report{}
+		scanScript(script, "script", true, r)
+		var out []string
+		for _, f := range r.findings {
+			if f.Level == "error" {
+				out = append(out, f.Msg)
+			}
+		}
+		return out
+	}
+	if !contains(contract.SDK.Capabilities, "context.showRunning") || !contains(contract.SDK.Capabilities, "workshop.dlc.list") {
+		t.Fatal("the embedded contract lacks context.showRunning or workshop.dlc")
+	}
+	for _, capability := range contract.SDK.Capabilities {
+		if got := findings("sdk." + capability + "()"); len(got) != 0 {
+			t.Errorf("sdk.%s: %v", capability, got)
+		}
+	}
+	if got := findings("const dlc = sdk.workshop.dlc; sdk.workshop.dlc.set.call(null); sdk.save.get.bind(sdk)"); len(got) != 0 {
+		t.Errorf("references are flagged: %v", got)
+	}
+	for _, name := range []string{"workshop.dlc.lists", "workshop.dlcs.list", "context.showRuning"} {
+		if got := findings("sdk." + name + "()"); len(got) != 1 {
+			t.Errorf("sdk.%s: %v", name, got)
+		}
+	}
+}

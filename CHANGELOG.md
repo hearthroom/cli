@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.13.37 (unreleased)
+## 0.13.38 (unreleased)
+
+- `card check` knows the sandbox page's current SDK, including `sdk.context.showRunning` and `sdk.workshop.dlc`. It no longer reports the nested `sdk.workshop.dlc.*` and `sdk.workshop.packs.*` calls as missing; a misspelled one is still an error.
+
+## 0.13.37
 
 - `review new originality <submissionId>` shows signed-in reviewers which cards by other authors overlap a claimed new card, with the overlapping passages quoted. Its output has the same fields as `review originality`.
 - When a signed-in reviewer runs a command meant for the automated reviewer (`403 review_agent_only`), the error names the command to use instead, or says that there is none.

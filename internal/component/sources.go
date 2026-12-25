@@ -171,7 +171,7 @@ func (c Catalog) LookupPersonal(ctx context.Context, id, exact string, constrain
 		return CatalogDetail{}, err
 	}
 	if slices.ContainsFunc(account.BlockedCommits, func(blocked string) bool { return strings.EqualFold(blocked, commit) }) {
-		return CatalogDetail{}, fmt.Errorf("%s@%s is blocked at commit %s", id, version, commit)
+		return CatalogDetail{}, fmt.Errorf("%s@%s is not available on Hearthroom; try another version or another component", id, version)
 	}
 	entry, raw, err := c.GitHub.taggedComponent(ctx, repo, commit, id, version)
 	if err != nil {

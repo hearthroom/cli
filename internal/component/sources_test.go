@@ -150,8 +150,8 @@ func TestPersonalInstallIsRefused(t *testing.T) {
 		want   string
 	}{
 		"source blocked":       {personalSource{sources: accountSources("blocked", "[]", "true")}, "component source demo-tools is blocked"},
-		"commit blocked":       {personalSource{sources: accountSources("ok", `["`+sourceCommit+`"]`, "true")}, "is blocked at commit"},
-		"dependency blocked":   {personalSource{sources: accountSources("ok", `["`+blockedCommit+`"]`, "true"), requires: `{"demo-tools/locks":"^1.0.0"}`}, "demo-tools/locks@1.2.3 is blocked at commit"},
+		"commit blocked":       {personalSource{sources: accountSources("ok", `["`+sourceCommit+`"]`, "true")}, "is not available on Hearthroom"},
+		"dependency blocked":   {personalSource{sources: accountSources("ok", `["`+blockedCommit+`"]`, "true"), requires: `{"demo-tools/locks":"^1.0.0"}`}, "demo-tools/locks@1.2.3 is not available on Hearthroom"},
 		"not added":            {personalSource{sources: `{"items":[],"max":20,"allowAdult":true}`}, "was not added to this account"},
 		"no blocked commits":   {personalSource{sources: strings.Replace(ok, `,"blockedCommits":[]`, "", 1)}, "did not confirm"},
 		"no status":            {personalSource{sources: strings.Replace(ok, `,"status":"ok"`, "", 1)}, "did not confirm"},
@@ -197,7 +197,7 @@ func TestPersonalUpdateAsksAgain(t *testing.T) {
 		t.Fatalf("update: site asked %d times, %v", len(source.site), err)
 	}
 	source.sources = accountSources("ok", `["`+sourceCommit+`"]`, "false")
-	if _, _, err := catalog.Plan(t.Context(), lock, refs, true); err == nil || !strings.Contains(err.Error(), "is blocked at commit") {
+	if _, _, err := catalog.Plan(t.Context(), lock, refs, true); err == nil || !strings.Contains(err.Error(), "is not available on Hearthroom") {
 		t.Fatalf("a blocked commit was updated to: %v", err)
 	}
 	source.sources = strings.Replace(accountSources("ok", "[]", "false"), "game-tools", "other-tools", 1)
@@ -212,5 +212,24 @@ func TestPersonalInstallAllowsAdultAccountsAndNewerNeighbours(t *testing.T) {
 	}}
 	if _, packages, err := source.catalog(t).Plan(t.Context(), EmptyLock(), []string{"demo-tools/doors"}, false); err != nil || len(packages) != 1 {
 		t.Fatalf("%d packages, %v", len(packages), err)
+	}
+}
+
+// The list covers every withdrawn commit on the site, so it can be long and name
+// commits this source never had.
+func TestPersonalInstallReadsALongBlockedCommitList(t *testing.T) {
+	commits := make([]string, 20_000)
+	for i := range commits {
+		commits[i] = fmt.Sprintf("%040x", i+1)
+	}
+	list := func() string { return `["` + strings.Join(commits, `","`) + `"]` }
+	source := &personalSource{sources: accountSources("ok", list(), "false")}
+	if _, packages, err := source.catalog(t).Plan(t.Context(), EmptyLock(), []string{"demo-tools/doors"}, false); err != nil || len(packages) != 1 {
+		t.Fatalf("%d packages, %v", len(packages), err)
+	}
+	commits[len(commits)-1] = sourceCommit
+	source.sources = accountSources("ok", list(), "false")
+	if _, packages, err := source.catalog(t).Plan(t.Context(), EmptyLock(), []string{"demo-tools/doors"}, false); err == nil || len(packages) != 0 {
+		t.Fatalf("installed a withdrawn commit: %d packages, %v", len(packages), err)
 	}
 }

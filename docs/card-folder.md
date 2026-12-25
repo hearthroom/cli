@@ -609,9 +609,16 @@ them is enough. All three follow the same rule, on owned and trial cards:
 The push says what it kept and what it cleared, and `card push --dry-run` lists
 what would be cleared; restore the file to keep it. `card check` does not read the
 site, so it lists only files this folder pushed or pulled before.
-Clearing `rules.json` also resets `mountTrigger`, `mountLayer`, `pageMode` and
-`cardFormat`. To clear only the rules, keep the file and the settings you need,
-such as `{"rules": [], "pageMode": "sandbox"}`.
+Keeping or clearing `rules.json` covers the page settings in it too:
+`mountTrigger`, `mountLayer`, `pageMode` and `cardFormat`. To clear only the
+rules, keep the file and the settings you need, such as
+`{"rules": [], "pageMode": "sandbox"}`; the push then says it cleared the display
+rules.
+
+When a push clears the opening page or `rules.json` and the card, set to open on
+its page, has neither a page nor opening choices left, new chats start from the
+opening message again. An `openingMode` written in `rules.json` stays, and a
+`fengyue` card keeps opening on its page.
 
 The record of what was pushed or pulled is in `.hearthroom/state.json`. Without
 it, or when an older CLI wrote it, a missing file counts as never there, except

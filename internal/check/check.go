@@ -576,7 +576,9 @@ func checkClearedFiles(dir string, r *report) {
 		return
 	}
 	for _, x := range f.ClearedAuthorFiles() {
-		if x.Removed {
+		if x.RulesOnly {
+			r.infof(x.File, "the list of display rules is empty: pushing clears the display rules on the site and saves the page settings in this file")
+		} else if x.Removed {
 			r.infof(x.File, "the file was removed after this folder pushed or pulled it: pushing clears its content on the site. Restore the file to keep it")
 		} else {
 			r.infof(x.File, "the file is empty: pushing clears its content on the site")

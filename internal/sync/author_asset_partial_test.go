@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func (p *partialProvider) save(in map[string]any) {
 			next[k] = v
 		}
 	}
-	for _, k := range []string{"cardCss", "openingPage"} {
+	for _, k := range []string{"cardCss", "openingPage", "openingMode"} {
 		if v, ok := in[k]; ok {
 			next[k] = v
 		} else if v, ok := p.asset[k]; ok {
@@ -522,5 +523,168 @@ func TestDryRunOnAnotherCardUsesThatCard(t *testing.T) {
 	}
 	if len(res.Cleared) != 0 || !reflect.DeepEqual(res.Kept, []string{card.RulesFile, card.CardCSSFile}) || !f.State.RulesSent {
 		t.Fatalf("cleared %v, kept %v", res.Cleared, res.Kept)
+	}
+}
+
+// rules.json that keeps its page settings but lists no rules clears the rules; the push says so.
+func TestEmptyRuleListWithPageSettingsIsReported(t *testing.T) {
+	const rule = `{"id":"n","find":"a","replace":"b","enabled":true}`
+	want := []card.ClearedFile{{File: card.RulesFile, RulesOnly: true}}
+	for target, state := range map[string]card.State{
+		"owned": {Target: "owned", RoleID: "r1"},
+		"trial": {Target: "trial", RoleID: "r1", TrialKey: "k"},
+	} {
+		for _, recorded := range []bool{true, false} {
+			t.Run(target+map[bool]string{true: "/pushed here", false: "/no record"}[recorded], func(t *testing.T) {
+				p := &partialProvider{}
+				c := pushClient(p.serve(t))
+				f := onlyFiles(t, map[string]string{card.RulesFile: `{"rules":[` + rule + `],"pageMode":"immersive"}`})
+				f.State = state
+				push := func(opts PushOptions, want []card.ClearedFile) {
+					t.Helper()
+					opts.SkipMedia = true
+					res, err := Push(context.Background(), c, f, opts)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !reflect.DeepEqual(res.Cleared, want) || len(res.Kept) != 0 {
+						t.Fatalf("%+v: cleared %v, want %v; kept %v", opts, res.Cleared, want, res.Kept)
+					}
+				}
+				push(PushOptions{}, nil)
+				if !recorded { // the record an older CLI leaves
+					f.State.RulesSent, f.State.RuleListSent = false, false
+					if err := f.SaveState(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.WriteFile(filepath.Join(f.Dir, card.RulesFile), []byte(`{"rules":[],"pageMode":"immersive"}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				f = reload(t, f)
+				push(PushOptions{DryRun: true}, want)
+				if rules, _ := p.asset["rules"].([]any); len(rules) != 1 {
+					t.Fatalf("the preview changed the card: %v", p.asset)
+				}
+				push(PushOptions{}, want)
+				if rules, _ := p.asset["rules"].([]any); len(rules) != 0 || p.asset["pageMode"] != "immersive" {
+					t.Fatalf("stored %v", p.asset)
+				}
+				f = reload(t, f)
+				push(PushOptions{Force: true}, nil)
+			})
+		}
+	}
+}
+
+// A card that opened on its page and has neither the page nor choices left opens on the message.
+func TestClearingTheOpeningPageResetsTheOpeningMode(t *testing.T) {
+	const withRule = `{"rules":[{"id":"n","find":"a","replace":"b","enabled":true}]`
+	for target, state := range map[string]card.State{
+		"owned": {Target: "owned", RoleID: "r1"},
+		"trial": {Target: "trial", RoleID: "r1", TrialKey: "k"},
+	} {
+		for _, tc := range []struct {
+			name, rules string
+			remove      []string
+			after       string // rules.json after the first push, when it changes
+			choices     bool
+			want        string
+		}{
+			{"rules and page removed", withRule + `,"openingMode":"page"}`, []string{card.RulesFile, card.OpeningFile}, "", false, "greeting"},
+			{"page removed, mode chosen on the site", withRule + `}`, []string{card.OpeningFile}, "", false, "greeting"},
+			{"page stays", withRule + `,"openingMode":"page"}`, []string{card.RulesFile}, "", false, "page"},
+			{"mode still written", withRule + `,"openingMode":"page"}`, []string{card.OpeningFile}, "", false, "page"},
+			{"choices left", withRule + `}`, []string{card.OpeningFile}, "", true, "page"},
+			{"opens on the page by format", withRule + `,"cardFormat":"fengyue"}`, []string{card.OpeningFile}, "", false, "page"},
+			{"only the rule list emptied", withRule + `,"pageMode":"immersive","openingMode":"page"}`, nil, `{"rules":[],"pageMode":"immersive"}`, false, "page"},
+		} {
+			t.Run(target+"/"+tc.name, func(t *testing.T) {
+				p := &partialProvider{}
+				c := pushClient(p.serve(t))
+				files := map[string]string{card.RulesFile: tc.rules, card.OpeningFile: "<p>page</p>"}
+				f := onlyFiles(t, files)
+				f.State = state
+				if tc.choices {
+					f.Manifest.Prologue = []string{"Go in"}
+				}
+				if _, err := Push(context.Background(), c, f, PushOptions{SkipMedia: true}); err != nil {
+					t.Fatal(err)
+				}
+				p.asset["openingMode"] = "page"
+				for _, file := range tc.remove {
+					if err := os.Remove(filepath.Join(f.Dir, file)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.after != "" {
+					if err := os.WriteFile(filepath.Join(f.Dir, card.RulesFile), []byte(tc.after), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				prologue := f.Manifest.Prologue
+				f = reload(t, f)
+				f.Manifest.Prologue = prologue
+				for _, dry := range []bool{true, false} {
+					res, err := Push(context.Background(), c, f, PushOptions{SkipMedia: true, DryRun: dry})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if res.OpeningModeReset != (tc.want == "greeting") {
+						t.Fatalf("dry run %v: reset %v", dry, res.OpeningModeReset)
+					}
+				}
+				if p.asset["openingMode"] != tc.want {
+					t.Fatalf("opening mode %v, want %s", p.asset["openingMode"], tc.want)
+				}
+			})
+		}
+	}
+}
+
+// The preview lists what a push would send, not every section the folder has.
+func TestDryRunListsOnlyChangedSections(t *testing.T) {
+	t.Run("with an opening message", func(t *testing.T) { dryRunListsOnlyChangedSections(t, "Hello.") })
+	t.Run("empty welcome.md is skipped", func(t *testing.T) { dryRunListsOnlyChangedSections(t, "") })
+}
+
+func dryRunListsOnlyChangedSections(t *testing.T, opening string) {
+	p := &partialProvider{}
+	c := pushClient(p.serve(t))
+	f := onlyFiles(t, map[string]string{card.CardCSSFile: "p{}", card.WelcomeFile: opening})
+	f.State = card.State{Target: "owned", RoleID: "r1"}
+	push := func(opts PushOptions) *PushResult {
+		t.Helper()
+		opts.SkipMedia = true
+		res, err := Push(context.Background(), c, f, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	first := push(PushOptions{DryRun: true})
+	all := first.Changed
+	if slices.Contains(all, card.SectionWelcome) != (opening != "") || !slices.Contains(all, card.SectionCard) {
+		t.Fatalf("first push: %v", all)
+	}
+	sent := push(PushOptions{})
+	slices.Sort(sent.Changed)
+	if got := slices.Sorted(slices.Values(all)); !reflect.DeepEqual(got, sent.Changed) || !reflect.DeepEqual(first.Skipped, sent.Skipped) {
+		t.Fatalf("preview %v skipped %v, sent %v skipped %v", got, first.Skipped, sent.Changed, sent.Skipped)
+	}
+	f = reload(t, f)
+	if res := push(PushOptions{DryRun: true}); len(res.Changed) != 0 || len(res.Unchanged) != len(all) {
+		t.Fatalf("nothing changed: %v / %v", res.Changed, res.Unchanged)
+	}
+	if err := os.WriteFile(filepath.Join(f.Dir, card.CardCSSFile), []byte("p{color:red}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f = reload(t, f)
+	preview := push(PushOptions{DryRun: true}).Changed
+	if sent := push(PushOptions{}).Changed; !reflect.DeepEqual(preview, []string{card.SectionAuthorAsset}) || !reflect.DeepEqual(preview, sent) {
+		t.Fatalf("preview %v, sent %v", preview, sent)
+	}
+	if forced := push(PushOptions{DryRun: true, Force: true}).Changed; !reflect.DeepEqual(forced, all) {
+		t.Fatalf("--force sends everything: %v", forced)
 	}
 }

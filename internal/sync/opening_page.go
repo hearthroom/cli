@@ -67,6 +67,7 @@ type storedAsset struct {
 	CardCSS          *string         `json:"cardCss"`
 	OpeningPage      string          `json:"openingPage"`
 	OpeningPageBytes int64           `json:"openingPageBytes"`
+	OpeningMode      string          `json:"openingMode"`
 }
 
 func readStoredAsset(ctx context.Context, c *api.Client, roleID string) (storedAsset, error) {
@@ -94,13 +95,17 @@ func (s storedAsset) keepRules(body map[string]any) {
 // keepsRules: the folder has no rules.json and never had one, so the card's own rules stay.
 func keepsRules(f *card.Folder) bool { return f.Rules == nil && !f.State.RulesSent }
 
+func (s storedAsset) hasRules() bool {
+	var rules []json.RawMessage
+	_ = json.Unmarshal(s.Rules, &rules)
+	return len(rules) > 0
+}
+
 // holds: the card has content that belongs in this file.
 func (s storedAsset) holds(file string) bool {
 	switch file {
 	case card.RulesFile:
-		var rules []json.RawMessage
-		_ = json.Unmarshal(s.Rules, &rules)
-		return len(rules) > 0 || s.MountTrigger != "" || s.CardFormat != "" || (s.PageMode != "" && s.PageMode != "classic")
+		return s.hasRules() || s.MountTrigger != "" || s.CardFormat != "" || (s.PageMode != "" && s.PageMode != "classic")
 	case card.CardCSSFile:
 		return s.CardCSS != nil && *s.CardCSS != ""
 	}
@@ -113,6 +118,9 @@ func (s storedAsset) compare(f *card.Folder) (kept []string, cleared []card.Clea
 	for _, x := range f.AuthorFiles() {
 		switch {
 		case x.Has:
+			if x.Name == card.RulesFile && f.NoRules() && (f.State.RuleListSent || s.hasRules()) {
+				cleared = append(cleared, card.ClearedFile{File: x.Name, RulesOnly: true})
+			}
 		case x.Gone && !x.Sent:
 			if s.holds(x.Name) {
 				kept = append(kept, x.Name)
@@ -124,10 +132,51 @@ func (s storedAsset) compare(f *card.Folder) (kept []string, cleared []card.Clea
 	return kept, cleared
 }
 
-// needsStoredAsset: the push has to know what the card holds, because a save without rules.json
-// would erase its rules, or because an empty file clears content this folder has no record of.
-func needsStoredAsset(f *card.Folder) bool {
+// resetsOpeningMode: the card opens on its page, this push clears that page or the settings that
+// chose it, and no page or opening choice is left to open on. The chat then starts from the
+// opening message again. An openingMode written in rules.json is the author's and stays.
+func (s storedAsset) resetsOpeningMode(f *card.Folder, cleared []card.ClearedFile, choices []string) bool {
+	if s.OpeningMode != "page" || f.HasOpeningPage() || f.Rules != nil && f.Rules.OpeningMode != "" {
+		return false
+	}
+	if f.OpeningPage == nil && !f.State.OpeningPageSent && s.holds(card.OpeningFile) {
+		return false
+	}
+	format := ""
 	if keepsRules(f) {
+		format = s.CardFormat
+	} else if f.Rules != nil {
+		format = f.Rules.CardFormat
+	}
+	if format == "fengyue" { // opens on the page by default
+		return false
+	}
+	for _, choice := range choices {
+		if strings.TrimSpace(choice) != "" {
+			return false
+		}
+	}
+	for _, x := range cleared {
+		if x.File == card.OpeningFile || x.File == card.RulesFile && !x.RulesOnly {
+			return true
+		}
+	}
+	return false
+}
+
+// openingChoices are the choices the card has after this push: the folder's, or else its own.
+func openingChoices(p card.Payload, stored []string) []string {
+	if choices, ok := p.Welcome["prologue"].([]string); ok {
+		return choices
+	}
+	return stored
+}
+
+// needsStoredAsset: the push has to know what the card holds, because a save without rules.json
+// would erase its rules, because an empty file clears content this folder has no record of, or
+// because clearing a file may leave the card opening on a page it no longer has.
+func needsStoredAsset(f *card.Folder) bool {
+	if keepsRules(f) || f.NoRules() || len(f.ClearedAuthorFiles()) > 0 {
 		return true
 	}
 	for _, x := range f.AuthorFiles() {

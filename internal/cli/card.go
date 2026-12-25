@@ -303,7 +303,7 @@ func (a *App) printPush(res *sync.PushResult) {
 		}
 		a.Out.Line("  Lorebook entries would be deleted: %s", strings.Join(names, ", "))
 	}
-	stored := map[string]string{card.RulesFile: "display rules", card.CardCSSFile: "card styles", card.OpeningFile: "opening page"}
+	stored := map[string]string{card.RulesFile: "display rules and page settings", card.CardCSSFile: "card styles", card.OpeningFile: "opening page"}
 	keep := "kept"
 	if res.DryRun {
 		keep = "will keep"
@@ -319,7 +319,18 @@ func (a *App) printPush(res *sync.PushResult) {
 		if x.Removed {
 			why = "was removed from this folder"
 		}
-		a.Out.Line("  %s the site's %s (%s %s)", verb, stored[x.File], x.File, why)
+		what := stored[x.File]
+		if x.RulesOnly {
+			what, why = "display rules", "lists no rules; its page settings are saved"
+		}
+		a.Out.Line("  %s the site's %s (%s %s)", verb, what, x.File, why)
+	}
+	if res.OpeningModeReset {
+		verb := "set"
+		if res.DryRun {
+			verb = "will set"
+		}
+		a.Out.Line("  %s new chats to start from the opening message (the card has no opening page or opening choices left)", verb)
 	}
 	for _, s := range res.Skipped {
 		a.Out.Line("  skipped: %s", s)

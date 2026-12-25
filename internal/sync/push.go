@@ -83,15 +83,18 @@ type PushResult struct {
 	Kept []string `json:"kept,omitempty"`
 	// Cleared: files this folder pushed or pulled before that are now removed or empty, so the
 	// card's content is cleared (with DryRun, would be).
-	Cleared    []card.ClearedFile `json:"cleared,omitempty"`
-	Assets     []media.Outcome    `json:"assets,omitempty"`
-	MediaDir   string             `json:"mediaFolder,omitempty"`
-	Slots      map[string]any     `json:"slots,omitempty"`
-	Sections   map[string]string  `json:"sections,omitempty"`
-	DryRun     bool               `json:"dryRun,omitempty"`
-	RulesTotal *RuleTotalSize     `json:"rulesTotal,omitempty"`
-	Rules      []RuleSize         `json:"rules,omitempty"`
-	AssetError bool               `json:"assetErrors,omitempty"`
+	Cleared []card.ClearedFile `json:"cleared,omitempty"`
+	// OpeningModeReset: the card opened on a page it no longer has, so chats start from the
+	// opening message again.
+	OpeningModeReset bool              `json:"openingModeReset,omitempty"`
+	Assets           []media.Outcome   `json:"assets,omitempty"`
+	MediaDir         string            `json:"mediaFolder,omitempty"`
+	Slots            map[string]any    `json:"slots,omitempty"`
+	Sections         map[string]string `json:"sections,omitempty"`
+	DryRun           bool              `json:"dryRun,omitempty"`
+	RulesTotal       *RuleTotalSize    `json:"rulesTotal,omitempty"`
+	Rules            []RuleSize        `json:"rules,omitempty"`
+	AssetError       bool              `json:"assetErrors,omitempty"`
 }
 
 var trialKeyRe = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -588,6 +591,9 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				cur.keepRules(wireAsset)
 			}
 			res.Kept, res.Cleared = cur.compare(f)
+			if res.OpeningModeReset = cur.resetsOpeningMode(f, res.Cleared, openingChoices(p, nil)); res.OpeningModeReset {
+				wireAsset["openingMode"] = "greeting"
+			}
 		}
 	}
 	previousRole := f.State.RoleID
@@ -750,17 +756,41 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				return nil, fmt.Errorf("read the card's display rules before push: %w", err)
 			}
 			res.Kept, res.Cleared = cur.compare(&look)
+			res.OpeningModeReset = cur.resetsOpeningMode(&look, res.Cleared, openingChoices(p, remote.RolePrologue))
 		}
 		if coverChanged {
 			res.Changed = append(res.Changed, coverFlagHashKey)
 		}
 		for _, s := range card.Sections {
-			if p.Section(s) != nil {
-				res.Changed = append(res.Changed, s)
+			if p.Section(s) == nil && !(s == card.SectionState && p.StateRemoved) {
+				continue
 			}
-		}
-		if p.StateRemoved {
-			res.Changed = append(res.Changed, card.SectionState)
+			differs := f.State.LocalHashes[s] != OwnedDigest(f, digests, s)
+			if s == card.SectionAuthorAsset {
+				differs = sends
+			}
+			if s == card.SectionWelcome && (newTarget || opts.Force || differs) {
+				readFrom := roleID
+				if !existing {
+					readFrom = ""
+				}
+				ok, err := welcomeAccepted(ctx, c, f, ownedWelcome(p, remote), remote, readFrom, func(asset card.RemoteAsset) bool {
+					cleared := slices.ContainsFunc(res.Cleared, func(x card.ClearedFile) bool { return x.File == card.OpeningFile })
+					return !res.OpeningModeReset && (asset.OpeningMode == "page" || strings.TrimSpace(asset.OpeningPage) != "" && !cleared)
+				})
+				if err != nil {
+					return nil, err
+				}
+				if !ok {
+					res.Skipped = append(res.Skipped, welcomeSkipped)
+					continue
+				}
+			}
+			if newTarget || opts.Force || differs {
+				res.Changed = append(res.Changed, s)
+			} else {
+				res.Unchanged = append(res.Unchanged, s)
+			}
 		}
 		res.RoleID = roleID
 		if p.Worldbook != nil && (newTarget || opts.Force || f.State.LocalHashes[card.SectionWorldbook] != digests[card.SectionWorldbook]) {
@@ -864,6 +894,11 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 					cur.keepRules(body)
 				}
 				res.Kept, cleared = cur.compare(f)
+				if res.OpeningModeReset = cur.resetsOpeningMode(f, cleared, openingChoices(p, remote.RolePrologue)); res.OpeningModeReset {
+					body["openingMode"] = "greeting"
+				} else if _, ok := wire["openingMode"]; !ok {
+					delete(body, "openingMode")
+				}
 			}
 			body["version"] = f.State.AuthorAssetVersion
 			if needsStoredAsset(f) && !res.Created {
@@ -969,36 +1004,15 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	// welcome
 	if p.Welcome != nil {
 		if changed(card.SectionWelcome) {
-			welcome := map[string]any{"roleWelcome": remote.RoleWelcome}
-			for k, v := range p.Welcome {
-				welcome[k] = v
+			welcome := ownedWelcome(p, remote)
+			ok, err := welcomeAccepted(ctx, c, f, welcome, remote, roleID, func(asset card.RemoteAsset) bool {
+				return asset.OpeningMode == "page" || strings.TrimSpace(asset.OpeningPage) != ""
+			})
+			if err != nil {
+				return nil, err
 			}
-			blankOK := playerSpeaksFirst(f, welcome)
-			if welcome["roleWelcome"] == "" && !blankOK {
-				// Missing local choices/page settings preserve the stored values.
-				// Read the asset after any local asset write, just as the Provider
-				// evaluates the effective saved settings before accepting a blank.
-				choices, supplied := welcome["prologue"].([]string)
-				if !supplied {
-					choices = remote.RolePrologue
-				}
-				for _, choice := range choices {
-					if strings.TrimSpace(choice) != "" {
-						blankOK = true
-						break
-					}
-				}
-				if !blankOK {
-					var asset card.RemoteAsset
-					err := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &asset)
-					if err != nil && !api.IsStatus(err, 404) {
-						return nil, fmt.Errorf("read opening settings before push: %w", err)
-					}
-					blankOK = err == nil && (asset.OpeningMode == "page" || strings.TrimSpace(asset.OpeningPage) != "")
-				}
-			}
-			if welcome["roleWelcome"] == "" && !blankOK {
-				res.Skipped = append(res.Skipped, card.SectionWelcome+" (welcome.md is empty; owned cards need an opening, opening choices or opening.html)")
+			if !ok {
+				res.Skipped = append(res.Skipped, welcomeSkipped)
 			} else {
 				var saved struct {
 					ModelNotices []modelNotice `json:"modelNotices"`
@@ -1082,6 +1096,42 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	f.State.OwnedPushPending = false
 	f.State.IgnoreLocalLorebook = false
 	return res, f.SaveState()
+}
+
+const welcomeSkipped = card.SectionWelcome + " (welcome.md is empty; owned cards need an opening, opening choices or opening.html)"
+
+// ownedWelcome is the opening section as an owned push sends it.
+func ownedWelcome(p card.Payload, remote card.RemoteDetail) map[string]any {
+	welcome := map[string]any{"roleWelcome": remote.RoleWelcome}
+	for k, v := range p.Welcome {
+		welcome[k] = v
+	}
+	return welcome
+}
+
+// welcomeAccepted: the provider takes this opening. A blank message needs an opening choice or an
+// opening page. Missing local choices and page settings preserve the stored values, so those are
+// read; opensOnPage judges the card's author settings as they are once this push has saved them.
+func welcomeAccepted(ctx context.Context, c *api.Client, f *card.Folder, welcome map[string]any, remote card.RemoteDetail, roleID string, opensOnPage func(card.RemoteAsset) bool) (bool, error) {
+	if welcome["roleWelcome"] != "" || playerSpeaksFirst(f, welcome) {
+		return true, nil
+	}
+	if _, supplied := welcome["prologue"].([]string); !supplied {
+		for _, choice := range remote.RolePrologue {
+			if strings.TrimSpace(choice) != "" {
+				return true, nil
+			}
+		}
+	}
+	if roleID == "" {
+		return false, nil
+	}
+	var asset card.RemoteAsset
+	err := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &asset)
+	if err != nil && !api.IsStatus(err, 404) {
+		return false, fmt.Errorf("read opening settings before push: %w", err)
+	}
+	return err == nil && opensOnPage(asset), nil
 }
 
 type bindingsOutput struct {

@@ -223,12 +223,17 @@ type ClearedFile struct {
 	File string `json:"file"`
 	// Removed: the file is gone from the folder; otherwise it is there and empty.
 	Removed bool `json:"removed"`
+	// RulesOnly: rules.json lists no display rules but still holds page settings, which are saved.
+	RulesOnly bool `json:"rulesOnly,omitempty"`
 }
 
 // holdContent: something in rules.json that a push without the file would lose.
 func (r *Rules) holdContent() bool {
 	return r != nil && (len(r.Rules) > 0 || r.MountTrigger != "" || r.CardFormat != "" || (r.PageMode != "" && r.PageMode != "classic"))
 }
+
+// NoRules: rules.json holds page settings and an empty list of display rules.
+func (f *Folder) NoRules() bool { return f.Rules.holdContent() && len(f.Rules.Rules) == 0 }
 
 func (f *Folder) hasCardCSS() bool { return f.CardCSS != nil && *f.CardCSS != "" }
 
@@ -257,6 +262,8 @@ func (f *Folder) ClearedAuthorFiles() []ClearedFile {
 	for _, x := range f.AuthorFiles() {
 		if x.Sent && !x.Has {
 			out = append(out, ClearedFile{File: x.Name, Removed: x.Gone})
+		} else if x.Name == RulesFile && f.NoRules() && f.State.RuleListSent {
+			out = append(out, ClearedFile{File: x.Name, RulesOnly: true})
 		}
 	}
 	return out
@@ -265,13 +272,14 @@ func (f *Folder) ClearedAuthorFiles() []ClearedFile {
 // RecordAuthorFiles notes that the card holds this folder's rules.json and card.css.
 func (f *Folder) RecordAuthorFiles() {
 	f.State.RulesSent, f.State.CardCSSSent = f.Rules.holdContent(), f.hasCardCSS()
+	f.State.RuleListSent = f.Rules != nil && len(f.Rules.Rules) > 0
 }
 
 // ForgetAuthorFiles drops what the state says about another card's author asset. Every change of
 // target needs it: a record from the previous card would clear files on the new one.
 func (s *State) ForgetAuthorFiles() {
 	s.AuthorAssetVersion = 0
-	s.RulesSent, s.CardCSSSent, s.OpeningPageSent = false, false, false
+	s.RulesSent, s.RuleListSent, s.CardCSSSent, s.OpeningPageSent = false, false, false, false
 }
 
 // State is .hearthroom/state.json: what the folder is synced to.
@@ -329,7 +337,9 @@ type State struct {
 	// RulesSent and CardCSSSent say the same of rules.json and card.css. A state written before
 	// these fields existed has neither: nothing shows the author removed the file, so the card
 	// keeps what it holds.
-	RulesSent        bool     `json:"rulesSent,omitempty"`
+	RulesSent bool `json:"rulesSent,omitempty"`
+	// RuleListSent: that rules.json listed display rules, not only page settings.
+	RuleListSent     bool     `json:"ruleListSent,omitempty"`
 	CardCSSSent      bool     `json:"cardCssSent,omitempty"`
 	LorebookID       string   `json:"lorebookId,omitempty"`
 	LorebookName     string   `json:"lorebookName,omitempty"`

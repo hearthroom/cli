@@ -50,7 +50,8 @@ func TestSubmitOpeningFormats(t *testing.T) {
 		{"legacy choices", card.Folder{Manifest: card.Manifest{Prologue: []string{"Enter"}}}, true},
 		{"page", card.Folder{OpeningPage: &page, Rules: &card.Rules{}}, true},
 		{"page with card.css", card.Folder{OpeningPage: &page, CardCSS: &css}, true},
-		{"unsent page", card.Folder{OpeningPage: &page}, false},
+		{"page alone", card.Folder{OpeningPage: &page}, true},
+		{"empty page", card.Folder{OpeningPage: new(string)}, false},
 		{"empty mode", card.Folder{Rules: &card.Rules{OpeningMode: "page"}}, false},
 		{"placeholder", card.Folder{Welcome: "<!-- Write an opening -->"}, false},
 	}
@@ -63,7 +64,8 @@ func TestSubmitOpeningFormats(t *testing.T) {
 	}
 }
 
-func TestSubmitRejectsUnsentOpeningPage(t *testing.T) {
+// An opening page is pushed without rules.json or card.css, so it counts as the opening.
+func TestSubmitAcceptsOpeningPageAlone(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
 	calls := 0
@@ -85,8 +87,8 @@ func TestSubmitRejectsUnsentOpeningPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, err = runCLI(t, "card", "submit", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg)
-	if err == nil || calls != 0 || !strings.Contains(err.Error(), "rules.json") {
-		t.Fatalf("unsent opening page err=%v requests=%d", err, calls)
+	if err == nil || calls == 0 || strings.Contains(err.Error(), "at least one opening") {
+		t.Fatalf("opening page alone err=%v requests=%d", err, calls)
 	}
 }
 

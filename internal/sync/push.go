@@ -79,14 +79,19 @@ type PushResult struct {
 	Changed        []string           `json:"changed"`
 	Unchanged      []string           `json:"unchanged"`
 	Skipped        []string           `json:"skipped,omitempty"`
-	Assets         []media.Outcome    `json:"assets,omitempty"`
-	MediaDir       string             `json:"mediaFolder,omitempty"`
-	Slots          map[string]any     `json:"slots,omitempty"`
-	Sections       map[string]string  `json:"sections,omitempty"`
-	DryRun         bool               `json:"dryRun,omitempty"`
-	RulesTotal     *RuleTotalSize     `json:"rulesTotal,omitempty"`
-	Rules          []RuleSize         `json:"rules,omitempty"`
-	AssetError     bool               `json:"assetErrors,omitempty"`
+	// Kept: files the folder does not have, whose content the card keeps.
+	Kept []string `json:"kept,omitempty"`
+	// Cleared: files this folder pushed or pulled before that are now removed or empty, so the
+	// card's content is cleared (with DryRun, would be).
+	Cleared    []card.ClearedFile `json:"cleared,omitempty"`
+	Assets     []media.Outcome    `json:"assets,omitempty"`
+	MediaDir   string             `json:"mediaFolder,omitempty"`
+	Slots      map[string]any     `json:"slots,omitempty"`
+	Sections   map[string]string  `json:"sections,omitempty"`
+	DryRun     bool               `json:"dryRun,omitempty"`
+	RulesTotal *RuleTotalSize     `json:"rulesTotal,omitempty"`
+	Rules      []RuleSize         `json:"rules,omitempty"`
+	AssetError bool               `json:"assetErrors,omitempty"`
 }
 
 var trialKeyRe = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
@@ -509,7 +514,7 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		}
 		payload.Welcome = welcome
 	}
-	return pushTrial(ctx, c, f, payload, digests, opts, res)
+	return pushTrial(ctx, c, f, payload, digests, opts, res, target)
 }
 
 type trialResponse struct {
@@ -529,7 +534,7 @@ type trialResponse struct {
 	} `json:"worldbook"`
 }
 
-func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payload, digests map[string]string, opts PushOptions, res *PushResult) (*PushResult, error) {
+func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payload, digests map[string]string, opts PushOptions, res *PushResult, target string) (*PushResult, error) {
 	res.Target = "trial"
 	if f.State.TrialKey == "" {
 		key, err := trialKeyFor(f.Dir)
@@ -552,6 +557,7 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	// authorAsset section is cleared on the server, so every present section
 	// is always sent and the server reports which ones actually changed by
 	// content hash. Only `card` may be omitted, and there is no reason to.
+	// A folder that never had rules.json reads the stored rules and sends them back below.
 	present := []string{}
 	var wireAsset map[string]any
 	var largePage *string
@@ -564,6 +570,23 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			body[s] = sec
 			present = append(present, s)
 		}
+	}
+	if keepsRules(f) && target != "" && !opts.DryRun {
+		cur, err := readStoredAsset(ctx, c, target)
+		if err != nil && !api.IsStatus(err, 404) { // 404: the trial card expired and is created again
+			return nil, fmt.Errorf("read the card's display rules before push: %w", err)
+		}
+		if err == nil && cur.Version != 0 {
+			if wireAsset == nil {
+				wireAsset = map[string]any{}
+				body[card.SectionAuthorAsset] = wireAsset
+			}
+			cur.keepRules(wireAsset)
+			res.Kept = cur.keptFiles(f)
+		}
+	}
+	if target != "" {
+		res.Cleared = f.ClearedAuthorFiles()
 	}
 	previousRole := f.State.RoleID
 	res.Changed = []string{}
@@ -631,7 +654,7 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	}
 	if d, ok := digests[card.SectionAuthorAsset]; ok {
 		f.State.LocalHashes[card.SectionAuthorAsset] = d
-		noteOpeningPage(f, p.AuthorAsset, wireAsset, largePage)
+		noteAuthorAsset(f, p.AuthorAsset, wireAsset, largePage)
 	}
 	if tr.Worldbook != nil && tr.Worldbook.WorldbookID != "" {
 		f.State.LorebookID = tr.Worldbook.WorldbookID
@@ -711,6 +734,9 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	}
 	coverChanged := coverFlag != "" && (newTarget || opts.Force || f.State.LocalHashes[coverFlagHashKey] != coverFlag)
 	if opts.DryRun {
+		if !newTarget {
+			res.Cleared = f.ClearedAuthorFiles()
+		}
 		if coverChanged {
 			res.Changed = append(res.Changed, coverFlagHashKey)
 		}
@@ -764,7 +790,7 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			}
 		}
 		f.State.AuthorAssetVersion = 0
-		f.State.OpeningPageSent = false
+		f.State.OpeningPageSent, f.State.RulesSent, f.State.CardCSSSent = false, false, false
 		if err := f.SaveState(); err != nil {
 			return nil, err
 		}
@@ -778,7 +804,7 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		f.State.ResetLorebook()
 		f.State.IgnoreLocalLorebook = true
 		f.State.AuthorAssetVersion = 0
-		f.State.OpeningPageSent = false
+		f.State.OpeningPageSent, f.State.RulesSent, f.State.CardCSSSent = false, false, false
 		f.State.PrivatePending = false
 		if f.Lorebook != nil {
 			f.Lorebook.ID = ""
@@ -806,22 +832,37 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 
 	// display rules
 	if p.AuthorAsset != nil {
-		if changed(card.SectionAuthorAsset) {
+		cleared := f.ClearedAuthorFiles()
+		if changed(card.SectionAuthorAsset) || len(cleared) > 0 {
 			body, largePage := wireAuthorAsset(f, p.AuthorAsset)
 			wire := make(map[string]any, len(body))
 			for k, v := range body {
 				wire[k] = v
 			}
+			// use makes the save build on what the card holds now.
+			use := func(cur storedAsset) {
+				body["version"] = cur.Version
+				if keepsRules(f) {
+					cur.keepRules(body)
+					res.Kept = cur.keptFiles(f)
+				}
+			}
 			body["version"] = f.State.AuthorAssetVersion
+			if keepsRules(f) && !res.Created {
+				cur, err := readStoredAsset(ctx, c, roleID)
+				if err != nil {
+					return nil, fmt.Errorf("read the card's display rules before push: %w", err)
+				}
+				use(cur)
+			}
 			var out struct {
 				Version int64 `json:"version"`
 			}
 			err := c.OpenPut(ctx, "/role/"+roleID+"/author-asset", body, &out)
 			if api.IsStatus(err, 409) {
 				// First save on a card that already has rules, or a stale version: read and retry once.
-				var cur card.RemoteAsset
-				if rerr := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &cur); rerr == nil {
-					body["version"] = cur.Version
+				if cur, rerr := readStoredAsset(ctx, c, roleID); rerr == nil {
+					use(cur)
 					err = c.OpenPut(ctx, "/role/"+roleID+"/author-asset", body, &out)
 				}
 			}
@@ -845,15 +886,17 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				}
 				f.State.AuthorAssetVersion = v
 			}
-			noteOpeningPage(f, p.AuthorAsset, wire, largePage)
+			noteAuthorAsset(f, p.AuthorAsset, wire, largePage)
 			f.State.LocalHashes[card.SectionAuthorAsset] = digests[card.SectionAuthorAsset]
 			// Persist accepted rules before another section can fail. A retry must not resend them.
 			if err := f.SaveState(); err != nil {
 				return nil, err
 			}
 			rulesSaved = true
+			res.Cleared = cleared
 			res.Changed = append(res.Changed, card.SectionAuthorAsset)
 		} else {
+			f.RecordAuthorFiles()
 			res.Unchanged = append(res.Unchanged, card.SectionAuthorAsset)
 		}
 	}
@@ -1132,7 +1175,7 @@ func playerSpeaksFirst(f *card.Folder, welcome map[string]any) bool {
 	if f.Rules != nil && f.Rules.OpeningMode == "page" {
 		return true
 	}
-	if f.HasOpeningPageForPush() {
+	if f.HasOpeningPage() {
 		return true
 	}
 	prologue, _ := welcome["prologue"].([]string)

@@ -303,6 +303,20 @@ func (a *App) printPush(res *sync.PushResult) {
 		}
 		a.Out.Line("  Lorebook entries would be deleted: %s", strings.Join(names, ", "))
 	}
+	stored := map[string]string{card.RulesFile: "display rules", card.CardCSSFile: "card styles", card.OpeningFile: "opening page"}
+	for _, name := range res.Kept {
+		a.Out.Line("  kept the site's %s (no %s in this folder)", stored[name], name)
+	}
+	for _, x := range res.Cleared {
+		verb, why := "cleared", "is empty"
+		if res.DryRun {
+			verb = "will clear"
+		}
+		if x.Removed {
+			why = "was removed from this folder"
+		}
+		a.Out.Line("  %s the site's %s (%s %s)", verb, stored[x.File], x.File, why)
+	}
 	for _, s := range res.Skipped {
 		a.Out.Line("  skipped: %s", s)
 	}

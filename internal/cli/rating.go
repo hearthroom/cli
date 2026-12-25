@@ -444,7 +444,7 @@ JSON includes submissionId and submissionStatus (initially pending); status is
 the public listing status. A replay returns the submission's current status.
 Use card review-status to check it later.
 
-Review uses the last pushed version. The combined character count for the character definition and enabled always-on Lorebook entries must reach 3001; content in either section counts toward the minimum. Opening messages and example conversations do not count. Public publication also requires a name, a character definition, at least one opening (welcome.md, a nonempty file in openings/, prologue in card.json, or opening.html with rules.json or card.css), a portrait cover in media.portrait or media.background, and at least one platform preset category or play-style tag in card.json tags (custom tags do not count; run "hearthroom tags --preset" to list valid display names). Push local changes before submitting.
+Review uses the last pushed version. The combined character count for the character definition and enabled always-on Lorebook entries must reach 3001; content in either section counts toward the minimum. Opening messages and example conversations do not count. Public publication also requires a name, a character definition, at least one opening (welcome.md, a nonempty file in openings/, prologue in card.json, or opening.html), a portrait cover in media.portrait or media.background, and at least one platform preset category or play-style tag in card.json tags (custom tags do not count; run "hearthroom tags --preset" to list valid display names). Push local changes before submitting.
 
 Each submission carries an operation id kept in .hearthroom/state.json until
 the site accepts it, so running submit again after a lost reply does not submit
@@ -495,7 +495,7 @@ listing quota. Run it only when the author asks.`,
 					return output.Exitf(2, "Public cards need a name in card.json and a character definition in definition.md. Complete them, push with `hearthroom card push %s`, then submit again.", dir)
 				}
 				if !hasSubmitOpening(f) {
-					return output.Exitf(2, "Public cards need at least one opening. Add welcome.md, a nonempty alternate in openings/, prologue in card.json, or opening.html with rules.json or card.css so the page is included in the push, then run `hearthroom card push %s` and submit again.", dir)
+					return output.Exitf(2, "Public cards need at least one opening. Add welcome.md, a nonempty alternate in openings/, prologue in card.json, or opening.html, then run `hearthroom card push %s` and submit again.", dir)
 				}
 			}
 			if err := a.RequireAuth(); err != nil {
@@ -643,7 +643,7 @@ func presetTagMissingLocalError(dir, language string) error {
 }
 
 func hasSubmitOpening(f *card.Folder) bool {
-	if card.Body(f.Welcome) != "" || f.HasOpeningPageForPush() {
+	if card.Body(f.Welcome) != "" || f.HasOpeningPage() {
 		return true
 	}
 	for _, opening := range f.Alternates {

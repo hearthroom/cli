@@ -205,6 +205,9 @@ func TestRulesSavedCheckpointSurvivesLaterFailure(t *testing.T) {
 	defer srv.Close()
 	f, _ := card.Init(t.TempDir(), "Resume", "en")
 	f.Rules = &card.Rules{Rules: []card.DisplayRule{{Find: "x", Replace: "ok"}}}
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
 	c := api.New(srv.URL, srv.URL, "test", func(context.Context) (string, error) { return "tok", nil })
 	_, err := Push(context.Background(), c, f, PushOptions{To: "owned", SkipMedia: true})
 	if err == nil || !strings.Contains(err.Error(), "Display rules were saved, but the push is incomplete") {

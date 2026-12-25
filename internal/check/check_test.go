@@ -496,3 +496,28 @@ func TestStyleTagInsideRuleScript(t *testing.T) {
 		})
 	}
 }
+
+// A file this folder pushed or pulled and no longer has is announced before the push clears it.
+func TestCheckListsWhatThePushClears(t *testing.T) {
+	const sent = `{"target":"owned","roleId":"r1","rulesSent":true,"cardCssSent":true,"openingPageSent":true}`
+	dir := write(t, t.TempDir(), map[string]string{"card.json": `{"formatVersion":1,"name":"Mira","language":"en"}`, "card.css": "", "opening.html": "<p>page</p>"})
+	if err := os.MkdirAll(filepath.Join(dir, ".hearthroom"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".hearthroom", "state.json"), []byte(sent), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Card(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range result.Findings {
+		if strings.Contains(f.Msg, "pushing clears") {
+			got[f.Where] = f.Level
+		}
+	}
+	if len(got) != 2 || got["rules.json"] != "info" || got["card.css"] != "info" {
+		t.Fatalf("listed %v", got)
+	}
+}

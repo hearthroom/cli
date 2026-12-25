@@ -196,6 +196,8 @@ func TestTrialPicturesEnsureTargetBeforeUploadingAndPreserveTrialIdentity(t *tes
 			json.NewEncoder(w).Encode(map[string]any{"roleId": "trial-image-card", "created": false, "sections": map[string]string{}, "changed": []string{"card"}})
 		case r.URL.Path == "/open/v1/role/trial-image-card/document":
 			w.WriteHeader(http.StatusOK)
+		case r.Method == http.MethodGet && r.URL.Path == "/open/v1/role/author-asset":
+			json.NewEncoder(w).Encode(map[string]any{"version": 0, "rules": []any{}})
 		default:
 			t.Errorf("unexpected route %s", r.URL.Path)
 			http.NotFound(w, r)

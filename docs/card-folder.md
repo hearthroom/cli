@@ -202,11 +202,10 @@ checks the values before a push.
   to put a line in the player's input or `hearthroom.send(text)` to send it as
   the player's first message (sent only right after the player clicks; otherwise
   filled), and text the page copies to the clipboard is filled too. It is
-  pushed with `rules.json` (no `rules.json`, nothing is sent). An empty file
-  clears the stored page. Removing the file clears it too when this folder
-  pushed or pulled that page (on a provider that supports clearing; an older
-  one leaves the page); in a folder that never had one, the stored page is
-  left alone. `card pull` writes it when the card has one. When the size limit
+  pushed on its own when the folder has no `rules.json` or `card.css`. An empty file
+  clears the stored page, and so does removing a page this folder pushed or
+  pulled (on a provider that supports clearing; an older one leaves the page).
+  See [Missing files](#missing-files). `card pull` writes it when the card has one. When the size limit
   allows pages above 512 KiB, such a page is sent on its own after the display
   rules and read back separately by `card pull`; if the provider can no longer
   supply it, pull keeps the local `opening.html` and says so. A card with opening choices or an opening
@@ -499,8 +498,9 @@ AI Fengyue chat-element selectors; other selectors apply as written, and
 authors do not choose a style source. Put new Fengyue CSS here rather than in
 display rules.
 
-The file is optional: absence preserves the stored CSS, and an existing empty
-file clears it. Its limit is 524288 UTF-8 bytes (512 KB) after relative asset
+The file is optional. A folder that never had it leaves the stored CSS alone; an
+empty file clears it, and so does removing one this folder pushed or pulled (see
+[Missing files](#missing-files)). Its limit is 524288 UTF-8 bytes (512 KB) after relative asset
 URLs are rewritten, counted separately from the opening page's own limit
 (`opening.html`). `assets/...` URLs use the same upload and rewrite path as rules.
 `card import` writes AI Fengyue's built-in CSS and RiliAI's `injectStyles` here.
@@ -595,6 +595,28 @@ Share responses build on share links. `sdk.share.tallyLink(code, pollKey)` creat
 
 Both page modes use the same uppercase error codes: `SHARED_DISABLED` (the platform or the author paused it), `NOT_DECLARED`, `OPTION_INVALID`, `NOT_ELIGIBLE` (not played yet, or answering your own link), `UNAUTHORIZED` (signed out), `RATE_LIMITED` (wait and retry), `LIMIT_REACHED` (`err.data.reason` is `goal` or `limit`) and `HOST_DENIED` (an older player page; while viewing a past conversation or a review playtest, only reads work; `tallyLink` on a card that was never submitted or given a visibility, such as a trial card, because nobody else can open it). Author playtests (`?mode=source`) and test accounts write to their own numbers, kept apart from the players'; `hearthroom card state` shows, pauses and resets them.
 
+### Missing files
+
+`rules.json`, `card.css` and `opening.html` are saved together, and any one of
+them is enough. All three follow the same rule, on owned and trial cards:
+
+| In the folder | What `card push` does |
+|---|---|
+| The file was never there | Keeps what the site has |
+| The file was removed after this folder pushed or pulled it | Clears it on the site |
+| The file is empty (or `{"rules": []}` in `rules.json`) | Clears it on the site |
+
+The push says what it kept and what it cleared. `card check` and
+`card push --dry-run` list what would be cleared; restore the file to keep it.
+Clearing `rules.json` also resets `mountTrigger`, `mountLayer`, `pageMode` and
+`cardFormat`. To clear only the rules, keep the file and the settings you need,
+such as `{"rules": [], "pageMode": "sandbox"}`.
+
+The record of what was pushed or pulled is in `.hearthroom/state.json`. Without
+it, or when an older CLI wrote it, a missing file counts as never there, except
+for an `opening.html` the older CLI already recorded. To keep the rules, the push
+first reads them from the site, and stops before saving if it cannot.
+
 ## variables.json
 
 Card variables are values the story keeps exact from turn to turn: affection,
@@ -654,7 +676,7 @@ variables. `variables.md` and `panel.hbs` are not sent without
 
 - A trial card has no variables unless the folder has `variables.json`.
 - An owned card keeps its variables when the folder has no `variables.json`,
-  like `lorebook.json` and `rules.json`. To remove them, empty the file
+  like `lorebook.json`. To remove them, empty the file
   (leave it with no content) and push.
 - `card pull` writes the files when the card has variables, in the form above
   (`mvu` when any value has its own rule, an object was opened with `$meta`
@@ -691,8 +713,6 @@ public. Meeting the character minimum does not guarantee review approval.
 
 Public submissions, updates to published cards, and restoring `public` visibility require a portrait cover (`media.portrait` or the compatible `media.background` field) and at least one opening (`welcome.md`, a nonempty file in `openings/`, `prologue` in `card.json`, or `opening.html`), in addition to a name and character definition. Push local changes before submitting. Landscape and link-preview images remain optional, and `private` or `unlisted` cards can be saved without a portrait cover or opening.
 
-`opening.html` travels with the author settings from `rules.json` or `card.css`. Keep one of those files in the folder when pushing an opening page.
-
 Public submissions, updates to published cards, and restoring `public` visibility also require at least one platform preset category or play-style tag in `card.json` `tags` (run `hearthroom tags --preset` for valid display names; custom tags do not count). Cards already public without a preset tag remain listed until their next published update or public restoration.
 
 ```json
@@ -727,7 +747,7 @@ the last push, so only changed sections are sent.
 | `card` | `card.json` (except `prologue` and `media`, which are resolved) + `definition.md` + `intro.md` |
 | `welcome` | `welcome.md`, `openings/*.md`, `card.json.prologue` |
 | `worldbook` | `lorebook.json` |
-| `authorAsset` | `rules.json` |
+| `authorAsset` | `rules.json`, `card.css`, `opening.html` |
 | `state` | `variables.json` + `variables.md` + `panel.hbs` |
 
 ## Push preflight and partial updates

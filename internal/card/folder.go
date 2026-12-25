@@ -3,6 +3,7 @@
 package card
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -31,8 +32,8 @@ const (
 	IntroFile = "intro.md"
 	// OpeningFile is the opening page: author HTML shown at the top of every new
 	// chat, above the opening message (an AI Fengyue card's detailed introduction).
-	// Players see it; the model never does. It belongs to the author asset, so it
-	// is pushed together with rules.json.
+	// Players see it; the model never does. It belongs to the author asset, with
+	// rules.json and card.css; any one of the three is pushed on its own.
 	OpeningFile  = "opening.html"
 	CardCSSFile  = "card.css"
 	OpeningsDir  = "openings"
@@ -212,9 +213,48 @@ func HumanBytes(n int) string {
 	return fmt.Sprintf("%d bytes", n)
 }
 
-// HasOpeningPageForPush follows Build's author-asset inclusion rule.
-func (f *Folder) HasOpeningPageForPush() bool {
-	return f.OpeningPage != nil && strings.TrimSpace(*f.OpeningPage) != "" && (f.Rules != nil || f.CardCSS != nil)
+// HasOpeningPage: the folder has an opening page with content.
+func (f *Folder) HasOpeningPage() bool {
+	return f.OpeningPage != nil && strings.TrimSpace(*f.OpeningPage) != ""
+}
+
+// ClearedFile is an author file whose content the next push clears on the card.
+type ClearedFile struct {
+	File string `json:"file"`
+	// Removed: the file is gone from the folder; otherwise it is there and empty.
+	Removed bool `json:"removed"`
+}
+
+// holdContent: something in rules.json that a push without the file would lose.
+func (r *Rules) holdContent() bool {
+	return r != nil && (len(r.Rules) > 0 || r.MountTrigger != "" || r.CardFormat != "" || (r.PageMode != "" && r.PageMode != "classic"))
+}
+
+func (f *Folder) hasCardCSS() bool { return f.CardCSS != nil && *f.CardCSS != "" }
+
+// ClearedAuthorFiles lists the files this folder pushed or pulled with content and that are now
+// removed or empty. The author did that on purpose, so push clears them; a file the folder never
+// had is not listed and the card keeps its own.
+func (f *Folder) ClearedAuthorFiles() []ClearedFile {
+	var out []ClearedFile
+	for _, x := range []struct {
+		file            string
+		sent, has, gone bool
+	}{
+		{RulesFile, f.State.RulesSent, f.Rules.holdContent(), f.Rules == nil},
+		{CardCSSFile, f.State.CardCSSSent, f.hasCardCSS(), f.CardCSS == nil},
+		{OpeningFile, f.State.OpeningPageSent, f.HasOpeningPage(), f.OpeningPage == nil},
+	} {
+		if x.sent && !x.has {
+			out = append(out, ClearedFile{File: x.file, Removed: x.gone})
+		}
+	}
+	return out
+}
+
+// RecordAuthorFiles notes that the card holds this folder's rules.json and card.css.
+func (f *Folder) RecordAuthorFiles() {
+	f.State.RulesSent, f.State.CardCSSSent = f.Rules.holdContent(), f.hasCardCSS()
 }
 
 // State is .hearthroom/state.json: what the folder is synced to.
@@ -268,7 +308,12 @@ type State struct {
 	AuthorAssetVersion   int64                   `json:"authorAssetVersion,omitempty"`
 	// OpeningPageSent: the card holds the opening page this folder last pushed or pulled. Removing
 	// opening.html then removes the stored page (openingPageClear) instead of leaving it alone.
-	OpeningPageSent  bool     `json:"openingPageSent,omitempty"`
+	OpeningPageSent bool `json:"openingPageSent,omitempty"`
+	// RulesSent and CardCSSSent say the same of rules.json and card.css. A state written before
+	// these fields existed has neither: nothing shows the author removed the file, so the card
+	// keeps what it holds.
+	RulesSent        bool     `json:"rulesSent,omitempty"`
+	CardCSSSent      bool     `json:"cardCssSent,omitempty"`
 	LorebookID       string   `json:"lorebookId,omitempty"`
 	LorebookName     string   `json:"lorebookName,omitempty"`
 	LorebookVersion  int32    `json:"lorebookVersion,omitempty"`
@@ -436,8 +481,10 @@ func Load(dir string) (*Folder, error) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, RulesFile)); err == nil {
 		var r Rules
-		if err := json.Unmarshal(b, &r); err != nil {
-			return nil, fmt.Errorf("%s: %w", RulesFile, err)
+		if len(bytes.TrimSpace(b)) > 0 { // an empty file has no rules, like {"rules": []}
+			if err := json.Unmarshal(b, &r); err != nil {
+				return nil, fmt.Errorf("%s: %w", RulesFile, err)
+			}
 		}
 		f.Rules = &r
 	} else if !errors.Is(err, os.ErrNotExist) {

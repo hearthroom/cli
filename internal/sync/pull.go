@@ -147,6 +147,7 @@ func Pull(ctx context.Context, c *api.Client, roleID, dir string, opts PullOptio
 	// A kept local copy stands for the card's page only when there is one: otherwise removing a
 	// file that never existed would clear the page on the next push.
 	f.State.OpeningPageSent = f.OpeningPage != nil
+	f.RecordAuthorFiles()
 	if keepOpening {
 		_, err := os.Stat(filepath.Join(dir, card.OpeningFile))
 		f.State.OpeningPageSent = err == nil

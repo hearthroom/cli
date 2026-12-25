@@ -259,7 +259,8 @@ func (f *Folder) Build(urls map[string]string) (Payload, error) {
 		}
 	}
 
-	if f.Rules != nil || f.CardCSS != nil {
+	// Any one of the three files makes the section, and so does one that push has to clear.
+	if f.Rules != nil || f.CardCSS != nil || f.OpeningPage != nil || len(f.ClearedAuthorFiles()) > 0 {
 		assetRules := f.Rules
 		if assetRules == nil {
 			assetRules = &Rules{}

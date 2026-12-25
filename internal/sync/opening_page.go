@@ -2,6 +2,7 @@ package sync
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
@@ -31,11 +32,15 @@ func splitLargePage(aa map[string]any) (map[string]any, *string) {
 	return body, nil
 }
 
-// wireAuthorAsset is the author asset as push sends it. An empty opening.html, or a removed one
+// wireAuthorAsset is the author asset as push sends it. A removed card.css this folder pushed or
+// pulled is sent empty, which clears it. An empty opening.html, or a removed one
 // whose page this folder pushed or pulled, sends openingPageClear: "" alone keeps a stored page
 // above the inline size. A provider without the flag ignores it and clears with "" as before.
 func wireAuthorAsset(f *card.Folder, aa map[string]any) (map[string]any, *string) {
 	body, large := splitLargePage(aa)
+	if f.CardCSS == nil && f.State.CardCSSSent {
+		body["cardCss"] = ""
+	}
 	if page, ok := aa["openingPage"].(string); ok {
 		if strings.TrimSpace(page) == "" {
 			// The provider refuses the flag beside a non-empty page, so whitespace goes as "".
@@ -49,8 +54,63 @@ func wireAuthorAsset(f *card.Folder, aa map[string]any) (map[string]any, *string
 	return body, large
 }
 
-// noteOpeningPage records what the card holds after a successful save of body (and of large).
-func noteOpeningPage(f *card.Folder, aa, body map[string]any, large *string) {
+// storedAsset is what the card holds now. A save replaces the rules and page settings even when
+// they are left out, so they are read here to be sent back. Rules stay raw: a field this CLI does
+// not know survives.
+type storedAsset struct {
+	Version          int64           `json:"version"`
+	Rules            json.RawMessage `json:"rules"`
+	MountTrigger     string          `json:"mountTrigger"`
+	MountLayer       string          `json:"mountLayer"`
+	PageMode         string          `json:"pageMode"`
+	CardFormat       string          `json:"cardFormat"`
+	CardCSS          *string         `json:"cardCss"`
+	OpeningPage      string          `json:"openingPage"`
+	OpeningPageBytes int64           `json:"openingPageBytes"`
+}
+
+func readStoredAsset(ctx context.Context, c *api.Client, roleID string) (storedAsset, error) {
+	var cur storedAsset
+	err := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &cur)
+	return cur, err
+}
+
+// keepRules puts the stored rules.json settings into body.
+func (s storedAsset) keepRules(body map[string]any) {
+	if s.Version == 0 {
+		return
+	}
+	body["rules"] = []any{}
+	if len(s.Rules) > 0 && string(s.Rules) != "null" {
+		body["rules"] = s.Rules
+	}
+	body["mountTrigger"], body["mountLayer"] = s.MountTrigger, s.MountLayer
+	body["pageMode"], body["cardFormat"] = s.PageMode, s.CardFormat
+}
+
+// keepsRules: the folder has no rules.json and never had one, so the card's own rules stay.
+func keepsRules(f *card.Folder) bool { return f.Rules == nil && !f.State.RulesSent }
+
+// keptFiles names the files this folder never had whose content the card holds and keeps.
+func (s storedAsset) keptFiles(f *card.Folder) []string {
+	var kept []string
+	var rules []json.RawMessage
+	_ = json.Unmarshal(s.Rules, &rules)
+	if keepsRules(f) && (len(rules) > 0 || s.MountTrigger != "" || s.CardFormat != "" || (s.PageMode != "" && s.PageMode != "classic")) {
+		kept = append(kept, card.RulesFile)
+	}
+	if f.CardCSS == nil && !f.State.CardCSSSent && s.CardCSS != nil && *s.CardCSS != "" {
+		kept = append(kept, card.CardCSSFile)
+	}
+	if f.OpeningPage == nil && !f.State.OpeningPageSent && (s.OpeningPage != "" || s.OpeningPageBytes > 0) {
+		kept = append(kept, card.OpeningFile)
+	}
+	return kept
+}
+
+// noteAuthorAsset records what the card holds after a successful save of body (and of large).
+func noteAuthorAsset(f *card.Folder, aa, body map[string]any, large *string) {
+	f.RecordAuthorFiles()
 	if large != nil {
 		f.State.LocalHashes[openingPageHashKey] = card.Digest(*large)
 	} else {

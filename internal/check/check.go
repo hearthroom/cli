@@ -196,6 +196,7 @@ func Card(dir string) (*Result, error) {
 		r.errorf(card.CardCSSFile, "CSS is %d bytes, over %d (UTF-8 bytes)", len(css), contract.Provider.ReplaceMaxBytes)
 	}
 	checkOpeningPage(dir, read, r)
+	checkClearedFiles(dir, r)
 	scanHTML(playerText, card.WelcomeFile, r, false)
 	checkRating(read(card.RatingFile), r)
 	res.Findings = r.findings
@@ -561,6 +562,21 @@ func checkVariables(dir string, r *report) {
 	}
 	if v != nil && v.Empty {
 		r.infof(card.VariablesFile, "the file is empty: pushing removes the card's variables")
+	}
+}
+
+// checkClearedFiles says what the next push clears on the linked card.
+func checkClearedFiles(dir string, r *report) {
+	f, err := card.Load(dir)
+	if err != nil {
+		return
+	}
+	for _, x := range f.ClearedAuthorFiles() {
+		if x.Removed {
+			r.infof(x.File, "the file was removed after this folder pushed or pulled it: pushing clears its content on the site. Restore the file to keep it")
+		} else {
+			r.infof(x.File, "the file is empty: pushing clears its content on the site")
+		}
 	}
 }
 

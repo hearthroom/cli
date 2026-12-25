@@ -31,6 +31,9 @@ func AgentsGuide(name string) string {
 		"or read skills/using-hearthroom/SKILL.md from that repository). They cover premise,\n" +
 		"character, Lorebook, openings, voice, state, presentation, diagnosis and iteration;\n" +
 		"every platform fact they rely on is in references/platform-facts.md there.\n\n" +
+		"Before writing rules, CSS or scripts, read the Stage API: `hearthroom docs stage` lists the topics,\n" +
+		"`hearthroom docs stage <topic>` or `hearthroom docs stage sdk.save.set` prints one. It has every\n" +
+		"function, event, error and limit of the chat page; what it does not list does not exist.\n\n" +
 		"## Media\n\n" +
 		"`" + AssetsDir + "/` is uploaded into one media-library folder, `media.folder` in `" + ManifestFile + "`\n" +
 		"(the card name by default), and `" + AssetsDir + "/<path>` is served at `<libraryPrefix>/<folder>/<path>`.\n" +

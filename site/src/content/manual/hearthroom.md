@@ -14,6 +14,8 @@ back, or import cards from SillyTavern and MMD. Every command accepts --json.
 
 Agents: start at https://sukisuki.ai/llms.txt for the card model, what needs
 sign-in or spends credits, and the Markdown sources of the guide and API reference.
+For a card with rules, styles or scripts, read `hearthroom docs stage`: every function,
+event, error and limit of the chat page, offline.
 To write a good card, not just move one, install the card-writing skills:
 https://github.com/hearthroom/skills (card init and card import also leave an
 AGENTS.md in the folder that says so).
@@ -25,6 +27,7 @@ AGENTS.md in the folder that says so).
 - [`hearthroom card`](/manual/card/) — Work with card folders: init, check, push, validate, render, preview, pull, import, list, rate, submit, withdraw
 - [`hearthroom completion`](/manual/completion/) — Shell completion: install, uninstall, or print the script
 - [`hearthroom component`](/manual/component/) — Manage Hearthroom components and sources
+- [`hearthroom docs`](/manual/docs/) — Read the reference documentation offline
 - [`hearthroom game`](/manual/game/) — Create, check, test and preview Hearthroom game cards
 - [`hearthroom lorebook`](/manual/lorebook/) — Build or check lorebook.json, or read and edit individual Lorebook entries
 - [`hearthroom media`](/manual/media/) — Manage your media library, upload card images and generate images

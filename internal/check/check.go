@@ -71,7 +71,6 @@ var (
 	slashForm   = regexp.MustCompile(`(?s)^/(.+)/([a-zA-Z]*)$`)
 	sdkCap      = regexp.MustCompile(`\bsdk\.([a-zA-Z]+)(?:\.([a-zA-Z]+))?(?:\.([a-zA-Z]+))?`)
 	sdkOn       = regexp.MustCompile("\\bsdk\\.on\\(\\s*['\"`]([^'\"`]+)['\"`]")
-	sdkRoom     = regexp.MustCompile(`\bsdk\.room\b`)
 	sdkOffOnce  = regexp.MustCompile(`\bsdk\.(off|once)\b`)
 	saveSet     = regexp.MustCompile("\\bsave\\.set\\(\\s*['\"`]([^'\"`]*)['\"`]")
 	awaitSend   = regexp.MustCompile(`(?s)\bawait\b.{0,200}\bsdk\.message\.send\(`)
@@ -449,12 +448,49 @@ func compileJS(source, flags string) (*regexp.Regexp, error) {
 	return regexp.Compile(prefix + src)
 }
 
+// closedGroup reports whether sdk.<key> is a group in which no function is open.
+func closedGroup(key string) bool {
+	closed := false
+	for _, c := range contract.SDK.Capabilities {
+		if strings.HasPrefix(c, key+".") {
+			if !contains(contract.Unreleased, "method:"+c) {
+				return false
+			}
+			closed = true
+		}
+	}
+	return closed
+}
+
+// notOpenYet is the warning for a function or event that players cannot use yet,
+// or "". Everything in a closed group gives the same text, so it is said once.
+func notOpenYet(item, group, code string) string {
+	switch {
+	case closedGroup(group) && group == "room":
+		return "this card uses multiplayer rooms (sdk.room), which are not open yet"
+	case closedGroup(group):
+		return fmt.Sprintf("sdk.%s is not open yet; the card has to work without it", group)
+	case contains(contract.Unreleased, item):
+		return code + " is not open yet; the card has to work without it"
+	}
+	return ""
+}
+
 func scanScript(code, where string, module bool, r *report) {
 	text, executable := scriptViews(code)
 	code = executable
 	caps := contract.SDK.Capabilities
+	early := map[string]bool{}
+	warnEarly := func(text string) {
+		if text != "" && !early[text] {
+			early[text] = true
+			r.warnf(where, "%s", text)
+		}
+	}
 	for _, m := range sdkCap.FindAllStringSubmatch(code, -1) {
 		key, method := m[1], m[2]
+		name := strings.TrimRight(strings.Join(m[1:], "."), ".")
+		warnEarly(notOpenYet("method:"+name, key, "sdk."+name))
 		if key == "on" || key == "version" {
 			continue
 		}
@@ -474,12 +510,11 @@ func scanScript(code, where string, module bool, r *report) {
 		}
 	}
 	for _, m := range literalMatches(sdkOn, text, code) {
+		group, _, _ := strings.Cut(m[1], ":")
+		warnEarly(notOpenYet("event:"+m[1], group, fmt.Sprintf("sdk.on(%q)", m[1])))
 		if !contains(contract.Events.Names, m[1]) {
 			r.errorf(where, "sdk.on(%q) is not an event; it never fires (events: %s)", m[1], strings.Join(contract.Events.Names, ", "))
 		}
-	}
-	if sdkRoom.MatchString(code) {
-		r.warnf(where, "this card uses multiplayer rooms (sdk.room), which are not open yet")
 	}
 	if sdkOffOnce.MatchString(code) {
 		r.errorf(where, "sdk.off / sdk.once do not exist; keep your own registry")

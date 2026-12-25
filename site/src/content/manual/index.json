@@ -394,6 +394,21 @@
     "parent": "component"
   },
   {
+    "slug": "docs",
+    "command": "hearthroom docs",
+    "short": "Read the reference documentation offline",
+    "parent": "hearthroom",
+    "children": [
+      "docs/stage"
+    ]
+  },
+  {
+    "slug": "docs/stage",
+    "command": "hearthroom docs stage",
+    "short": "Read the Stage API: what a card's rules, styles and scripts can use on the chat page",
+    "parent": "docs"
+  },
+  {
     "slug": "game",
     "command": "hearthroom game",
     "short": "Create, check, test and preview Hearthroom game cards",
@@ -439,6 +454,7 @@
       "card",
       "completion",
       "component",
+      "docs",
       "game",
       "lorebook",
       "media",

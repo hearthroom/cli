@@ -121,7 +121,7 @@ The preview does not load a DLC's own scripts, so check the real content in a tr
 
 ### Trying saves that carry a version
 
-`sdk.save.version(key)` and the `ifVersion` option of `save.set()` and `save.remove()` work as on the platform: a write whose version is no longer the current one is refused with `OUTDATED` and changes nothing. A write without `ifVersion` always goes through, so the next one with it is refused once. `?saveGuard=off` behaves like a host without this feature, where they answer `NOT_SUPPORTED`.
+These are not open on the platform yet, so a card has to work without them. In the preview, `sdk.save.version(key)` and the `ifVersion` option of `save.set()` and `save.remove()` can be tried: a write whose version is no longer the current one is refused with `OUTDATED` and changes nothing. A write without `ifVersion` always goes through, so the next one with it is refused once. `?saveGuard=off` behaves like a host without this feature, where they answer `NOT_SUPPORTED`.
 
 ## Godot 4 Web exports
 

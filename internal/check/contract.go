@@ -4,9 +4,9 @@
 // validate and render cannot see (a pattern that matches the empty string, an
 // attribute the sanitizer strips, a save key that is not a key).
 //
-// Every fact used here comes from sandbox-contract.json, which the chat page's
-// repository generates from its source and hearthroom/skills vendors; keep the
-// embedded copy in step with scripts/sandbox-contract.json there.
+// Every fact used here comes from sandbox-contract.json, an unchanged copy of
+// https://sukisuki.ai/contracts/sandbox-contract.json. Never add to it by hand:
+// what a function does is in the Stage API (internal/stagedocs).
 package check
 
 import (
@@ -20,7 +20,9 @@ var contractJSON []byte
 // Contract is the subset of the generated sandbox contract these checks read.
 type Contract struct {
 	SupportedProtocols []int `json:"supportedProtocols"`
-	SDK                struct {
+	// Unreleased lists names cards cannot rely on yet, as "method:<name>", "event:<name>" or "error:<code>".
+	Unreleased []string `json:"unreleased"`
+	SDK        struct {
 		Keys         []string `json:"keys"`
 		Capabilities []string `json:"capabilities"`
 		NotProvided  []string `json:"notProvided"`

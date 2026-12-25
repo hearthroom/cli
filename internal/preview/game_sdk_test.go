@@ -17,7 +17,7 @@ import (
 	"github.com/hearthroom/cli/internal/check"
 )
 
-// The synthetic SDK offers every capability the sandbox contract declares, so a
+// The synthetic SDK offers every open capability the sandbox contract declares, so a
 // card that calls one does not crash in preview only.
 func TestGameSDKOffersContractCapabilities(t *testing.T) {
 	chrome, err := FindChrome()
@@ -35,8 +35,10 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
 		Saved         int      `json:"saved"`
 		Rooms         []string `json:"rooms"`
 	}
-	names, _ := json.Marshal(slices.DeleteFunc(slices.Clone(check.ContractFacts().SDK.Capabilities), func(name string) bool {
-		return name == "version" // a value, not a call
+	contract := check.ContractFacts()
+	names, _ := json.Marshal(slices.DeleteFunc(slices.Clone(contract.SDK.Capabilities), func(name string) bool {
+		// version is a value, not a call; a name that is not open yet may be missing
+		return name == "version" || slices.Contains(contract.Unreleased, "method:"+name)
 	}))
 	script := `(async () => {
   const sdk = window.sdk;

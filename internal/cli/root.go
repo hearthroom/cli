@@ -122,6 +122,8 @@ back, or import cards from SillyTavern and MMD. Every command accepts --json.
 
 Agents: start at https://sukisuki.ai/llms.txt for the card model, what needs
 sign-in or spends credits, and the Markdown sources of the guide and API reference.
+For a card with rules, styles or scripts, read ` + "`hearthroom docs stage`" + `: every function,
+event, error and limit of the chat page, offline.
 To write a good card, not just move one, install the card-writing skills:
 https://github.com/hearthroom/skills (card init and card import also leave an
 AGENTS.md in the folder that says so).`,
@@ -189,7 +191,8 @@ func (a *App) init(cmd *cobra.Command) error {
 		return fmt.Errorf("--api must be an http(s) URL, got %q", a.API)
 	}
 	presetCheck := cmd.Name() == "check" && cmd.Parent() != nil && cmd.Parent().Name() == "preset"
-	if cmd.Name() != "upgrade" && cmd.Name() != "version" && !presetCheck {
+	offlineDocs := cmd.Parent() != nil && cmd.Parent().Name() == "docs"
+	if cmd.Name() != "upgrade" && cmd.Name() != "version" && !presetCheck && !offlineDocs {
 		a.startUpdateCheck(cmd.Context())
 	}
 	return nil

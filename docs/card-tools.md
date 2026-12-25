@@ -19,29 +19,7 @@ Declare tools in `card.json` when your card needs a validated decision object to
 
 Add the declaration to your existing manifest. Omission preserves the server declaration; `"tools": []` clears it. Push, pull and local validation preserve the field for owned and trial configurations. The server stores it in the private agent configuration and returns it only to authorized author reads, never public details or presentation assets.
 
-Use a released SDK with the feature available, and detect it before passing options. An old JavaScript SDK may ignore extra arguments.
-
-```js
-if (!sdk.message.capabilities?.().tools) throw new Error('Card tools unavailable');
-const capabilities = sdk.model.get().capabilities;
-const canForceTool = capabilities?.tools === 'supported' && capabilities?.forcedTools === 'supported';
-sdk.on('message:done', message => {
-  if (message.toolCall?.valid) drawDecision(message.toolCall.args);
-  else if (message.toolCall) handleInvalidArguments(message.toolCall.args);
-  else if (message.reason) handleTextFallback(message.content, message.reasonCode ?? message.reason);
-});
-await sdk.message.send('Choose a move.', canForceTool ? {tool: 'report_turn'} : undefined);
-```
-
-- `sdk.message.send` resolves when the server accepts the turn, not when the model finishes. Wait for `message:done`.
-- If the server refuses the send before the turn starts, the Promise rejects with an error code (for example `INSUFFICIENT`). Nothing was sent or charged; handle the error instead of waiting for `message:done`.
-- `message:done` and `sdk.history.list({content:true})` carry `toolCall:{name,args,valid,error?}`. Valid `args` is an object; invalid `args` is the model's raw string plus a fixed `error` code.
-- When the model lane is temporarily unavailable after acceptance, the main turn’s `message:done` includes `reasonCode: "service_unavailable"` alongside `toolCall: null` and `reason: "interrupted"`. An ordinary interruption has `reason: "interrupted"` and no `reasonCode`. Check `reasonCode` first when you need to distinguish them. The event can have empty `content`. If the tool was unsupported and the text fallback also encounters this outage, the event keeps `reason: "unsupported"` alongside the same `reasonCode`.
-- When generation reaches its output limit, `message:done` and `sdk.history.list({content:true})` carry `reasonCode: "output_limit"` with `toolCall: null`. For a forced tool reply, `reason` remains `"interrupted"`. Show any partial prose from `message.content` or the history row's `content`. Apply game actions only after receiving a valid tool call.
-- Treat `args` as untrusted: escape it before showing it, and never run it as code.
-- The server does not run the call, send a tool result back, loop or retry.
-- Prose, if the model writes any, follows the player's streaming setting; `args` arrive only when the turn finishes. A turn with only a tool call is still one AI message.
-- Editing the message text clears its `toolCall`. Regenerating replaces it, or keeps the previous reply if regeneration fails. Forks keep it; rollback, deletion and reset follow the message. History requests with `content:false` omit `args`.
+Asking for a tool, reading `toolCall` and handling a reply without one is described in the Stage API: [Card tools](https://sukisuki.ai/en/developers/stage/tools), or `hearthroom docs stage tools`.
 
 A turn selects one declared name. It cannot submit a schema override. Effective Agent or world mode with a tool is rejected before spending. Unknown names are rejected before spending. If this lane has not been verified to support forced tool calls, the turn runs as ordinary text on the same model and returns `toolCall:null` with `reason:"unsupported"`. Other null reasons: `"missing"` (no call), `"multiple_calls"`, `"interrupted"` (Stop or truncation; a partial call is never published as complete). The server never switches model or supplier silently.
 
@@ -68,7 +46,5 @@ The server is authoritative; the CLI uses the same validator. The accepted subse
 Game-specific legality, authorization, costs and turn settlement remain the card's responsibility. Static schemas may express an operation enum; per-turn subsets and dynamically replaced schemas are not supported.
 
 `hearthroom models` and `/open/v1/models` list each lane's capabilities: `tools`, `forcedTools`, `jsonSchema` and `imageInput`, each `supported`, `unsupported` or `unknown`. `unknown` means not verified yet; it does not mean supported. `jsonSchema` means the model's native strict response format, separate from tool-argument schemas. Capabilities are verified per lane and per thinking setting, and a verification stops applying when the lane changes. Whether a model can run in Agent mode is a separate setting.
-
-Before sending, read `sdk.model.get().capabilities` for the player's current lane and thinking setting. Read it again when `model:change` fires; capability updates also trigger that event. Missing evidence and older hosts give `unknown` (an older SDK may omit the object). Only select a tool when both `tools` and `forcedTools` are `supported`. For `unknown` or `unsupported`, offer the card's ordinary text path without trying another paid model call. This choice does not make a text turn free; normal usage charges still apply.
 
 MCP is not applicable to this server, which has no MCP transport. External AI clients use this CLI and the public skills.

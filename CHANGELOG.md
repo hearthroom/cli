@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.49
+
+- `hearthroom docs stage` prints the Stage API offline: every function, event, error and limit a card can use on the chat page. Give it a topic (`saves`), a function (`sdk.save.set`) or an event (`message:done`); `--all` prints everything, and `--json` works too.
+- `card check` warns when a script uses a function that is not open to cards yet.
+- `card init` and `card import` mention the Stage API in the `AGENTS.md` they write.
+
 ## 0.13.48
 
 - `card push`, its `--dry-run` and `card check` say that the display rules are cleared when `rules.json` has an empty `rules` list and still holds page settings. They were cleared without a message.

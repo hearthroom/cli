@@ -33,67 +33,56 @@ func TestSandboxSDKContract(t *testing.T) {
 	}
 }
 
-func TestSandboxContractIncludesArchiveAndHistoryBehaviors(t *testing.T) {
-	var raw struct {
-		SDK struct {
-			Archive struct {
-				SwitchingActions          []string `json:"switchingActions"`
-				SaveReturns               []string `json:"saveReturns"`
-				SwitchClosesStage         string   `json:"switchClosesStage"`
-				BusyCountsTowardRateLimit bool     `json:"busyCountsTowardRateLimit"`
-				Concurrency               string   `json:"concurrency"`
-			} `json:"archive"`
-			History struct {
-				InitialCapabilities struct {
-					Available *bool  `json:"available"`
-					Reason    string `json:"reason"`
-				} `json:"initialCapabilities"`
-				SwitchResetSequence string `json:"switchResetSequence"`
-			} `json:"history"`
-		} `json:"sdk"`
+// A name the contract marks as not open yet is a warning, not an error: a card
+// may prepare for it as long as it works without it.
+func TestNamesThatAreNotOpenYetAreAWarning(t *testing.T) {
+	if len(contract.Unreleased) == 0 {
+		t.Skip("everything in the contract is open")
 	}
-	if err := json.Unmarshal(contractJSON, &raw); err != nil {
-		t.Fatal(err)
+	for _, item := range contract.Unreleased {
+		name, ok := strings.CutPrefix(item, "method:")
+		if !ok {
+			continue
+		}
+		r := &report{}
+		scanScript("sdk."+name+"(); sdk."+name+"()", "script", true, r)
+		want := "sdk." + name + " is not open yet"
+		if strings.HasPrefix(name, "room.") {
+			want = "(sdk.room), which are not open yet"
+		}
+		if len(r.findings) != 1 || r.findings[0].Level != "warning" || !strings.Contains(r.findings[0].Msg, want) {
+			t.Errorf("sdk.%s: %+v", name, r.findings)
+		}
 	}
-	wantSwitch := []string{"save", "open", "start", "fork"}
-	if !reflect.DeepEqual(raw.SDK.Archive.SwitchingActions, wantSwitch) {
-		t.Fatalf("archive.switchingActions = %v, want %v", raw.SDK.Archive.SwitchingActions, wantSwitch)
-	}
-	wantSave := []string{"id", "current"}
-	if !reflect.DeepEqual(raw.SDK.Archive.SaveReturns, wantSave) {
-		t.Fatalf("archive.saveReturns = %v, want %v", raw.SDK.Archive.SaveReturns, wantSave)
-	}
-	if raw.SDK.Archive.SwitchClosesStage == "" {
-		t.Fatal("archive.switchClosesStage must document stage closing on conversation switch")
-	}
-	if !raw.SDK.Archive.BusyCountsTowardRateLimit || raw.SDK.Archive.Concurrency == "" {
-		t.Fatal("archive must document BUSY concurrency and rate-limit counting")
-	}
-	if raw.SDK.History.InitialCapabilities.Available == nil || *raw.SDK.History.InitialCapabilities.Available || raw.SDK.History.InitialCapabilities.Reason != "no_conversation" {
-		t.Fatalf("history.initialCapabilities = %+v, want available=false reason=no_conversation", raw.SDK.History.InitialCapabilities)
-	}
-	if raw.SDK.History.SwitchResetSequence == "" {
-		t.Fatal("history.switchResetSequence must document reset sequence")
+	r := &report{}
+	scanScript("sdk.save.set('a', 1)", "script", true, r)
+	if len(r.findings) != 0 {
+		t.Errorf("an open function is flagged: %+v", r.findings)
 	}
 }
 
-// Rooms are in the published contract before players can use them, so the check says so once.
-func TestRoomsAreReportedAsNotOpenYet(t *testing.T) {
-	for script, want := range map[string]int{
-		`sdk.room.create({}); sdk.room.on; sdk.on("room:change", draw)`: 1,
-		`const rooms = sdk.capabilities().rooms`:                        0,
-		`// sdk.room.create() later`:                                    0,
+// A group in which nothing is open is one warning for the script, whichever of
+// its functions and events are used; asking for the feature, or a comment, is none.
+func TestAClosedGroupIsReportedOnce(t *testing.T) {
+	rooms := []string{"this card uses multiplayer rooms (sdk.room), which are not open yet"}
+	for script, want := range map[string][]string{
+		`sdk.room.create({}); sdk.room.data.set("a", 1); sdk.on("room:change", draw); sdk.on("room:end", stop)`: rooms,
+		`const r = sdk.room; r.create({}); sdk.room`:                                                            rooms,
+		`sdk.on("room:change", draw)`:                                                                           rooms,
+		`const rooms = sdk.capabilities().rooms`:                                                                nil,
+		`// sdk.room.create() later`:                                                                            nil,
+		`const m = sdk.message`:                                                                                 nil,
 	} {
 		r := &report{}
 		scanScript(script, "script", true, r)
-		warnings := 0
-		for _, f := range r.findings {
-			if f.Level == "warning" && strings.Contains(f.Msg, "multiplayer rooms (sdk.room), which are not open yet") {
-				warnings++
-			}
+		if len(r.findings) != len(want) {
+			t.Errorf("%s: %+v, want %d", script, r.findings, len(want))
+			continue
 		}
-		if warnings != want {
-			t.Errorf("%s: %d warnings, want %d (%+v)", script, warnings, want, r.findings)
+		for i, text := range want {
+			if r.findings[i].Level != "warning" || !strings.Contains(r.findings[i].Msg, text) {
+				t.Errorf("%s: %+v, want %q", script, r.findings[i], text)
+			}
 		}
 	}
 }

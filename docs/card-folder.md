@@ -566,34 +566,11 @@ when it differs from that default.
 
 Keys and option IDs are 1–64 letters, digits, `.`, `_` or `-`, starting with a letter or digit. At most 16 polls and 16 counters; a poll has 2–12 unique options, and `share: true` also allows it on share links. A counter needs `maxStep` (1–1000 per write) and `perMember` (each player's cap per period); `goal` is optional and `period` is `none`, `day` or `week` (UTC+8). `card check` reports a bad declaration. Pushing a file without `sharedState` leaves the server's declaration alone; write `"sharedState": {}` to clear it. Public cards carry it through review with the rest of the card.
 
-### Sharing images and text
+### What scripts, rules and styles can use
 
-Card scripts can offer image and text sharing from a player’s button click. In HTTPS card frames, the host delegates `web-share` and `clipboard-write`: `navigator.share` can receive a prepared image `File` plus text; `navigator.clipboard.write` with `ClipboardItem` can write a PNG, and `navigator.clipboard.writeText` can write a caption. These are browser APIs, not new `sdk` methods or HTTP endpoints.
+Every `sdk` function and event, with its errors, limits and an example, the parts of the page with guaranteed names, and the HTML that survives in a display rule are in the [Stage API](https://sukisuki.ai/en/developers/stage). `hearthroom docs stage` prints the copy for this version of the command line tool. Topics that belong to fields of this file: [display rules](https://sukisuki.ai/en/developers/stage/rules), [card formats](https://sukisuki.ai/en/developers/stage/card-formats), [scripts](https://sukisuki.ai/en/developers/stage/scripts) (also sound, image sharing and the clipboard), [share links](https://sukisuki.ai/en/developers/stage/share), and [votes, counters and rankings](https://sukisuki.ai/en/developers/stage/shared) for `sharedState`.
 
-Prepare the file before the click, then call the action directly in the click handler to retain user activation. Check `navigator.share`, `navigator.canShare({ files: [file] })`, `navigator.clipboard.write` and `ClipboardItem` before offering the corresponding action. Browser, operating system, permissions and receiving app determine support; image and text may not both survive sharing. Catch rejection and cancellation; offer image download and selectable caption text when unavailable or denied, and do not automatically reopen a cancelled share sheet. The host does not delegate `clipboard-read`. Opaque-origin local previews can still reject these APIs; verify the real cross-origin card on the target device.
-
-### Share links that carry a context
-
-Card scripts can create a share link that carries a context code: a friend who opens it gets the same code back, so the card can show “your friend picked this, your turn”. `sdk.share.link(code)` (classic cards: `window.stage.share.link`) returns this card's share link synchronously: the card page `/cards/<number>` with the signed-in player's referral code, plus `?share=<code>` when a code is given. Build the link before the click and pass it to `navigator.share` inside the click handler.
-
-On the friend's side, `sdk.share.context` holds the code; it is `null` when there is none or while the player views a past conversation. A code is 1–64 ASCII letters, digits, `.`, `_` or `-`, starting with a letter or digit; otherwise sandbox cards throw `SHARE_CONTEXT_INVALID` and classic cards get `null`. The platform only delivers the code: it never reaches the model and carries no player data, and anyone can type one, so accept only codes your card defines. Whether the friend already has a save is the card's call (for example `sdk.archive.list()`; a guest has none).
-
-`sdk.share.audience` says who can open the link: `author` (a private card, a new friend cannot), `link` or `public`. With the platform switch off, `sdk.share.enabled` is false, `context` is `null` and `link()` returns the plain card link. `sdk.share.qr(text)` returns `{ size, path }` (an SVG path on a `size` × `size` grid) for your share image. `share:change` fires when the referral code arrives late. Test a context on the draft with `?mode=source&share=<code>`; `card preview` has no share link (`HOST_DENIED`).
-
-### Polls, counters and share responses
-
-The polls and counters declared in `sharedState` are shared by everyone who plays the card. `sdk.shared` (classic cards: `window.stage.shared`) reads and writes them:
-
-- `read(keys)` takes one key or up to 16 and returns `{ [key]: { kind: 'poll', counts, total, mine? } | { kind: 'counter', total, mine?, goal?, reachedAt?, previous? } }`. Undeclared keys are left out. `mine` is the player's own vote or contribution and is missing for guests; `previous` is the previous period's total.
-- `vote(key, option)` returns `{ mine }`. Each player can vote or change their vote at most 10 times a day per poll, the first vote included; voting for the same option again does not count.
-- `add(key, delta)` adds a whole number from 1 to the counter's `maxStep` and returns `{ total, mine, reachedAt }`. Past `perMember`, only the remainder is added; once nothing more fits it answers `LIMIT_REACHED`.
-- `leaderboard(key, { limit })` returns `{ items: [{ rank, name, value }], mine? }`: this period's top contributors (10 by default, at most 50) under their public nickname. Test accounts are never listed. A counter's `total`, `mine` and leaderboard all start again each period.
-
-Anyone can read; writing needs a signed-in player who has played this card (opening a conversation is enough). Nothing is pushed to the card: read again on your own schedule, at most once every 10 seconds. You can try all of this on any card you author, including a new private card and a trial card from `card push`: your numbers are kept apart from the players'.
-
-Share responses build on share links. `sdk.share.tallyLink(code, pollKey)` creates a link with a platform token (`?share=~XXXXXXXX`) for a poll declared with `share: true`. It is asynchronous, so create it before the click; the same code and poll give back the same link, a player can make 20 a day, and a link works for 90 days. A friend who opens it reads the code as `sdk.share.context` and the question as `sdk.share.poll` (`{ key, options }`, otherwise `null`), and answers with `sdk.share.respond(option)`. These answers are kept per link, apart from the poll's own votes. The sharer reads `sdk.share.results()`, a list of `{ context, pollKey, total, counts, updatedAt }` for the links they made: `total` is live, while `counts` appears once 3 friends have answered and updates once a day. The card never learns who shared or who answered. A card may unlock its own content from these numbers; they never grant platform credits.
-
-Both page modes use the same uppercase error codes: `SHARED_DISABLED` (the platform or the author paused it), `NOT_DECLARED`, `OPTION_INVALID`, `NOT_ELIGIBLE` (not played yet, or answering your own link), `UNAUTHORIZED` (signed out), `RATE_LIMITED` (wait and retry), `LIMIT_REACHED` (`err.data.reason` is `goal` or `limit`) and `HOST_DENIED` (an older player page; while viewing a past conversation or a review playtest, only reads work; `tallyLink` on a card that was never submitted or given a visibility, such as a trial card, because nobody else can open it). Author playtests (`?mode=source`) and test accounts write to their own numbers, kept apart from the players'; `hearthroom card state` shows, pauses and resets them.
+`card preview` has no share link (`HOST_DENIED`); test a share code on the draft with `?mode=source&share=<code>`. Author playtests (`?mode=source`), trial cards and test accounts write to their own numbers of `sharedState`, kept apart from the players'. `hearthroom card state` shows, pauses and resets them.
 
 ### Missing files
 
@@ -811,34 +788,7 @@ be shortened by its author. Grouped parts count separately toward the trial limi
 
 ## Author history and offline preview
 
-Cards can probe `sdk.history?.capabilities().available` (sandbox) or
-`stage.history?.capabilities().available` (classic) before reading the complete
-owned conversation through `history.list`. Continue every page at the same
-revision, and treat stale, reset or unavailable results as unknown state rather
-than empty history. `history.onChange` is independent of viewport mount/unmount
-and returns an unsubscribe function. Only successful complete AI messages are
-safe state checkpoints; optional content excludes thinking, streaming bodies
-and moderation-withheld text.
-
-Each history item includes `replyTo`. For an AI message with a verified link,
-it is the opaque `id` of the player message it answers in the same conversation's
-history. Player messages, openings and messages without a verified link return
-`null`. Older messages and historical copies in a fork can also return `null`.
-Treat that as an unknown relationship; do not infer one from adjacent items.
-These opaque IDs differ from the raw message IDs in `/conversation/messages`.
-
-| Operation | Effect on `replyTo` |
-|---|---|
-| Send | The AI item points to the new player item's `id`. |
-| Regenerate or edit and resend | The replacement AI item points to the replacement player item's new `id`. |
-| Manually edit an AI reply | The existing link stays the same. |
-| Backward or delete | Re-read history after invalidation; retained links require the player item to still exist. |
-| Resume paused agent preparation | The new AI item keeps the original player item's `id`. |
-
-In `history.onChange`, `add` and `update` changes carry the currently verifiable
-`replyTo`; `remove` changes carry `null`. Events invalidate cached history, so
-re-read `history.list` at its current revision. An event's link is not a snapshot
-of its older revision, and it can be `null` if either item has since disappeared.
+Cards read the whole conversation with `sdk.history` (classic: `stage.history`): [Conversation history](https://sukisuki.ai/en/developers/stage/history). Each item includes `replyTo`, the `id` of the player message an AI message answers, or `null` when the relationship is not known; do not infer one from adjacent items. These opaque IDs differ from the raw message IDs in `/conversation/messages`.
 
 The local preview injects synthetic messages and has no authenticated Provider
 history. It does not prove complete live membership or cross-device change
@@ -848,14 +798,7 @@ browser against the candidate Provider and stage before publishing.
 
 ## Starting the selected opening
 
-On the live host (classic and sandbox), before a conversation exists, omit the index to preserve the player's selected opening, including an author DLC opening:
-
-```js
-await sdk.archive.start()
-const { openingSource } = await sdk.workshop.list()
-```
-
-`start(0)` explicitly selects the main opening; `start(1)` selects the first alternate. Starting creates a conversation without sending a player message or calling the model. Handle a rejected start before continuing. Classic currently provides `archive.start` only from the archive group; both modes provide `sdk.workshop.list()`. The existing `openingSource` identifies the recorded base index or `{kind: "workshop", workshopId, openingId}`; before a conversation exists it is `null`. The CLI's offline preview does not reproduce the live host's pending DLC selection. Edit author DLC Lorebook packages with the [Workshop JSON workflow](workshop.md#author-dlc-lorebook-packages). The `sdk.workshop.packs` API works in live conversations.
+`sdk.archive.start(0)` starts the main opening. Without a number, the platform takes the opening the player has chosen, also one of an author DLC, before the first conversation, and the main opening afterwards: [Conversation saves](https://sukisuki.ai/en/developers/stage/archives) and [Opening page and opening choices](https://sukisuki.ai/en/developers/stage/opening). The CLI's offline preview does not reproduce the live host's pending DLC selection. Edit author DLC Lorebook packages with the [Workshop JSON workflow](workshop.md#author-dlc-lorebook-packages).
 
 ## Game cards
 

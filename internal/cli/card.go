@@ -304,8 +304,12 @@ func (a *App) printPush(res *sync.PushResult) {
 		a.Out.Line("  Lorebook entries would be deleted: %s", strings.Join(names, ", "))
 	}
 	stored := map[string]string{card.RulesFile: "display rules", card.CardCSSFile: "card styles", card.OpeningFile: "opening page"}
+	keep := "kept"
+	if res.DryRun {
+		keep = "will keep"
+	}
 	for _, name := range res.Kept {
-		a.Out.Line("  kept the site's %s (no %s in this folder)", stored[name], name)
+		a.Out.Line("  %s the site's %s (no %s in this folder)", keep, stored[name], name)
 	}
 	for _, x := range res.Cleared {
 		verb, why := "cleared", "is empty"

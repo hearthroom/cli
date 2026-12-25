@@ -75,6 +75,9 @@ func readStoredAsset(ctx context.Context, c *api.Client, roleID string) (storedA
 	return cur, err
 }
 
+// rulesFields are the parts of the author asset that rules.json holds and every save replaces.
+var rulesFields = []string{"rules", "mountTrigger", "mountLayer", "pageMode", "cardFormat"}
+
 // keepRules puts the stored rules.json settings into body.
 func (s storedAsset) keepRules(body map[string]any) {
 	if s.Version == 0 {
@@ -91,21 +94,48 @@ func (s storedAsset) keepRules(body map[string]any) {
 // keepsRules: the folder has no rules.json and never had one, so the card's own rules stay.
 func keepsRules(f *card.Folder) bool { return f.Rules == nil && !f.State.RulesSent }
 
-// keptFiles names the files this folder never had whose content the card holds and keeps.
-func (s storedAsset) keptFiles(f *card.Folder) []string {
-	var kept []string
-	var rules []json.RawMessage
-	_ = json.Unmarshal(s.Rules, &rules)
-	if keepsRules(f) && (len(rules) > 0 || s.MountTrigger != "" || s.CardFormat != "" || (s.PageMode != "" && s.PageMode != "classic")) {
-		kept = append(kept, card.RulesFile)
+// holds: the card has content that belongs in this file.
+func (s storedAsset) holds(file string) bool {
+	switch file {
+	case card.RulesFile:
+		var rules []json.RawMessage
+		_ = json.Unmarshal(s.Rules, &rules)
+		return len(rules) > 0 || s.MountTrigger != "" || s.CardFormat != "" || (s.PageMode != "" && s.PageMode != "classic")
+	case card.CardCSSFile:
+		return s.CardCSS != nil && *s.CardCSS != ""
 	}
-	if f.CardCSS == nil && !f.State.CardCSSSent && s.CardCSS != nil && *s.CardCSS != "" {
-		kept = append(kept, card.CardCSSFile)
+	return s.OpeningPage != "" || s.OpeningPageBytes > 0
+}
+
+// compare says what a push does to the content the card holds: files the folder never had are
+// kept; removed ones it had, and empty ones, are cleared.
+func (s storedAsset) compare(f *card.Folder) (kept []string, cleared []card.ClearedFile) {
+	for _, x := range f.AuthorFiles() {
+		switch {
+		case x.Has:
+		case x.Gone && !x.Sent:
+			if s.holds(x.Name) {
+				kept = append(kept, x.Name)
+			}
+		case x.Sent || s.holds(x.Name):
+			cleared = append(cleared, card.ClearedFile{File: x.Name, Removed: x.Gone})
+		}
 	}
-	if f.OpeningPage == nil && !f.State.OpeningPageSent && (s.OpeningPage != "" || s.OpeningPageBytes > 0) {
-		kept = append(kept, card.OpeningFile)
+	return kept, cleared
+}
+
+// needsStoredAsset: the push has to know what the card holds, because a save without rules.json
+// would erase its rules, or because an empty file clears content this folder has no record of.
+func needsStoredAsset(f *card.Folder) bool {
+	if keepsRules(f) {
+		return true
 	}
-	return kept
+	for _, x := range f.AuthorFiles() {
+		if !x.Has && !x.Gone && !x.Sent {
+			return true
+		}
+	}
+	return false
 }
 
 // noteAuthorAsset records what the card holds after a successful save of body (and of large).

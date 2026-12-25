@@ -571,22 +571,24 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			present = append(present, s)
 		}
 	}
-	if keepsRules(f) && target != "" && !opts.DryRun {
+	if target != "" {
+		res.Cleared = f.ClearedAuthorFiles()
+	}
+	if target != "" && needsStoredAsset(f) {
 		cur, err := readStoredAsset(ctx, c, target)
 		if err != nil && !api.IsStatus(err, 404) { // 404: the trial card expired and is created again
 			return nil, fmt.Errorf("read the card's display rules before push: %w", err)
 		}
 		if err == nil && cur.Version != 0 {
-			if wireAsset == nil {
-				wireAsset = map[string]any{}
-				body[card.SectionAuthorAsset] = wireAsset
+			if keepsRules(f) {
+				if wireAsset == nil {
+					wireAsset = map[string]any{}
+					body[card.SectionAuthorAsset] = wireAsset
+				}
+				cur.keepRules(wireAsset)
 			}
-			cur.keepRules(wireAsset)
-			res.Kept = cur.keptFiles(f)
+			res.Kept, res.Cleared = cur.compare(f)
 		}
-	}
-	if target != "" {
-		res.Cleared = f.ClearedAuthorFiles()
 	}
 	previousRole := f.State.RoleID
 	res.Changed = []string{}
@@ -645,6 +647,7 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		}
 		if err != nil {
 			delete(f.State.LocalHashes, card.SectionAuthorAsset)
+			f.RecordAuthorFiles() // the document above saved these
 			_ = f.SaveState()
 			return nil, err
 		}
@@ -734,8 +737,19 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	}
 	coverChanged := coverFlag != "" && (newTarget || opts.Force || f.State.LocalHashes[coverFlagHashKey] != coverFlag)
 	if opts.DryRun {
-		if !newTarget {
-			res.Cleared = f.ClearedAuthorFiles()
+		look := *f
+		if newTarget {
+			look.State.ForgetAuthorFiles()
+		}
+		res.Cleared = look.ClearedAuthorFiles()
+		existing := roleID != "" && (!opts.Create || f.State.OwnedPushPending)
+		sends := newTarget || opts.Force || len(res.Cleared) > 0 || f.State.LocalHashes[card.SectionAuthorAsset] != digests[card.SectionAuthorAsset]
+		if p.AuthorAsset != nil && existing && sends && needsStoredAsset(&look) {
+			cur, err := readStoredAsset(ctx, c, roleID)
+			if err != nil {
+				return nil, fmt.Errorf("read the card's display rules before push: %w", err)
+			}
+			res.Kept, res.Cleared = cur.compare(&look)
 		}
 		if coverChanged {
 			res.Changed = append(res.Changed, coverFlagHashKey)
@@ -789,8 +803,7 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				f.Lorebook.Entries[i].ID = ""
 			}
 		}
-		f.State.AuthorAssetVersion = 0
-		f.State.OpeningPageSent, f.State.RulesSent, f.State.CardCSSSent = false, false, false
+		f.State.ForgetAuthorFiles()
 		if err := f.SaveState(); err != nil {
 			return nil, err
 		}
@@ -803,8 +816,7 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		f.State.LocalHashes = map[string]string{}
 		f.State.ResetLorebook()
 		f.State.IgnoreLocalLorebook = true
-		f.State.AuthorAssetVersion = 0
-		f.State.OpeningPageSent, f.State.RulesSent, f.State.CardCSSSent = false, false, false
+		f.State.ForgetAuthorFiles()
 		f.State.PrivatePending = false
 		if f.Lorebook != nil {
 			f.Lorebook.ID = ""
@@ -843,12 +855,18 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			use := func(cur storedAsset) {
 				body["version"] = cur.Version
 				if keepsRules(f) {
+					for _, k := range rulesFields { // drop what an earlier read put there
+						delete(body, k)
+						if v, ok := wire[k]; ok {
+							body[k] = v
+						}
+					}
 					cur.keepRules(body)
-					res.Kept = cur.keptFiles(f)
 				}
+				res.Kept, cleared = cur.compare(f)
 			}
 			body["version"] = f.State.AuthorAssetVersion
-			if keepsRules(f) && !res.Created {
+			if needsStoredAsset(f) && !res.Created {
 				cur, err := readStoredAsset(ctx, c, roleID)
 				if err != nil {
 					return nil, fmt.Errorf("read the card's display rules before push: %w", err)
@@ -877,6 +895,7 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			// A large page follows with the raw upload, under the version this save produced. Until it
 			// is confirmed the section stays unsynced, so a rerun sends both again.
 			if largePageChanged(f, largePage, opts.Force) {
+				f.RecordAuthorFiles()
 				if err := f.SaveState(); err != nil {
 					return nil, err
 				}

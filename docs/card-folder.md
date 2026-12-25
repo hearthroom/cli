@@ -606,8 +606,9 @@ them is enough. All three follow the same rule, on owned and trial cards:
 | The file was removed after this folder pushed or pulled it | Clears it on the site |
 | The file is empty (or `{"rules": []}` in `rules.json`) | Clears it on the site |
 
-The push says what it kept and what it cleared. `card check` and
-`card push --dry-run` list what would be cleared; restore the file to keep it.
+The push says what it kept and what it cleared, and `card push --dry-run` lists
+what would be cleared; restore the file to keep it. `card check` does not read the
+site, so it lists only files this folder pushed or pulled before.
 Clearing `rules.json` also resets `mountTrigger`, `mountLayer`, `pageMode` and
 `cardFormat`. To clear only the rules, keep the file and the settings you need,
 such as `{"rules": [], "pageMode": "sandbox"}`.

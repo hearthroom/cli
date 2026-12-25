@@ -25,6 +25,8 @@ type partialProvider struct {
 	refused  int              // version conflicts answered
 	readFail bool             // reading the stored settings fails
 	bump     bool             // another editor saves right after the next read
+	wiped    bool             // another editor deletes all of it right after the next read
+	pageFail bool             // the raw upload of a large page fails
 }
 
 func (p *partialProvider) save(in map[string]any) {
@@ -66,6 +68,9 @@ func (p *partialProvider) serve(t *testing.T) *httptest.Server {
 				out[k] = v
 			}
 			_ = json.NewEncoder(w).Encode(out)
+			if p.wiped {
+				p.wiped, p.asset, p.version = false, nil, 0
+			}
 			if p.bump {
 				p.bump = false
 				p.asset["pageMode"] = "immersive"
@@ -80,6 +85,12 @@ func (p *partialProvider) serve(t *testing.T) *httptest.Server {
 			}
 			p.save(in)
 			_ = json.NewEncoder(w).Encode(map[string]any{"version": p.version})
+		case r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/opening-page") && p.pageFail:
+			w.WriteHeader(http.StatusBadRequest)
+		case r.URL.Path == "/open/v1/me":
+			_, _ = w.Write([]byte(`{"accountNumId":7}`))
+		case r.URL.Path == "/open/v1/role/provision" || strings.HasSuffix(r.URL.Path, "/ensure"):
+			_, _ = w.Write([]byte(`{"roleId":"new"}`))
 		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/open/v1/trial-cards/"):
 			if aa, ok := in["authorAsset"].(map[string]any); ok {
 				p.save(aa)
@@ -403,5 +414,113 @@ func TestPulledRulesRemovedFromTheFolderAreCleared(t *testing.T) {
 	}
 	if rules, _ := p.asset["rules"].([]any); len(rules) != 0 || p.asset["cardCss"] != "p{color:red}" || strings.TrimSpace(p.asset["openingPage"].(string)) != "<p>stored</p>" {
 		t.Fatalf("stored %v", p.asset)
+	}
+}
+
+// A card created for local pictures starts without the previous card's record of author files.
+func TestCardCreatedForPicturesForgetsAuthorFiles(t *testing.T) {
+	for _, target := range []string{"owned", "trial"} {
+		t.Run(target, func(t *testing.T) {
+			f := onlyFiles(t, nil)
+			if err := os.MkdirAll(filepath.Join(f.Dir, card.AssetsDir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			f.Manifest.Media.Portrait = "assets/a.png"
+			f.State = card.State{Target: "owned", RoleID: "old", AuthorAssetVersion: 4, RulesSent: true, CardCSSSent: true, OpeningPageSent: true}
+			owned := target == "owned"
+			id, err := ensureCardImageTarget(context.Background(), pushClient((&partialProvider{}).serve(t)), f, "", owned, PushOptions{Create: owned}, &PushResult{})
+			if err != nil || id != "new" {
+				t.Fatal(id, err)
+			}
+			if got := f.ClearedAuthorFiles(); len(got) != 0 || f.State.AuthorAssetVersion != 0 {
+				t.Errorf("new card: would clear %v, version %d", got, f.State.AuthorAssetVersion)
+			}
+		})
+	}
+}
+
+// Everything was deleted on the site after the first read: the retry must not bring it back.
+func TestDeletedSettingsAreNotRestored(t *testing.T) {
+	p := storedAuthorAsset()
+	p.wiped = true
+	f := onlyFiles(t, map[string]string{card.CardCSSFile: "p{}"})
+	f.State = card.State{Target: "owned", RoleID: "r1", AuthorAssetVersion: 5}
+	res, err := Push(context.Background(), pushClient(p.serve(t)), f, PushOptions{SkipMedia: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rules, _ := p.asset["rules"].([]any); p.refused != 1 || len(rules) != 0 || p.asset["mountTrigger"] != "" || p.asset["cardCss"] != "p{}" || len(res.Kept) != 0 {
+		t.Fatalf("conflicts %d, kept %v, stored %v", p.refused, res.Kept, p.asset)
+	}
+}
+
+// The document was saved and only the large page failed: the record says so.
+func TestLargePageFailureKeepsTheRecordOfSavedFiles(t *testing.T) {
+	for target, state := range map[string]card.State{
+		"owned": {Target: "owned", RoleID: "r1", CardCSSSent: true},
+		"trial": {Target: "trial", RoleID: "r1", TrialKey: "k", CardCSSSent: true},
+	} {
+		t.Run(target, func(t *testing.T) {
+			p := &partialProvider{pageFail: true}
+			f := onlyFiles(t, map[string]string{card.RulesFile: singleFiles[2].text, card.OpeningFile: "<p>" + strings.Repeat("x", openingPageInlineMax) + "</p>"})
+			f.State = state
+			if _, err := Push(context.Background(), pushClient(p.serve(t)), f, PushOptions{SkipMedia: true}); err == nil || !strings.Contains(err.Error(), "upload opening.html") {
+				t.Fatalf("the page upload did not fail: %v", err)
+			}
+			if f = reload(t, f); !f.State.RulesSent || f.State.CardCSSSent || f.State.OpeningPageSent {
+				t.Fatalf("state %+v", f.State)
+			}
+		})
+	}
+}
+
+// An empty file clears content this folder never pushed or pulled. Only the site knows there is
+// any, so the push and its dry run look and say so; with nothing there, nothing is reported.
+func TestEmptyFileWithoutARecordIsReported(t *testing.T) {
+	files := map[string]string{card.RulesFile: `{"rules":[]}`, card.CardCSSFile: "", card.OpeningFile: ""}
+	all := []card.ClearedFile{{File: card.RulesFile}, {File: card.CardCSSFile}, {File: card.OpeningFile}}
+	for target, state := range map[string]card.State{
+		"owned": {Target: "owned", RoleID: "r1", AuthorAssetVersion: 5},
+		"trial": {Target: "trial", RoleID: "r1", TrialKey: "k"},
+	} {
+		t.Run(target, func(t *testing.T) {
+			p := storedAuthorAsset()
+			c := pushClient(p.serve(t))
+			f := onlyFiles(t, files)
+			f.State = state
+			for _, step := range []struct {
+				opts PushOptions
+				want []card.ClearedFile
+			}{
+				{PushOptions{SkipMedia: true, DryRun: true}, all},
+				{PushOptions{SkipMedia: true}, all},
+				{PushOptions{SkipMedia: true, Force: true}, nil},
+			} {
+				res, err := Push(context.Background(), c, f, step.opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(res.Cleared, step.want) || len(res.Kept) != 0 {
+					t.Fatalf("%+v: cleared %v, kept %v", step.opts, res.Cleared, res.Kept)
+				}
+			}
+			if rules, _ := p.asset["rules"].([]any); len(rules) != 0 || p.asset["cardCss"] != "" || p.asset["openingPage"] != "" {
+				t.Fatalf("stored %v", p.asset)
+			}
+		})
+	}
+}
+
+// Relinking to another card reads that card; the record of the first one says nothing about it.
+func TestDryRunOnAnotherCardUsesThatCard(t *testing.T) {
+	p := storedAuthorAsset()
+	f := onlyFiles(t, map[string]string{card.OpeningFile: "<p>new page</p>"})
+	f.State = card.State{Target: "owned", RoleID: "other", RulesSent: true, CardCSSSent: true}
+	res, err := Push(context.Background(), pushClient(p.serve(t)), f, PushOptions{SkipMedia: true, To: "r1", Force: true, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Cleared) != 0 || !reflect.DeepEqual(res.Kept, []string{card.RulesFile, card.CardCSSFile}) || !f.State.RulesSent {
+		t.Fatalf("cleared %v, kept %v", res.Cleared, res.Kept)
 	}
 }

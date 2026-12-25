@@ -232,21 +232,31 @@ func (r *Rules) holdContent() bool {
 
 func (f *Folder) hasCardCSS() bool { return f.CardCSS != nil && *f.CardCSS != "" }
 
-// ClearedAuthorFiles lists the files this folder pushed or pulled with content and that are now
-// removed or empty. The author did that on purpose, so push clears them; a file the folder never
-// had is not listed and the card keeps its own.
-func (f *Folder) ClearedAuthorFiles() []ClearedFile {
-	var out []ClearedFile
-	for _, x := range []struct {
-		file            string
-		sent, has, gone bool
-	}{
+// AuthorFile is one of the three files saved together as the author asset.
+type AuthorFile struct {
+	Name string
+	// Sent: this folder pushed or pulled it with content. Has: it has content now. Gone: there is
+	// no such file.
+	Sent, Has, Gone bool
+}
+
+func (f *Folder) AuthorFiles() []AuthorFile {
+	return []AuthorFile{
 		{RulesFile, f.State.RulesSent, f.Rules.holdContent(), f.Rules == nil},
 		{CardCSSFile, f.State.CardCSSSent, f.hasCardCSS(), f.CardCSS == nil},
 		{OpeningFile, f.State.OpeningPageSent, f.HasOpeningPage(), f.OpeningPage == nil},
-	} {
-		if x.sent && !x.has {
-			out = append(out, ClearedFile{File: x.file, Removed: x.gone})
+	}
+}
+
+// ClearedAuthorFiles lists the files this folder pushed or pulled with content and that are now
+// removed or empty. The author did that on purpose, so push clears them; a file the folder never
+// had is not listed and the card keeps its own. An empty file without a record clears too, but
+// only the card knows whether it holds anything: push finds that out.
+func (f *Folder) ClearedAuthorFiles() []ClearedFile {
+	var out []ClearedFile
+	for _, x := range f.AuthorFiles() {
+		if x.Sent && !x.Has {
+			out = append(out, ClearedFile{File: x.Name, Removed: x.Gone})
 		}
 	}
 	return out
@@ -255,6 +265,13 @@ func (f *Folder) ClearedAuthorFiles() []ClearedFile {
 // RecordAuthorFiles notes that the card holds this folder's rules.json and card.css.
 func (f *Folder) RecordAuthorFiles() {
 	f.State.RulesSent, f.State.CardCSSSent = f.Rules.holdContent(), f.hasCardCSS()
+}
+
+// ForgetAuthorFiles drops what the state says about another card's author asset. Every change of
+// target needs it: a record from the previous card would clear files on the new one.
+func (s *State) ForgetAuthorFiles() {
+	s.AuthorAssetVersion = 0
+	s.RulesSent, s.CardCSSSent, s.OpeningPageSent = false, false, false
 }
 
 // State is .hearthroom/state.json: what the folder is synced to.

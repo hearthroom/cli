@@ -3,8 +3,9 @@
 ## 0.13.45
 
 - `card push` no longer clears the card's display rules, page mode and card format when the folder never had a `rules.json`. A folder with only `card.css` used to replace them with empty ones. They are now read from the site and kept, and the push stops if they cannot be read.
-- `rules.json`, `card.css` and `opening.html` follow one rule on owned and trial cards. A file the folder never had is kept on the site. A file that is empty, or was removed after this folder pushed or pulled it, is cleared. The push says which happened, and `card check` and `card push --dry-run` list what would be cleared. Removals made before this version are not recorded, so those rules and styles are kept.
+- `rules.json`, `card.css` and `opening.html` follow one rule on owned and trial cards. A file the folder never had is kept on the site. A file that is empty, or was removed after this folder pushed or pulled it, is cleared. The push says which happened, and `card push --dry-run` lists what would be cleared. `card check` lists the files it can tell from the folder alone. Removals made before this version are not recorded, so those rules and styles are kept.
 - A folder with only `opening.html` sends its opening page. The images were uploaded, but the page was left out without a message.
+- `card push --create` with local pictures no longer carries over which author files the previous card had.
 
 ## 0.13.44
 

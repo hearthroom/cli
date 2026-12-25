@@ -78,6 +78,9 @@ func ensureCardImageTarget(ctx context.Context, c *api.Client, f *card.Folder, t
 		if out.RoleID == "" {
 			return "", errors.New("trial image target: no id in response")
 		}
+		if out.RoleID != f.State.RoleID {
+			f.State.ForgetAuthorFiles()
+		}
 		f.State.RoleID, f.State.Target, f.State.API = out.RoleID, "trial", c.API
 		if err := f.SaveState(); err != nil {
 			return "", err
@@ -99,7 +102,7 @@ func ensureCardImageTarget(ctx context.Context, c *api.Client, f *card.Folder, t
 	f.State.PrivatePending = false
 	f.State.ResetLorebook()
 	f.State.IgnoreLocalLorebook = true
-	f.State.AuthorAssetVersion = 0
+	f.State.ForgetAuthorFiles()
 	if f.Lorebook != nil {
 		f.Lorebook.ID = ""
 		for i := range f.Lorebook.Entries {

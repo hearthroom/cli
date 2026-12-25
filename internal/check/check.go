@@ -71,6 +71,7 @@ var (
 	slashForm   = regexp.MustCompile(`(?s)^/(.+)/([a-zA-Z]*)$`)
 	sdkCap      = regexp.MustCompile(`\bsdk\.([a-zA-Z]+)(?:\.([a-zA-Z]+))?(?:\.([a-zA-Z]+))?`)
 	sdkOn       = regexp.MustCompile("\\bsdk\\.on\\(\\s*['\"`]([^'\"`]+)['\"`]")
+	sdkRoom     = regexp.MustCompile(`\bsdk\.room\b`)
 	sdkOffOnce  = regexp.MustCompile(`\bsdk\.(off|once)\b`)
 	saveSet     = regexp.MustCompile("\\bsave\\.set\\(\\s*['\"`]([^'\"`]*)['\"`]")
 	awaitSend   = regexp.MustCompile(`(?s)\bawait\b.{0,200}\bsdk\.message\.send\(`)
@@ -476,6 +477,9 @@ func scanScript(code, where string, module bool, r *report) {
 		if !contains(contract.Events.Names, m[1]) {
 			r.errorf(where, "sdk.on(%q) is not an event; it never fires (events: %s)", m[1], strings.Join(contract.Events.Names, ", "))
 		}
+	}
+	if sdkRoom.MatchString(code) {
+		r.warnf(where, "this card uses multiplayer rooms (sdk.room), which are not open yet")
 	}
 	if sdkOffOnce.MatchString(code) {
 		r.errorf(where, "sdk.off / sdk.once do not exist; keep your own registry")

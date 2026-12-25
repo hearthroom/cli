@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -28,7 +29,7 @@ func TestSandboxSDKContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(contract.SDK, stage.SDK) || !reflect.DeepEqual(contract.Events, stage.Events) {
-		t.Fatal("embedded SDK keys, capabilities, properties or events differ from the author contract; copy the public sandbox contract to internal/check/sandbox-contract.json")
+		t.Fatal("embedded SDK keys, capabilities, properties or events differ from the author contract; sync internal/check/sandbox-contract.json as docs/testing.md describes")
 	}
 }
 
@@ -73,6 +74,27 @@ func TestSandboxContractIncludesArchiveAndHistoryBehaviors(t *testing.T) {
 	}
 	if raw.SDK.History.SwitchResetSequence == "" {
 		t.Fatal("history.switchResetSequence must document reset sequence")
+	}
+}
+
+// Rooms are in the published contract before players can use them, so the check says so once.
+func TestRoomsAreReportedAsNotOpenYet(t *testing.T) {
+	for script, want := range map[string]int{
+		`sdk.room.create({}); sdk.room.on; sdk.on("room:change", draw)`: 1,
+		`const rooms = sdk.capabilities().rooms`:                        0,
+		`// sdk.room.create() later`:                                    0,
+	} {
+		r := &report{}
+		scanScript(script, "script", true, r)
+		warnings := 0
+		for _, f := range r.findings {
+			if f.Level == "warning" && strings.Contains(f.Msg, "multiplayer rooms (sdk.room), which are not open yet") {
+				warnings++
+			}
+		}
+		if warnings != want {
+			t.Errorf("%s: %d warnings, want %d (%+v)", script, warnings, want, r.findings)
+		}
 	}
 }
 

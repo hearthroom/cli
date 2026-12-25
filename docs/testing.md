@@ -28,9 +28,22 @@ HEARTHROOM_SANDBOX_CONTRACT=/path/to/sandbox-contract.json \
 ```
 
 CI downloads the public contract and checks SDK keys, capabilities, share
-properties and event names. If it reports drift, copy the public file to
-`internal/check/sandbox-contract.json` and run the comparison again. Local runs
-without a contract file still run the ordinary offline card regressions.
+properties and event names. It compares with the site's current contract, so a
+contract change on the site turns this job red on `main` here, whatever the last
+CLI commit was. Local runs without a contract file still run the ordinary offline
+card regressions.
+
+Whoever publishes a contract change that adds, renames or removes one of those
+names tells the CLI maintainer in the same release, and the CLI is synced before
+its next tag:
+
+1. Copy the public file to `internal/check/sandbox-contract.json`, then put back
+   the `sdk.archive` and `sdk.history` blocks from the CLI's copy. They hold
+   behavior notes the public file does not have, and a test checks them.
+2. If players cannot use a new capability yet, add a `card check` warning that
+   says so, as `sdk.room` has. Without it, `card check` accepts the new name as
+   ready. Remove the warning when the capability opens.
+3. Run the comparison above and `go test ./internal/check`.
 
 ## End-to-end tests
 

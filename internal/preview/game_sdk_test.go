@@ -33,6 +33,7 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
 		ShowRunning   []string `json:"showRunning"`
 		Set           []string `json:"set"`
 		Saved         int      `json:"saved"`
+		Rooms         []string `json:"rooms"`
 	}
 	names, _ := json.Marshal(slices.DeleteFunc(slices.Clone(check.ContractFacts().SDK.Capabilities), func(name string) bool {
 		return name == "version" // a value, not a call
@@ -58,11 +59,20 @@ func TestGameSDKOffersContractCapabilities(t *testing.T) {
       await outcome(() => sdk.workshop.dlc.set(id, true, { beforeReload: 1 })),
     ],
     saved,
+    rooms: [
+      String(sdk.capabilities().rooms),
+      await outcome(() => sdk.room.info()),
+      await outcome(() => sdk.room.create({ capacity: 4 })),
+      await outcome(() => sdk.room.data.set('a', 1)),
+    ],
   };
 })()`
 	got := runInGamePreview[result](t, chrome, dir, "", script)[0]
 	if len(got.Missing) != 0 {
 		t.Errorf("capabilities missing from the synthetic SDK: %v", got.Missing)
+	}
+	if !reflect.DeepEqual(got.Rooms, []string{"false", "NOT_SUPPORTED", "NOT_SUPPORTED", "NOT_SUPPORTED"}) {
+		t.Errorf("rooms outcomes %v", got.Rooms)
 	}
 	if !got.Channels {
 		t.Error("channels is simulated but not announced")

@@ -653,6 +653,18 @@
     },
   };
 
+  // No multiplayer rooms here: every call answers NOT_SUPPORTED, as on a host without them.
+  function noRoom() {
+    const refuse = () => { throw sdkError('NOT_SUPPORTED', 'rooms are not available here'); };
+    const later = async () => refuse();
+    return {
+      ...Object.fromEntries(['link', 'pending', 'info', 'members', 'connection', 'now', 'limits'].map((name) => [name, refuse])),
+      ...Object.fromEntries(['create', 'join', 'open', 'next', 'spectate', 'leave', 'update', 'remove', 'end', 'send', 'forward', 'messages'].map((name) => [name, later])),
+      data: { get: refuse, keys: refuse, version: refuse, set: later, remove: later, write: later },
+      lead: { get: refuse, claim: later, release: later, pass: later },
+    };
+  }
+
   const sdk = {
     version: '1',
     capabilities: () => ({
@@ -667,6 +679,7 @@
       send: true,
       edit: true,
       shared: true,
+      rooms: false,
     }),
     on(event, fn) {
       if (typeof fn !== 'function') return () => {};
@@ -1300,6 +1313,7 @@
         }
       },
     },
+    room: noRoom(),
     shared: {
       async read(keys) {
         const out = {};

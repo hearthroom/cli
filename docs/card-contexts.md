@@ -66,6 +66,28 @@ A context's `input.schema` uses the same JSON Schema subset as card tools, with 
 
 `"main": {"assembly": "client"}` in `card.json` applies the same idea to the chat itself. Register `sdk.main.onCompose(text => messages)`; the host asks it on every send. Regenerate reuses the frozen messages, Continue is not offered, and Agent and world modes are refused before spending. The platform guarantees prefix-cache stability only for platform assembly.
 
+## Who pays in a multiplayer room
+
+Single play ignores this section. In a room, a context can be called only when its declaration has `room`:
+
+| `room` | Meaning |
+|---|---|
+| `{"role": "shared"}` | Paid the way the room chose. Add `"allowTakeover": true` if it may play for a member who left. |
+| `{"role": "personal", "optional": true}` | One member asks, pays, and alone reads the answer. Needs `"history": "none"` and no `include`. |
+
+`roomFunding` in `card.json` says how a room may pay for its shared contexts:
+
+```json
+"roomFunding": { "modes": ["host"], "spendingShown": "after_segment", "estimatedCallsPerRound": 120 }
+```
+
+- `modes`: `"host"` lets one member pay for everyone. `"split"` is reserved.
+- `spendingShown`: `"after_segment"` (default) or `"each_call"`. The times of single charges tell everyone who just acted, so keep the default for games with hidden actions.
+- `estimatedCallsPerRound`: about how many shared calls one round takes, 1–2000. The payment page uses it to say how many rounds an amount lasts; without it the page shows credits only.
+- `seated` (`true` or `false`) and `freeFallback` (`"skip"` or `"custom"`) are accepted and not used yet.
+
+`personal` contexts cannot be used yet. A card whose personal context lacks `"optional": true` cannot be paid for by one member, because the game could not be finished; `card check` reports it. Leaving `roomFunding` out of a push keeps the saved setting; write `"roomFunding": {}` to clear it.
+
 ## Tools
 
 A context may list only the card tools declared by the same source: the card's own, or a DLC's own tools. See [Card tools](card-tools.md) for declarations and schemas.

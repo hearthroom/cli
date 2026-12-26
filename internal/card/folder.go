@@ -64,6 +64,7 @@ type Manifest struct {
 	Lorebooks          json.RawMessage  `json:"lorebooks,omitempty"` // Only []: explicit removal of tracked named sources.
 	Contexts           json.RawMessage  `json:"contexts,omitempty"`  // Only []: explicit removal; declarations live in contexts/.
 	Main               json.RawMessage  `json:"main,omitempty"`
+	RoomFunding        json.RawMessage  `json:"roomFunding,omitempty"` // Multiplayer payment; {} takes it back.
 	Model              *CardModel       `json:"model,omitempty"`
 	ResponseDefaults   ResponseDefaults `json:"responseDefaults,omitempty"`
 	Media              Media            `json:"media"`
@@ -669,7 +670,7 @@ func (m Manifest) MarshalJSON() ([]byte, error) {
 		obj[k] = b
 	}
 	order := []string{"formatVersion", "name", "summary", "tags", "type", "sex", "playerName", "nickname", "language",
-		"outputContract", "customInstructions", "talkExample", "prologue", "tools", "cardMeta", "model", "responseDefaults", "main", "contexts", "lorebooks", "media", "coverSensitive"}
+		"outputContract", "customInstructions", "talkExample", "prologue", "tools", "cardMeta", "model", "responseDefaults", "main", "roomFunding", "contexts", "lorebooks", "media", "coverSensitive"}
 	seen := map[string]bool{}
 	var b strings.Builder
 	b.WriteString("{\n")
@@ -723,7 +724,7 @@ func (m *Manifest) UnmarshalJSON(raw []byte) error {
 	}
 	known := map[string]bool{}
 	for _, k := range []string{"formatVersion", "name", "summary", "tags", "type", "sex", "playerName", "nickname", "language",
-		"outputContract", "customInstructions", "talkExample", "prologue", "tools", "cardMeta", "model", "responseDefaults", "main", "contexts", "lorebooks", "media"} {
+		"outputContract", "customInstructions", "talkExample", "prologue", "tools", "cardMeta", "model", "responseDefaults", "main", "roomFunding", "contexts", "lorebooks", "media"} {
 		known[k] = true
 	}
 	for k, v := range all {

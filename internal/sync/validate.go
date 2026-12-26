@@ -83,6 +83,7 @@ func LocalCheck(f *card.Folder) []string {
 	}
 	problems = append(problems, card.CheckCardModel(f.Manifest.Model)...)
 	problems = append(problems, card.CheckContextModelPrefer(f.Contexts)...)
+	problems = append(problems, card.CheckRoomFunding(f.Manifest.RoomFunding, f.Contexts)...)
 	problems = append(problems, card.CheckResponseDefaults(f.Manifest.ResponseDefaults)...)
 	problems = append(problems, card.CheckTools(f.Manifest.Tools)...)
 	if f.Rules != nil {

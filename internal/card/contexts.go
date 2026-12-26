@@ -222,6 +222,10 @@ func (f *Folder) contextCardFields(fields map[string]any) error {
 		}
 		fields["main"] = f.Manifest.Main
 	}
+	// Sent only when written, like sharedState: leaving it out keeps what the site has.
+	if len(f.Manifest.RoomFunding) > 0 {
+		fields["roomFunding"] = f.Manifest.RoomFunding
+	}
 	return nil
 }
 

@@ -378,6 +378,7 @@ type RemoteDetail struct {
 	ResponseDefaults        map[string]string `json:"responseDefaults"`
 	Contexts                json.RawMessage   `json:"contexts"`
 	Main                    json.RawMessage   `json:"main"`
+	RoomFunding             json.RawMessage   `json:"roomFunding"`
 	Language                string            `json:"language"`
 	Visibility              string            `json:"roleVisibility"`
 	ReviewStatus            string            `json:"reviewStatus"`
@@ -469,6 +470,9 @@ func FromRemote(dir string, d RemoteDetail, lorebookID, lorebookName string, ent
 	}
 	if len(d.Main) > 0 && string(d.Main) != "null" {
 		f.Manifest.Main = d.Main
+	}
+	if len(d.RoomFunding) > 0 && string(d.RoomFunding) != "null" {
+		f.Manifest.RoomFunding = d.RoomFunding
 	}
 	f.Definition = d.RoleDetailDesc
 	if strings.TrimSpace(d.RoleReadme) != "" {

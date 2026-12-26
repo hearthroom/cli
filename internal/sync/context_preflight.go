@@ -33,7 +33,7 @@ type ContextQuote struct {
 }
 
 func remoteContextPreflight(ctx context.Context, c *api.Client, f *card.Folder, p card.Payload, roleID string, res *PushResult) error {
-	if !f.ContextsPresent && len(f.Manifest.Main) == 0 && f.Lorebooks == nil {
+	if !f.ContextsPresent && len(f.Manifest.Main) == 0 && len(f.Manifest.RoomFunding) == 0 && f.Lorebooks == nil {
 		return nil
 	}
 	var out struct {

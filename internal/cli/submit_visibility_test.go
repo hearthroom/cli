@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -75,54 +74,30 @@ func TestSubmitStartsAgainWhenTheSiteHasNoOpenSubmission(t *testing.T) {
 	}
 }
 
-// A submission an older CLI left behind has no visibility, and the site already has it. Repeating it
-// cannot add one, so the author is told to submit once more, and that submission has it.
-func TestSubmitFinishingAnOlderSubmissionAsksForAnother(t *testing.T) {
-	for _, tc := range []struct {
-		status, want string
-		json         bool
-	}{
-		{"pending", "card withdraw", false},
-		{"approved", "again to add one", false},
-		{"approved", "again to add one", true},
-	} {
-		t.Run(tc.status+map[bool]string{true: " json"}[tc.json], func(t *testing.T) {
-			site := &ratingSite{operation: "complete", submission: tc.status}
-			args, dir := updateSubmitArgs(t, site)
-			leaveOlderSubmission(t, dir)
-			run := args
-			if tc.json {
-				run = append(append([]string{}, args...), "--json")
-			}
-			stdout, stderr, err := runCLI(t, run...)
-			if err != nil {
-				t.Fatal(err)
-			}
-			said := stderr
-			if tc.json {
-				var reply struct {
-					Next string `json:"next"`
+// A submission an older CLI left behind has no visibility, and the site already has it. It is repeated
+// unchanged. The card needs nothing more after approval, so the author is not told to submit again.
+func TestSubmitFinishesAnOlderSubmissionWithoutAskingForAnother(t *testing.T) {
+	for _, status := range []string{"pending", "approved"} {
+		for _, format := range []string{"text", "json"} {
+			t.Run(status+" "+format, func(t *testing.T) {
+				site := &ratingSite{operation: "complete", submission: status}
+				args, dir := updateSubmitArgs(t, site)
+				op := leaveOlderSubmission(t, dir)
+				if format == "json" {
+					args = append(args, "--json")
 				}
-				if err := json.Unmarshal([]byte(stdout), &reply); err != nil {
+				stdout, stderr, err := runCLI(t, args...)
+				if err != nil {
 					t.Fatal(err)
 				}
-				said = reply.Next
-			}
-			if !strings.Contains(said, "older CLI") || !strings.Contains(said, tc.want) {
-				t.Fatalf("said %q", said)
-			}
-			if _, sent := site.submits[0]["expectedPolicyRevision"]; sent {
-				t.Fatalf("the repeated submission changed: %+v", site.submits[0])
-			}
-			site.operation = ""
-			_, stderr, err = runCLI(t, args...)
-			if err != nil || strings.Contains(stderr, "older CLI") {
-				t.Fatalf("second submit: %q %v", stderr, err)
-			}
-			if site.submits[1]["expectedPolicyRevision"] == nil || site.submits[1]["operationId"] == site.submits[0]["operationId"] {
-				t.Fatalf("submitted %+v", site.submits)
-			}
-		})
+				if said := stdout + stderr; strings.Contains(said, "older CLI") || strings.Contains(said, "card submit") || strings.Contains(said, `"next"`) {
+					t.Fatalf("said %q", said)
+				}
+				if _, sent := site.submits[0]["expectedPolicyRevision"]; sent || site.submits[0]["operationId"] != op {
+					t.Fatalf("the repeated submission changed: %+v", site.submits[0])
+				}
+			})
+		}
 	}
 }
 

@@ -568,28 +568,13 @@ listing quota. Run it only when the author asks.`,
 			if out.SubmissionStatus == "" {
 				out.SubmissionStatus = "pending"
 			} // Older community servers.
-			// The repeated submission has to stay as the older CLI sent it, so approval still leaves
-			// the card without a public access record.
-			again := ""
-			if sub.ExpectedPolicyRevision == "" {
-				again = fmt.Sprintf("An older CLI version started this submission without the card's visibility, so approving it does not give the card a public access record. Run `hearthroom card submit %s` again to add one.", dir)
-				if out.SubmissionStatus == "pending" {
-					again = fmt.Sprintf("An older CLI version started this submission without the card's visibility, so approving it does not give the card a public access record. To add one, run `hearthroom card withdraw %s` and then `hearthroom card submit %s`, or submit again after the review.", dir, dir)
-				}
-			}
 			if a.Out.JSON {
 				reply := map[string]any{}
 				if err := json.Unmarshal(raw, &reply); err != nil {
 					return a.Out.JSONValue(raw)
 				}
 				reply["review"] = out.SubmissionStatus
-				if again != "" {
-					reply["next"] = again
-				}
 				return a.Out.JSONValue(reply)
-			}
-			if again != "" {
-				defer a.Out.Note("%s", again)
 			}
 			statusText := out.SubmissionStatus
 			if statusText == "pending" {

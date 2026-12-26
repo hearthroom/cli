@@ -123,8 +123,9 @@ cannot open it. Previous players retain access to versions they have played
 and approved versions of the same work. Other drafts and unplayed versions
 awaiting review remain private. `unlisted` lets anyone with the link play the latest saved content,
 without appearing in Discover, rankings or search. `public` restores an unchanged
-approved version. If the server returns `review_required`, review needs the
-author's explicit request through `card rate` and `card submit`; visibility never
+approved version, without another review. A card that is already public stays as
+it is. If the server returns `review_required`, the message says why; review needs
+the author's explicit request through `card rate` and `card submit`; visibility never
 submits or uses review quota automatically. Ordinary pushes preserve access. When a card’s community
 rating is set to 18+, `card submit` rejects a questionnaire for a lower rating.
 Use `card rate` to keep the submission at 18+.

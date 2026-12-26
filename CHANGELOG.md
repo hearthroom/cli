@@ -6,12 +6,15 @@
 - Messages about keeping or clearing `rules.json` name the page settings as well as the display rules.
 - `card push --dry-run` on an owned card lists only the sections that changed, and the ones it would skip. It listed every section in the folder.
 - After a push clears the opening page or `rules.json`, a card that opened on its page starts from its opening message again, when it has one and no page or opening choice is left.
+- `card visibility set public` on a card that is already public says so and changes nothing. It answered "review_required" for some public cards, although nothing was wrong with them.
+- When a card does need a review first, `card visibility set public` says why and what to run next.
+- `card submit` no longer asks for a second submission after it finishes one that an older version started. The second one was not needed.
 
 ## 0.13.47
 
-- A card submitted with `card submit` can be set to public after it is approved, like one submitted on the website. The approved card used to be listed without a public access record, and `card visibility set public` answered "review_required".
-- To repair a card that was approved this way, run `card submit` again. The listed version is repaired at once, and the new submission is reviewed as usual.
-- `card submit` starts a new submission when the site never received the earlier one or has closed it. It used to repeat the old one. When it finishes a submission that an older version started, it says to submit the card once more.
+- A card submitted with `card submit` gets its public access record when it is approved, like one submitted on the website. Earlier versions left the record out. Those cards were public all the same, but `card visibility set public` answered "review_required" for them.
+- Corrected after release: those cards do not have to be submitted again. If you made one private or link-only and did not change it, `card visibility set public` makes it public again.
+- `card submit` starts a new submission when the site never received the earlier one or has closed it. It used to repeat the old one.
 - When the site refuses a submission because of the card's visibility and says what to do next, `card submit` shows that sentence instead of the raw reply.
 
 ## 0.13.46

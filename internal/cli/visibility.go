@@ -36,8 +36,9 @@ playable.
 Other unplayed drafts or versions awaiting review remain private. Play access
 does not grant access to private instructions or permission to export the
 configuration. unlisted shares the latest saved content with anyone who has
-the link, without listing it. public restores an unchanged approved version;
-review_required means the author must explicitly request card submit.
+the link, without listing it. public makes an unchanged approved version public
+again without another review. A card that is already public stays as it is.
+review_required means a review comes first, and the message says what to do.
 This command never submits for review.
 
 An unresolved operation is kept in .hearthroom/state.json. Use visibility get
@@ -141,6 +142,9 @@ func (a *App) runVisibility(cmd *cobra.Command, args []string, target string) er
 					if e = clear(); e != nil {
 						return e
 					}
+					if remote.Code == "review_required" {
+						return reviewRequiredError(err, latest.WorkVisibility, dir)
+					}
 					if remote.Code == "cover_required" {
 						return output.Exit(2, fmt.Errorf("%w: restoring public access requires a portrait cover, and the approved version has none. Set media.portrait (or media.background) in card.json, push with `hearthroom card push %s`, and submit the updated card with `hearthroom card submit %s`", err, dir, dir))
 					}
@@ -222,6 +226,9 @@ func (a *App) runVisibility(cmd *cobra.Command, args []string, target string) er
 		if visibilityString(current.WorkVisibility, "syncState") != "complete" {
 			return a.visibilityUnknown(current, "visibility is still changing; use visibility get")
 		}
+		if target == "public" && visibilityString(current.WorkVisibility, "effectiveAccess") == "public" {
+			return a.alreadyPublic(current, dir)
+		}
 		// public must reach the authoritative endpoint so review_required remains a
 		// structured server rejection rather than a client-invented approval rule.
 		if target != "public" && !visibilityAction(current.WorkVisibility, target) {
@@ -252,6 +259,40 @@ func (a *App) runVisibility(cmd *cobra.Command, args []string, target string) er
 		}
 	}
 	return transmit()
+}
+
+// alreadyPublic answers a request that has nothing to change. The site refuses it with
+// review_required when the card was approved without an access record or edited since,
+// which reads as if a public card had lost its approval.
+func (a *App) alreadyPublic(r visibilityResult, dir string) error {
+	if visibilityString(r.WorkVisibility, "revisionState") == "changed" {
+		r.Hint = fmt.Sprintf("Players see the approved version. To publish later changes, run `hearthroom card submit %s`.", dir)
+	}
+	if a.Out.JSON {
+		return a.Out.JSONValue(r)
+	}
+	a.Out.Line("The card is already public.")
+	if r.Hint != "" {
+		a.Out.Line("%s", r.Hint)
+	}
+	return nil
+}
+
+// reviewRequiredError says why the site wants a review first and what to do about it.
+func reviewRequiredError(err error, v map[string]any, dir string) error {
+	if visibilityString(v, "review") == "pending" || visibilityString(v, "update") == "pending" {
+		return output.Exit(2, fmt.Errorf("%w: the card is waiting for review; wait for the result before making it public", err))
+	}
+	reason := "the card needs a new review before it can be public"
+	everPublic, known := v["everPublic"].(bool)
+	switch {
+	case v["requiresReview"] == true:
+	case visibilityString(v, "restoreReason") == "content_changed":
+		reason = "the card changed after it was approved"
+	case known && !everPublic:
+		reason = "the card has not passed review yet"
+	}
+	return output.Exit(2, fmt.Errorf("%w: %s. Run `hearthroom card submit %s` to send it for review", err, reason, dir))
 }
 
 func (a *App) printVisibility(r visibilityResult) error {

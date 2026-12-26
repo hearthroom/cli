@@ -42,7 +42,8 @@ func read(name string) string {
 	if err != nil {
 		return ""
 	}
-	return string(b)
+	// Git on Windows checks the pages out with CRLF, and a build there embeds them so.
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
 }
 
 // Topics lists the pages in reading order.

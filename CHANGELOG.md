@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.51
+
+- `game preview --players <n>` opens a card in a local multiplayer room with 2 to 32 simulated players. Credits, rate limits and content rules are not simulated; check those with an unlisted card.
+- `card.json` accepts `roomFunding` and `contexts/<id>.json` accepts `room`, which declare how a multiplayer room pays for its AI replies. `card check` and `card push` report a bad declaration before any upload, and `card pull` writes the setting back.
+- `component pack`, `component add` and `game check` accept components that need multiplayer rooms (`"capabilities": ["rooms"]`).
+
 ## 0.13.50
 
 - `play`: interrupting a turn before its reply starts arriving names that turn, so a stop that reaches the server late no longer ends the next reply.

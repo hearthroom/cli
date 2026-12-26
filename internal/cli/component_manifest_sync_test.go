@@ -32,7 +32,8 @@ type fixtureComponent struct {
 	Commit   string
 	Requires map[string]string
 	Files    map[string]string
-	Save     int // save format, 1 when not set
+	Save     int      // save format, 1 when not set
+	Needs    []string // sandbox capabilities
 }
 
 func (fc fixtureComponent) repo() string {
@@ -59,6 +60,10 @@ func (fc fixtureComponent) manifestBytes(t *testing.T) ([]byte, string) {
 	if reqComponents == nil {
 		reqComponents = map[string]string{}
 	}
+	needs := fc.Needs
+	if needs == nil {
+		needs = []string{}
+	}
 	doc := map[string]any{
 		"id":      fc.ID,
 		"version": fc.Version,
@@ -71,8 +76,8 @@ func (fc fixtureComponent) manifestBytes(t *testing.T) ([]byte, string) {
 		"license": "MIT",
 		"cover":   "media/cover.webp",
 		"requires": map[string]any{
-			"protocol":     1,
-			"capabilities": []string{},
+			"protocol":     2,
+			"capabilities": needs,
 			"components":   reqComponents,
 		},
 		"entry": "dist/index.mjs",
@@ -655,5 +660,43 @@ func TestComponentRestoreSingleMissingFileCLIOffline(t *testing.T) {
 	}
 	if out, stderr, err := runCLIWithClient(t, offlineClient, cfg, "game", "check", cardDir, "--offline"); err != nil {
 		t.Fatalf("game check after single-file restore failed: %v\nstdout=%s\nstderr=%s", err, out, stderr)
+	}
+}
+
+// A component that needs multiplayer rooms installs and passes game check; a capability the sandbox
+// does not have is still reported.
+func TestGameCheckKnowsMultiplayerRooms(t *testing.T) {
+	cfg := authTestEnv(t)
+	files := map[string]string{
+		"dist/index.mjs":   "export const open = () => ({});\n",
+		"media/cover.webp": "RIFF\x04\x00\x00\x00WEBP",
+		"AGENTS.md":        "# Guide\n",
+	}
+	client := newComponentFixtureClient(t, []fixtureComponent{
+		{ID: "official/game-core", Version: "1.0.0", Kind: "core", Dir: "components/game-core", Commit: strings.Repeat("1", 40), Files: files},
+		{ID: "community/room-chat", Version: "1.0.0", Kind: "library", Dir: "components/room-chat", Commit: strings.Repeat("2", 40), Files: files, Needs: []string{"rooms"}},
+		{ID: "community/teleport", Version: "1.0.0", Kind: "library", Dir: "components/teleport", Commit: strings.Repeat("3", 40), Files: files, Needs: []string{"teleport"}},
+	})
+	cardDir := filepath.Join(t.TempDir(), "rooms")
+	run := func(args ...string) (string, error) {
+		out, stderr, err := runCLIWithClient(t, client, cfg, args...)
+		return out + stderr, err
+	}
+	if out, err := run("game", "init", cardDir, "--engine", "dom"); err != nil {
+		t.Fatalf("game init: %v\n%s", err, out)
+	}
+	if out, err := run("component", "add", "community/room-chat@1.0.0", "--dir", cardDir); err != nil {
+		t.Fatalf("component add: %v\n%s", err, out)
+	}
+	if out, err := run("game", "check", cardDir, "--offline"); err != nil {
+		t.Fatalf("game check refused a component that needs rooms: %v\n%s", err, out)
+	}
+	if out, err := run("component", "add", "community/teleport@1.0.0", "--dir", cardDir); err == nil {
+		out, err = run("game", "check", cardDir, "--offline")
+		if err == nil || !strings.Contains(out, "COMPONENT_CAPABILITY") {
+			t.Fatalf("game check let an unknown capability through: %v\n%s", err, out)
+		}
+	} else if !strings.Contains(out+err.Error(), "teleport") {
+		t.Fatalf("component add: %v\n%s", err, out)
 	}
 }

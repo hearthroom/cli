@@ -163,7 +163,7 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 				add(item.Dir, "COMPONENT_PROTOCOL", fmt.Sprintf("Requires sandbox protocol %d. This build lists %v.", manifest.Requires.Protocol, facts.SupportedProtocols))
 			}
 			for _, capability := range manifest.Requires.Capabilities {
-				prefix := map[string]string{"contexts": "context.", "cardTools": "message.", "saves": "save.", "archive": "archive.", "shared": "shared."}[capability]
+				prefix := map[string]string{"contexts": "context.", "cardTools": "message.", "saves": "save.", "archive": "archive.", "shared": "shared.", "rooms": "room."}[capability]
 				found := slices.ContainsFunc(facts.SDK.Capabilities, func(value string) bool { return strings.HasPrefix(value, prefix) })
 				if !found || prefix == "" {
 					add(item.Dir, "COMPONENT_CAPABILITY", fmt.Sprintf("The sandbox does not declare %s.", capability))

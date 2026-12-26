@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本機多人預覽控制列</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #141518; color: #e6e6e6; font: 13px/1.45 system-ui, -apple-system, sans-serif; }
+  header { padding: 8px 12px; border-bottom: 1px solid #2d3038; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #1c1e24; }
+  button, select, input { font: inherit; background: #262932; color: #eee; border: 1px solid #3c404d; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+  button:hover { background: #323642; }
+  input[type="number"] { width: 52px; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 11px; background: #2d313d; color: #ccc; }
+  .tag.lead { background: #27488f; color: #fff; }
+  .tag.host { background: #6b4e16; color: #ffdf9a; }
+  .tag.off { background: #6e2323; color: #ffb3b3; }
+  #main { padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #252830; }
+  th { color: #9aa3b2; font-weight: 600; }
+  .notice { font-size: 12px; color: #b8c2d4; background: #1b2230; border: 1px solid #2c3a52; border-radius: 6px; padding: 6px 10px; }
+  .panel { border: 1px solid #2b2f3a; border-radius: 6px; background: #181a20; padding: 8px 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  pre { margin: 6px 0 0; padding: 8px; background: #101216; border: 1px solid #252830; border-radius: 4px; overflow: auto; max-height: 260px; font-size: 12px; }
+  #grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 10px; }
+  .pane { border: 1px solid #2f3442; border-radius: 6px; overflow: hidden; background: #111; display: flex; flex-direction: column; height: 540px; }
+  .pane-bar { padding: 4px 8px; background: #1d2029; border-bottom: 1px solid #2d313e; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+  .pane iframe { flex: 1; border: 0; width: 100%; background: #0f1115; }
+</style>
+</head>
+<body>
+<header>
+  <strong>本機多人預覽</strong>
+  <label>人數 <input id="count" type="number" min="2" max="32" value="6"></label>
+  <button id="btn-tabs">開 N 個分頁</button>
+  <button id="btn-grid">同頁並排 (最多 6 格)</button>
+  <button id="btn-spec">開旁觀者分頁</button>
+  <button data-adv="5000">快轉 +5s</button>
+  <button data-adv="45000">快轉 +45s</button>
+  <button data-adv="600000">快轉 +10m</button>
+  <select id="ai-status-sel" title="房間共同 AI 狀態">
+    <option value="ready">AI: 就緒 (ready)</option>
+    <option value="needs_payer">AI: 沒有人支付 (needs_payer)</option>
+    <option value="payer_short">AI: 支付者積分不足 (payer_short)</option>
+    <option value="card_unavailable">AI: 卡片暫停 (card_unavailable)</option>
+    <option value="off">AI: 關閉 (off)</option>
+  </select>
+  <button id="btn-ai-status">套用 AI 狀態</button>
+  <button id="btn-ai-fail">模擬下次 AI 失敗</button>
+  <button id="btn-ai-pause">暫停 AI</button>
+  <button id="btn-ai-resume">恢復 AI</button>
+  <button id="btn-end-room">結束房間</button>
+  <select id="text-refuse-sel" title="模擬下一則文字訊息被擋">
+    <option value="words">模擬文字被擋: 敏感詞 (words)</option>
+    <option value="link">模擬文字被擋: 外部連結 (link)</option>
+    <option value="repeat">模擬文字被擋: 重複洗版 (repeat)</option>
+    <option value="invisible">模擬文字被擋: 隱形字元 (invisible)</option>
+    <option value="RATE_LIMITED">模擬文字被擋: 發言太快 (RATE_LIMITED)</option>
+  </select>
+  <button id="btn-text-refuse">擋下一則文字</button>
+  <button id="btn-reset">重置房間</button>
+  <span id="clock" class="tag"></span>
+</header>
+
+<div id="main">
+  <div class="notice">
+    本機預覽是模擬，不含積分與重來次數、發言頻率與內容規則、切到背景與卡片下架，這些請用私人試玩卡測。下方檢視器為開發工具，可核對每位玩家實際收到的資料與隱藏資訊隔離。
+  </div>
+
+  <div class="panel">
+    <table>
+      <thead>
+        <tr>
+          <th>玩家</th>
+          <th>狀態</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <strong>開發工具：檢視每位玩家實際收到的資料</strong>
+      <select id="inspect-player"></select>
+      <button id="btn-refresh">重新整理</button>
+    </div>
+    <pre id="inspect-out">連線中…</pre>
+  </div>
+
+  <div id="grid" hidden></div>
+</div>
+
+<script type="module">
+const params = new URLSearchParams(location.search);
+const countEl = document.getElementById('count');
+const rowsEl = document.getElementById('rows');
+const inspectSel = document.getElementById('inspect-player');
+const inspectOut = document.getElementById('inspect-out');
+const clockEl = document.getElementById('clock');
+const gridEl = document.getElementById('grid');
+
+const initialPlayers = Math.max(2, Math.min(32, Number(params.get('players')) || 6));
+countEl.value = String(initialPlayers);
+
+const theme = params.get('theme') || 'dark';
+const lang = params.get('lang') || 'zh-Hant';
+const mode = params.get('mode') || 'normal';
+
+function playerURL(idx, { name, roomCode, spectator } = {}) {
+  const u = new URL(location.origin + '/');
+  u.searchParams.set('player', String(idx));
+  u.searchParams.set('name', name || (spectator ? `Spec${idx}` : `P${idx}`));
+  u.searchParams.set('theme', theme);
+  u.searchParams.set('lang', lang);
+  if (mode && mode !== 'normal') u.searchParams.set('mode', mode);
+  if (roomCode) u.searchParams.set('room', roomCode);
+  if (spectator) u.searchParams.set('spectator', '1');
+  return u.toString();
+}
+
+const worker = new SharedWorker('/__hr_preview/room-worker.mjs', { type: 'module', name: 'hr-mp-preview' });
+const port = worker.port;
+let seq = 0;
+const pending = new Map();
+let latestState = null;
+
+function act(action, payload = {}) {
+  return new Promise((resolve, reject) => {
+    const id = 'ctl_' + (++seq);
+    pending.set(id, { resolve, reject });
+    port.postMessage({ t: 'control:act', id, action, payload });
+  });
+}
+
+port.onmessage = (e) => {
+  const msg = e.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.t === 'control:state') {
+    latestState = msg.state;
+    render();
+    return;
+  }
+  if (msg.t === 'control:res') {
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    if (msg.ok) {
+      latestState = msg.value;
+      render();
+      p.resolve(msg.value);
+    } else {
+      p.reject(new Error(msg.error?.message || msg.error?.code || 'error'));
+    }
+  }
+};
+port.start();
+port.postMessage({ t: 'control:hello' });
+
+function render() {
+  const s = latestState;
+  if (!s) return;
+  clockEl.textContent = `時鐘偏移 +${Math.round((s.clockOffsetMs || 0) / 1000)}s`;
+  const prevSel = inspectSel.value;
+  rowsEl.innerHTML = '';
+  inspectSel.innerHTML = '';
+
+  for (const p of s.players || []) {
+    const tr = document.createElement('tr');
+    const tdName = document.createElement('td');
+    tdName.textContent = `${p.name} (#${p.playerId})`;
+
+    const tdStatus = document.createElement('td');
+    const addTag = (text, cls = '') => {
+      const span = document.createElement('span');
+      span.className = 'tag' + (cls ? ' ' + cls : '');
+      span.textContent = text;
+      tdStatus.appendChild(span);
+      tdStatus.appendChild(document.createTextNode(' '));
+    };
+    addTag(p.connection || 'closed', p.disconnected ? 'off' : '');
+    if (p.info && p.info.host === p.info.self) addTag('房主', 'host');
+    if (p.lead?.self) addTag('主控', 'lead');
+    if (p.info?.leadPaused) addTag('無人在前景', 'off');
+    if (p.info?.code) addTag(String(p.info.code));
+
+    const tdAct = document.createElement('td');
+    const mkBtn = (label, fn) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = () => fn().catch((e) => console.warn('[mp-control]', e));
+      tdAct.appendChild(b);
+      tdAct.appendChild(document.createTextNode(' '));
+    };
+    mkBtn(p.disconnected ? '重連' : '斷線', () => act(p.disconnected ? 'connect' : 'disconnect', { playerId: p.playerId }));
+    mkBtn('移交主控', () => act('passLead', { playerId: p.playerId }));
+    mkBtn('開分頁', () => { window.open(playerURL(p.playerId, { name: p.name, roomCode: s.roomCodes?.[0] || null }), '_blank'); return Promise.resolve(); });
+
+    tr.append(tdName, tdStatus, tdAct);
+    rowsEl.appendChild(tr);
+
+    const opt = document.createElement('option');
+    opt.value = p.playerId;
+    opt.textContent = `${p.name} (#${p.playerId})${p.lead?.self ? ' [主控]' : ''}`;
+    inspectSel.appendChild(opt);
+  }
+
+  if (prevSel && [...inspectSel.options].some((o) => o.value === prevSel)) {
+    inspectSel.value = prevSel;
+  }
+  renderInspector();
+}
+
+function renderInspector() {
+  if (!latestState) return;
+  const pid = inspectSel.value || latestState.players?.[0]?.playerId;
+  const p = latestState.players?.find((x) => x.playerId === pid);
+  if (!p) {
+    inspectOut.textContent = '(尚無玩家連線)';
+    return;
+  }
+  inspectOut.textContent = JSON.stringify({
+    playerId: p.playerId,
+    name: p.name,
+    connection: p.connection,
+    lead: p.lead,
+    roomAi: p.roomAi,
+    aiStatus: p.aiStatus,
+    aiRunning: p.aiRunning,
+    aiCalls: latestState.aiCalls,
+    info: p.info,
+    members: p.members,
+    data: p.data,
+    recentMessages: p.recentMessages,
+  }, null, 2);
+}
+
+inspectSel.onchange = renderInspector;
+document.getElementById('btn-refresh').onclick = () => act('inspect');
+document.getElementById('btn-ai-status').onclick = () => {
+  const status = document.getElementById('ai-status-sel').value;
+  act('aiStatus', { status }).catch((e) => console.warn('[mp-control]', e));
+};
+document.getElementById('btn-ai-fail').onclick = () => act('aiFailNext').catch((e) => console.warn('[mp-control]', e));
+document.getElementById('btn-ai-pause').onclick = () => act('aiPauseIdle').catch((e) => console.warn('[mp-control]', e));
+document.getElementById('btn-ai-resume').onclick = () => act('aiResume').catch((e) => console.warn('[mp-control]', e));
+document.getElementById('btn-end-room').onclick = () => act('endRoom').catch((e) => console.warn('[mp-control]', e));
+document.getElementById('btn-text-refuse').onclick = () => {
+  const what = document.getElementById('text-refuse-sel').value;
+  act('textRefuse', { what, times: 1 }).catch((e) => console.warn('[mp-control]', e));
+};
+
+for (const btn of document.querySelectorAll('[data-adv]')) {
+  btn.onclick = () => act('advance', { ms: Number(btn.dataset.adv) });
+}
+document.getElementById('btn-reset').onclick = () => act('reset');
+
+document.getElementById('btn-tabs').onclick = () => {
+  const n = Math.max(2, Math.min(32, Number(countEl.value) || 6));
+  const code = latestState?.roomCodes?.[0] || null;
+  for (let i = 1; i <= n; i++) {
+    window.open(playerURL(i, { roomCode: i === 1 ? null : code }), '_blank');
+  }
+};
+
+let specSeq = 100;
+document.getElementById('btn-spec').onclick = () => {
+  specSeq += 1;
+  const code = latestState?.roomCodes?.[0] || null;
+  window.open(playerURL(specSeq, { roomCode: code, spectator: true }), '_blank');
+};
+
+document.getElementById('btn-grid').onclick = () => {
+  const n = Math.max(2, Math.min(6, Number(countEl.value) || 4));
+  gridEl.hidden = false;
+  gridEl.innerHTML = '';
+  const code = latestState?.roomCodes?.[0] || null;
+  for (let i = 1; i <= n; i++) {
+    const pane = document.createElement('div');
+    pane.className = 'pane';
+    const bar = document.createElement('div');
+    bar.className = 'pane-bar';
+    bar.innerHTML = `<strong>P${i}</strong>`;
+    const reloadBtn = document.createElement('button');
+    reloadBtn.textContent = '重整此格';
+    const frame = document.createElement('iframe');
+    frame.src = playerURL(i, { roomCode: i === 1 ? null : code });
+    reloadBtn.onclick = async () => {
+      try { await act('reload', { playerId: String(i) }); } catch { /* ignore */ }
+      frame.src = frame.src;
+    };
+    bar.appendChild(reloadBtn);
+    pane.append(bar, frame);
+    gridEl.appendChild(pane);
+  }
+};
+
+if (params.get('grid') === '1') {
+  document.getElementById('btn-grid').click();
+}
+</script>
+</body>
+</html>

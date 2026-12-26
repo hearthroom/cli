@@ -58,7 +58,29 @@
   const inputEl = document.querySelector('[data-chat="input"]');
   const composerEl = document.querySelector('[data-chat="composer"]');
   const bootTime = Date.now();
-  const storagePrefix = 'hr-game-preview:' + (cfg.cardKey || 'card') + ':';
+  let mpPlayerId = '';
+  if (cfg.multiplayer) {
+    mpPlayerId = (params.get('player') || '').trim();
+    if (!mpPlayerId) {
+      if ((params.get('room') || '').trim()) {
+        const guestKey = 'hr-mp-guest-id:' + (cfg.cardKey || 'card');
+        try {
+          mpPlayerId = sessionStorage.getItem(guestKey) || ('g_' + Math.random().toString(36).slice(2, 7));
+          sessionStorage.setItem(guestKey, mpPlayerId);
+        } catch {
+          mpPlayerId = 'g_' + Math.random().toString(36).slice(2, 7);
+        }
+      } else {
+        mpPlayerId = '1';
+      }
+    }
+  }
+  const mpPlayerName = cfg.multiplayer
+    ? ((params.get('name') || (mpPlayerId.startsWith('g_') ? ('Guest_' + mpPlayerId.slice(2)) : ('P' + mpPlayerId))).trim())
+    : '';
+  const storagePrefix = cfg.multiplayer
+    ? ('hr-game-preview:' + (cfg.cardKey || 'card') + ':p' + mpPlayerId + ':')
+    : ('hr-game-preview:' + (cfg.cardKey || 'card') + ':');
 
   function loadStorage(name, fallback) {
     try {
@@ -653,7 +675,10 @@
     },
   };
 
-  // No multiplayer rooms here: every call answers NOT_SUPPORTED, as on a host without them.
+  // The multiplayer preview attaches a local room; the single-player one has none.
+  let roomAttached = false;
+  let roomAiCheck = () => false;
+  // Without a room every call answers NOT_SUPPORTED, as on a host without them.
   function noRoom() {
     const refuse = () => { throw sdkError('NOT_SUPPORTED', 'rooms are not available here'); };
     const later = async () => refuse();
@@ -662,6 +687,7 @@
       ...Object.fromEntries(['create', 'join', 'open', 'next', 'spectate', 'leave', 'update', 'remove', 'end', 'send', 'forward', 'messages'].map((name) => [name, later])),
       data: { get: refuse, keys: refuse, version: refuse, set: later, remove: later, write: later },
       lead: { get: refuse, claim: later, release: later, pass: later },
+      ai: { status: refuse, running: refuse, run: later },
     };
   }
 
@@ -679,7 +705,8 @@
       send: true,
       edit: true,
       shared: true,
-      rooms: false,
+      rooms: roomAttached,
+      roomAi: roomAttached && Boolean(roomAiCheck()),
     }),
     on(event, fn) {
       if (typeof fn !== 'function') return () => {};
@@ -693,7 +720,7 @@
       get: () => ({ name: cfg.cardName || 'Game Preview', avatarUrl: '' }),
     },
     user: {
-      get: () => ({ nickname: 'Preview Player', avatarUrl: '', locale }),
+      get: () => ({ nickname: mpPlayerName || 'Preview Player', avatarUrl: '', locale }),
     },
     model: {
       get: () => ({
@@ -1426,4 +1453,12 @@
       };
     },
   };
+  if (cfg.multiplayer) {
+    window.__HR_GAME_PREVIEW_ATTACH_ROOM__ = function (roomApi, meta) {
+      sdk.room = roomApi;
+      roomAttached = true;
+      roomAiCheck = meta && typeof meta.roomAi === 'function' ? meta.roomAi : () => false;
+      return emit;
+    };
+  }
 })();

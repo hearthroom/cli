@@ -46,6 +46,7 @@ type GameOptions struct {
 	HistoryReadyMs     int            // initial history.capabilities unavailable window (default 30ms; <0 uses default)
 	ArchiveDelayMs     int            // simulated archive action duration for concurrency/BUSY checks (default 10ms)
 	SwitchResetDelayMs int            // delay between revision-less and revision-bearing history resets (default 20ms)
+	Players            int            // 0 = single-player unchanged; >=2 enables local multiplayer fake-room preview
 }
 
 // GameServer is a running local synthetic game preview HTTP server.
@@ -122,6 +123,9 @@ func GameHandler(cardDir string, opts GameOptions) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write(gameSDKJS)
 	})
+	if opts.Players > 0 {
+		registerMultiplayerRoutes(mux)
+	}
 	assetHandler := noStore(gameAssetsHandler(filepath.Join(cardDir, "assets")))
 	mux.Handle("/gh/", http.StripPrefix("/gh/", assetHandler))
 	mux.Handle("/assets/", http.StripPrefix("/assets/", assetHandler))
@@ -333,6 +337,12 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 		"archiveDelayMs":     archiveDelayMs,
 		"switchResetDelayMs": switchResetDelayMs,
 	}
+	if opts.Players > 0 {
+		cfg["multiplayer"] = map[string]any{
+			"players":   opts.Players,
+			"workerUrl": "/__hr_preview/room-worker.mjs",
+		}
+	}
 	cfgJSON, err := json.Marshal(cfg)
 	if err != nil {
 		return "", err
@@ -366,6 +376,9 @@ func RenderGamePreviewHTML(cardDir string, opts GameOptions) (string, error) {
 	b.WriteString("</div>\n")
 	b.WriteString("<script>window.__HR_GAME_PREVIEW_CONFIG__ = " + safeCfgJSON + ";</script>\n")
 	b.WriteString("<script src=\"/__hr_preview/game-sdk.js\"></script>\n")
+	if opts.Players > 0 {
+		b.WriteString("<script src=\"/__hr_preview/room-bridge.js\"></script>\n")
+	}
 	for _, sc := range scripts {
 		b.WriteString(sc)
 		b.WriteByte('\n')

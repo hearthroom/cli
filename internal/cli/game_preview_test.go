@@ -57,3 +57,16 @@ func TestGamePreviewCLIJSONOutputAndErrorExitCode(t *testing.T) {
 		t.Fatalf("expected console error in JSON output, got:\n%s", badOut)
 	}
 }
+
+func TestGamePreviewPlayersFlagValidation(t *testing.T) {
+	cfg := authTestEnv(t)
+	dir := t.TempDir()
+	_, stderr, err := runCLI(t, "--config-dir", cfg, "game", "preview", dir, "--players", "4", "--check")
+	if err == nil || !strings.Contains(stderr+err.Error(), "--players cannot be combined with --check") {
+		t.Fatalf("expected error combining --players and --check, got err=%v stderr=%q", err, stderr)
+	}
+	_, stderr, err = runCLI(t, "--config-dir", cfg, "game", "preview", dir, "--players", "1")
+	if err == nil || !strings.Contains(stderr+err.Error(), "--players must be 0") {
+		t.Fatalf("expected error for --players 1, got err=%v stderr=%q", err, stderr)
+	}
+}

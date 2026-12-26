@@ -99,6 +99,14 @@ and author group settings. Provider acceptance additionally reads the persisted
 PostgreSQL rows; an HTTP fixture alone does not prove the receiving service saves
 all entries.
 
+## Local multiplayer preview
+
+`go test ./internal/preview` verifies the embedded local room simulator, route
+serving, single-player isolation, and (when `node` is on `PATH`) the
+`multiplayer_preview_test.mjs` hub and bridge suite covering multi-player
+seating, spectator joins, tab disconnect/reconnect, hidden data isolation,
+mock room AI states/failure/pause, text refusal simulation, and room end.
+
 ## Push preflight source contract
 
 The regular suite covers exact rewritten UTF-8 rule sizes, zero card writes on

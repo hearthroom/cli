@@ -30,6 +30,7 @@ func (a *App) gamePreview() *cobra.Command {
 		repliesPath string
 		waitDur     time.Duration
 		timeoutDur  time.Duration
+		players     int
 	)
 	cmd := &cobra.Command{
 		Use:   "preview [dir]",
@@ -48,6 +49,13 @@ Pass --serve to keep the local server running and print an interactive URL you
 sdk.context.quote*, sdk.batch.*, sdk.message.send) return local mock responses
 synthesized from card.json tools (or loaded from --replies / preview/game-replies.json).
 
+Pass --players N (2..32) to enable the built-in local multiplayer room simulator
+(implies --serve; cannot be combined with --check). Open the printed multiplayer
+control page to launch player/spectator tabs or side-by-side panes, advance room
+timers, toggle mock room AI states, and inspect per-player visibility.
+Not simulated locally: credits and retry limits, rate and content rules, background
+tabs, and card withdrawal — verify these with a private test card.
+
 The synthetic SDK faithfully simulates the platform behaviors in sandbox-contract.json:
 - archive.save/open/start/fork close the stage, emit stage:close then conversation:switch,
   and emit a revision-less reset followed by a revision-bearing reset on history.onChange
@@ -58,6 +66,7 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
 		Example: `  hearthroom game preview ./my-game
   hearthroom game preview ./my-game --sizes 390x844 --theme both
   hearthroom game preview ./my-game --serve --open
+  hearthroom game preview ./my-game --players 4 --open
   hearthroom game preview ./my-game --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -103,14 +112,21 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
 			if serveTheme == "" || serveTheme == "both" {
 				serveTheme = "dark"
 			}
+			if players < 0 || players == 1 || players > 32 {
+				return output.Exitf(2, "--players must be 0 (single-player) or 2..32 (got %d)", players)
+			}
+			if players > 0 && checkFlag {
+				return output.Exitf(2, "--players cannot be combined with --check")
+			}
 			opts := preview.GameOptions{
 				Locale:  locale,
 				Theme:   serveTheme,
 				Mode:    mode,
 				Replies: replies,
+				Players: players,
 			}
 
-			if (serve || open) && !checkFlag {
+			if (serve || open || players > 0) && !checkFlag {
 				return preview.ServeGame(cardDir, port, opts, func(baseURL string) {
 					q := url.Values{}
 					q.Set("theme", serveTheme)
@@ -119,21 +135,50 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
 						q.Set("mode", mode)
 					}
 					fullURL := baseURL + "?" + q.Encode()
+					var mpURL, gridURL string
+					if players > 0 {
+						mq := url.Values{}
+						mq.Set("players", strings.TrimSpace(cmd.Flags().Lookup("players").Value.String()))
+						mq.Set("cardKey", filepath.Base(cardDir))
+						mq.Set("theme", serveTheme)
+						mq.Set("lang", locale)
+						if mode != "normal" {
+							mq.Set("mode", mode)
+						}
+						mpURL = strings.TrimRight(baseURL, "/") + "/__hr_preview/multiplayer?" + mq.Encode()
+						gridURL = mpURL + "&grid=1"
+					}
 					if a.Out.JSON {
-						_ = a.Out.JSONValue(map[string]any{
+						out := map[string]any{
 							"url":    fullURL,
 							"card":   cardDir,
 							"locale": locale,
 							"theme":  serveTheme,
 							"mode":   mode,
-						})
+						}
+						if players > 0 {
+							out["players"] = players
+							out["multiplayerUrl"] = mpURL
+							out["gridUrl"] = gridURL
+						}
+						_ = a.Out.JSONValue(out)
+					} else if players > 0 {
+						a.Out.Line("card:         %s", cardDir)
+						a.Out.Line("multiplayer:  %s", mpURL)
+						a.Out.Line("side-by-side: %s", gridURL)
+						a.Out.Line("player 1:     %s&player=1&name=P1", fullURL)
+						a.Out.Line("Ctrl-C stops the server.")
 					} else {
 						a.Out.Line("card:    %s", cardDir)
 						a.Out.Line("preview: %s", fullURL)
 						a.Out.Line("Ctrl-C stops the server.")
 					}
 					if open {
-						_ = openBrowser(fullURL)
+						if players > 0 {
+							_ = openBrowser(mpURL)
+						} else {
+							_ = openBrowser(fullURL)
+						}
 					}
 				})
 			}
@@ -238,5 +283,6 @@ The synthetic SDK faithfully simulates the platform behaviors in sandbox-contrac
 	cmd.Flags().StringVar(&repliesPath, "replies", "", "JSON file mapping context/tool names to local mock AI replies")
 	cmd.Flags().DurationVar(&waitDur, "wait", 1200*time.Millisecond, "extra settle delay after mount before taking each screenshot")
 	cmd.Flags().DurationVar(&timeoutDur, "timeout", 45*time.Second, "per-viewport timeout")
+	cmd.Flags().IntVar(&players, "players", 0, "local multiplayer fake-room player count (2..32; implies --serve, 0 = single-player)")
 	return cmd
 }

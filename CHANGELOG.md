@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.50
 
 - `play`: interrupting a turn before its reply starts arriving names that turn, so a stop that reaches the server late no longer ends the next reply.
 

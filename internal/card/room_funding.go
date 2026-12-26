@@ -32,15 +32,14 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 	hostPays := false
 	if s := string(bytes.TrimSpace(funding)); s != "" && s != "null" && s != "{}" {
 		var f struct {
-			Modes                  []string `json:"modes"`
-			SpendingShown          string   `json:"spendingShown"`
-			EstimatedCallsPerRound *int     `json:"estimatedCallsPerRound"`
-			Seated                 *bool    `json:"seated"`
-			FreeFallback           string   `json:"freeFallback"`
+			Modes         []string `json:"modes"`
+			SpendingShown string   `json:"spendingShown"`
+			Seated        *bool    `json:"seated"`
+			FreeFallback  string   `json:"freeFallback"`
 		}
 		where := ManifestFile + ": roomFunding"
 		if err := strictJSON(funding, &f); err != nil {
-			add(`%s accepts only modes, spendingShown, estimatedCallsPerRound, seated and freeFallback`, where)
+			add(`%s accepts only modes, spendingShown, seated and freeFallback`, where)
 		} else {
 			hostPays = slices.Contains(f.Modes, "host")
 			modes := slices.Clone(f.Modes)
@@ -48,11 +47,8 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 			if len(modes) == 0 || len(slices.Compact(modes)) != len(f.Modes) || slices.ContainsFunc(modes, func(m string) bool { return m != "host" && m != "split" }) {
 				add(`%s.modes must list "host", "split" or both, once each`, where)
 			}
-			if !slices.Contains([]string{"", "after_segment", "each_call"}, f.SpendingShown) {
-				add(`%s.spendingShown must be "after_segment" or "each_call"`, where)
-			}
-			if n := f.EstimatedCallsPerRound; n != nil && (*n < 1 || *n > 2000) {
-				add(`%s.estimatedCallsPerRound must be a whole number from 1 to 2000`, where)
+			if !slices.Contains([]string{"", "after_room", "each_call"}, f.SpendingShown) {
+				add(`%s.spendingShown must be "after_room" or "each_call"`, where)
 			}
 			if !slices.Contains([]string{"", "skip", "custom"}, f.FreeFallback) {
 				add(`%s.freeFallback must be "skip" or "custom"`, where)

@@ -78,12 +78,11 @@ Single play ignores this section. In a room, a context can be called only when i
 `roomFunding` in `card.json` says who may cover the AI credits of its shared contexts:
 
 ```json
-"roomFunding": { "modes": ["host"], "spendingShown": "after_segment", "estimatedCallsPerRound": 120 }
+"roomFunding": { "modes": ["host"], "spendingShown": "after_room" }
 ```
 
 - `modes`: `"host"` lets one member cover them for everyone. `"split"` is reserved.
-- `spendingShown`: `"after_segment"` (default) or `"each_call"`. The times of single charges tell everyone who just acted, so keep the default for games with hidden actions.
-- `estimatedCallsPerRound`: about how many shared calls one round takes, 1–2000. Members see how many rounds an amount lasts; without it they see credits only.
+- `spendingShown`: `"after_room"` (default) lists the charges once the room ends, `"each_call"` as they happen. The times of single charges tell everyone who just acted, so keep the default for games with hidden actions.
 - `seated` (`true` or `false`) and `freeFallback` (`"skip"` or `"custom"`) are accepted and not used yet.
 
 `personal` contexts cannot be used yet. A card whose personal context lacks `"optional": true` cannot have its credits covered by one member, because the game could not be finished; `card check` reports it. Leaving `roomFunding` out of a push keeps the saved setting; write `"roomFunding": {}` to clear it.

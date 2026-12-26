@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -77,6 +78,44 @@ type ratingSite struct {
 	auths       []string
 	cardReplies []int
 	listed      bool
+	operation   string // state of every earlier submission; "" = pending when it was sent here, else unknown
+	submission  string // review status in the reply; "" = pending
+	changing    bool   // the card's visibility is still being changed
+	revision    int    // counts the visibility reads, so each has its own revisions
+}
+
+// visibility fakes what the site says about the card's visibility and about earlier submissions.
+func (s *ratingSite) visibility(mux *http.ServeMux) {
+	mux.HandleFunc("GET /v1/me/cards/{roleId}/visibility", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.revision++
+		state := "complete"
+		if s.changing {
+			state = "changing"
+		}
+		n := strconv.Itoa(s.revision)
+		_ = json.NewEncoder(w).Encode(map[string]any{"workVisibility": map[string]any{
+			"access": "unlisted", "syncState": state, "actions": []string{"submit_review"},
+			"policyRevision": "policy-revision-" + n, "approvalRevision": "approval-revision-" + n,
+		}})
+	})
+	mux.HandleFunc("GET /v1/me/cards/{roleId}/publication/operations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		state := s.operation
+		for _, sent := range s.submits {
+			if state == "" && sent["operationId"] == r.PathValue("id") {
+				state = "pending"
+			}
+		}
+		if state == "" {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"publication_operation_not_found"}`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"operation": map[string]string{"operationId": r.PathValue("id"), "state": state}})
+	})
 }
 
 func (s *ratingSite) server(t *testing.T) *httptest.Server {
@@ -133,6 +172,7 @@ func (s *ratingSite) server(t *testing.T) *httptest.Server {
 		out, _ := evaluate(body)
 		_ = json.NewEncoder(w).Encode(out)
 	})
+	s.visibility(mux)
 	mux.HandleFunc("POST /v1/cards", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -153,7 +193,7 @@ func (s *ratingSite) server(t *testing.T) *httptest.Server {
 		if s.listed {
 			listing = "approved"
 		}
-		reply := map[string]any{"id": body["roleId"], "status": listing, "versionId": "ver-1", "submissionId": "sub-1", "submissionStatus": "pending"}
+		reply := map[string]any{"id": body["roleId"], "status": listing, "versionId": "ver-1", "submissionId": "sub-1", "submissionStatus": cmp.Or(s.submission, "pending")}
 		if s.notice != "" {
 			reply["notice"] = map[string]string{"code": "submitted_as_ordinary_card", "message": s.notice}
 		}
@@ -420,6 +460,11 @@ func TestSubmitRetriesWithTheSameOperationID(t *testing.T) {
 	if !uuidPattern.MatchString(op) || second["operationId"] != op {
 		t.Fatalf("operation ids %v then %v", first["operationId"], second["operationId"])
 	}
+	for _, sent := range site.submits { // the retry repeats what was sent first
+		if sent["expectedPolicyRevision"] != "policy-revision-1" || sent["expectedApprovalRevision"] != "approval-revision-1" {
+			t.Fatalf("revisions = %v and %v", sent["expectedPolicyRevision"], sent["expectedApprovalRevision"])
+		}
+	}
 	if first["roleId"] != "role-1" || first["fandom"] != "Original" || site.auths[0] != "Bearer tok" {
 		t.Fatalf("body = %v, auth %q", first, site.auths[0])
 	}
@@ -566,7 +611,7 @@ func TestSubmitPrintsTheSiteNotice(t *testing.T) {
 func TestSubmitReplayShowsCurrentSubmissionStatus(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(withCardVisibility(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":"card-1","versionId":"ver-1","status":"approved","submissionId":"sub-1","submissionStatus":"approved"}`))
 	}))
 	defer srv.Close()

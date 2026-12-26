@@ -153,26 +153,17 @@ func TestSubmitUpdateRetryDigest(t *testing.T) {
 }
 
 func TestSubmitUpdatePreservesLegacySilentOperation(t *testing.T) {
-	site := &ratingSite{}
+	site := &ratingSite{operation: "pending"}
 	args, dir := updateSubmitArgs(t, site)
-	f, err := card.Load(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rating, err := card.ReadRating(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	legacyDigest := card.Digest(map[string]any{"roleId": f.State.RoleID, "answers": rating.Answers, "fandom": "", "sections": f.State.Sections})
-	op := "11111111-2222-4333-8444-555555555555"
-	f.State.Submission = &card.Submission{RoleID: f.State.RoleID, OperationID: op, Digest: legacyDigest}
-	if err := f.SaveState(); err != nil {
-		t.Fatal(err)
-	}
+	op := leaveOlderSubmission(t, dir)
 	if _, _, err := runCLI(t, args...); err != nil {
 		t.Fatal(err)
 	}
 	if len(site.submits) != 1 || site.submits[0]["operationId"] != op {
 		t.Fatalf("upgrade changed pending operation: %+v", site.submits)
+	}
+	// It was sent without revisions, and the site refuses a retry that adds them.
+	if _, ok := site.submits[0]["expectedPolicyRevision"]; ok {
+		t.Fatalf("retry added revisions: %+v", site.submits)
 	}
 }

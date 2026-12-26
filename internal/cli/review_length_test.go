@@ -19,7 +19,7 @@ func TestSubmitLengthRefusalExplainsCountsAndPreservesJSON(t *testing.T) {
 			cfg := authTestEnv(t)
 			t.Setenv(auth.EnvToken, "tok")
 			calls := 0
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := httptest.NewServer(withCardVisibility(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != http.MethodPost || r.URL.Path != "/v1/cards" {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 				}

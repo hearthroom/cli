@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -522,18 +523,25 @@ listing quota. Run it only when the author asks.`,
 					return err
 				}
 			}
-			if sub == nil || sub.RoleID != f.State.RoleID || sub.Digest != digest {
-				id, err := newUUID()
-				if err != nil {
+			restart := sub == nil || sub.RoleID != f.State.RoleID || sub.Digest != digest
+			if !restart {
+				if restart, err = a.submissionClosed(cmd.Context(), sub); err != nil {
 					return err
 				}
-				sub = &card.Submission{RoleID: f.State.RoleID, OperationID: id, Digest: digest}
+			}
+			if restart {
+				if sub, err = a.newSubmission(cmd.Context(), f.State.RoleID, digest); err != nil {
+					return err
+				}
 				f.State.Submission = sub
 				if err := f.SaveState(); err != nil {
 					return err
 				}
 			}
 			body := map[string]any{"roleId": f.State.RoleID, "ratingAnswers": rating.Answers, "operationId": sub.OperationID, "updateKind": kind, "updateNote": note}
+			if sub.ExpectedPolicyRevision != "" {
+				body["expectedPolicyRevision"], body["expectedApprovalRevision"] = sub.ExpectedPolicyRevision, sub.ExpectedApprovalRevision
+			}
 			if fandom != "" {
 				body["fandom"] = fandom
 			}
@@ -560,13 +568,28 @@ listing quota. Run it only when the author asks.`,
 			if out.SubmissionStatus == "" {
 				out.SubmissionStatus = "pending"
 			} // Older community servers.
+			// The repeated submission has to stay as the older CLI sent it, so approval still leaves
+			// the card without a public access record.
+			again := ""
+			if sub.ExpectedPolicyRevision == "" {
+				again = fmt.Sprintf("An older CLI version started this submission without the card's visibility, so approving it does not give the card a public access record. Run `hearthroom card submit %s` again to add one.", dir)
+				if out.SubmissionStatus == "pending" {
+					again = fmt.Sprintf("An older CLI version started this submission without the card's visibility, so approving it does not give the card a public access record. To add one, run `hearthroom card withdraw %s` and then `hearthroom card submit %s`, or submit again after the review.", dir, dir)
+				}
+			}
 			if a.Out.JSON {
 				reply := map[string]any{}
 				if err := json.Unmarshal(raw, &reply); err != nil {
 					return a.Out.JSONValue(raw)
 				}
 				reply["review"] = out.SubmissionStatus
+				if again != "" {
+					reply["next"] = again
+				}
 				return a.Out.JSONValue(reply)
+			}
+			if again != "" {
+				defer a.Out.Note("%s", again)
 			}
 			statusText := out.SubmissionStatus
 			if statusText == "pending" {
@@ -592,6 +615,48 @@ listing quota. Run it only when the author asks.`,
 	c.Flags().BoolVar(&majorUpdate, "notify", false, "Send an update notification to people who saved this card or follow its creator after the new version is approved and published; requires --update-note.")
 	c.Flags().StringVar(&updateNote, "update-note", "", "Public changelog shown in the notification: at least 10 characters excluding whitespace, with a total limit of 500; requires --notify.")
 	return c
+}
+
+// newSubmission starts a submission for the card's visibility as it is now. Without it the site
+// still reviews and lists the card, but approval leaves it without a public access record.
+func (a *App) newSubmission(ctx context.Context, roleID, digest string) (*card.Submission, error) {
+	var current visibilityResult
+	if err := a.Client().SiteDo(ctx, http.MethodGet, "/me/cards/"+url.PathEscape(roleID)+"/visibility", nil, &current); err != nil {
+		return nil, fmt.Errorf("read the card's visibility before submitting: %w", err)
+	}
+	v := current.WorkVisibility
+	if visibilityString(v, "syncState") != "complete" {
+		return nil, output.Exitf(1, "the card's visibility is still changing and nothing was submitted; try again shortly")
+	}
+	id, err := newUUID()
+	if err != nil {
+		return nil, err
+	}
+	sub := &card.Submission{RoleID: roleID, OperationID: id, Digest: digest,
+		ExpectedPolicyRevision: visibilityString(v, "policyRevision"), ExpectedApprovalRevision: visibilityString(v, "approvalRevision")}
+	if sub.ExpectedPolicyRevision == "" || sub.ExpectedApprovalRevision == "" {
+		return nil, errors.New("the site did not say which visibility the card has; nothing was submitted")
+	}
+	return sub, nil
+}
+
+// submissionClosed: the site never took this earlier submission, or gave it up, so repeating it
+// cannot succeed and a new one cannot be a duplicate.
+func (a *App) submissionClosed(ctx context.Context, sub *card.Submission) (bool, error) {
+	var out struct {
+		Operation struct {
+			State string `json:"state"`
+		} `json:"operation"`
+	}
+	err := a.Client().SiteDo(ctx, http.MethodGet, "/me/cards/"+url.PathEscape(sub.RoleID)+"/publication/operations/"+url.PathEscape(sub.OperationID), nil, &out)
+	var remote *api.Error
+	if errors.As(err, &remote) && remote.Status == http.StatusNotFound && remote.Code == "publication_operation_not_found" {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check the earlier submission: %w", err)
+	}
+	return out.Operation.State == "conflict", nil
 }
 
 // submissionUpdate normalizes the metadata before both validation and operation
@@ -697,6 +762,8 @@ func submitError(err error, dir string) error {
 		}
 	case "rating_required", "rating_version_outdated", "rating_answers_invalid":
 		return ratingError(err, dir)
+	case "visibility_operation_conflict":
+		return output.Exit(1, fmt.Errorf("%w: the card changed while it was being submitted; run `hearthroom card submit %s` again", err, dir))
 	case "submission_pending":
 		return output.Exit(2, fmt.Errorf("%w: the card is already waiting for review", err))
 	case "weekly_quota_exceeded":

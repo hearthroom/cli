@@ -376,6 +376,10 @@ type Submission struct {
 	RoleID      string `json:"roleId"`
 	OperationID string `json:"operationId"`
 	Digest      string `json:"digest"` // of the answers and fandom sent with this id
+	// The card's visibility when it was submitted. The site records public access on approval only
+	// for a submission that names it, and a retry has to name the same one. Older CLIs left it out.
+	ExpectedPolicyRevision   string `json:"expectedPolicyRevision,omitempty"`
+	ExpectedApprovalRevision string `json:"expectedApprovalRevision,omitempty"`
 }
 
 // Asset records an uploaded file.

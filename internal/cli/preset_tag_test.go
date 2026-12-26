@@ -125,7 +125,7 @@ func TestCardSubmitPresetTagPreflightAndServerRefusal(t *testing.T) {
 	if err := f.Save(); err != nil {
 		t.Fatal(err)
 	}
-	refusalSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	refusalSrv := httptest.NewServer(withCardVisibility(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"error":"preset_tag_required","detail":{"field":"roleTag","catalogEndpoint":"/v1/tags/catalog"}}`))

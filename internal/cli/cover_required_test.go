@@ -69,7 +69,7 @@ func TestSubmitAcceptsOpeningPageAlone(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
 	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls++; w.WriteHeader(422) }))
+	srv := httptest.NewServer(withCardVisibility(func(w http.ResponseWriter, r *http.Request) { calls++; w.WriteHeader(422) }))
 	defer srv.Close()
 	dir := ratingFolder(t, card.State{Target: "owned", RoleID: "opening-page"})
 	f, err := card.Load(dir)
@@ -96,7 +96,7 @@ func TestSubmitCoverPreflightAndServerRefusal(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
 	calls := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(withCardVisibility(func(w http.ResponseWriter, r *http.Request) {
 		calls++
 		w.WriteHeader(422)
 		_, _ = w.Write([]byte(`{"error":"cover_required","detail":{"field":"roleBackground"}}`))

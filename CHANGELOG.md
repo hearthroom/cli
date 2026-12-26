@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.47
+
+- A card submitted with `card submit` can be set to public after it is approved, like one submitted on the website. The approved card used to be listed without a public access record, and `card visibility set public` answered "review_required".
+- To repair a card that was approved this way, run `card submit` again. The listed version is repaired at once, and the new submission is reviewed as usual.
+- `card submit` starts a new submission when the site never received the earlier one or has closed it. It used to repeat the old one. When it finishes a submission that an older version started, it says to submit the card once more.
+
 ## 0.13.46
 
 - `card push` no longer clears the card's display rules, page mode and card format when the folder never had a `rules.json`. A folder with only `card.css` used to replace them with empty ones. They are now read from the site and kept, and the push stops if they cannot be read.

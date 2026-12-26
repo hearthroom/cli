@@ -124,7 +124,7 @@ With --json, every server event is printed as one JSON object per line.` + "\n\n
 				_ = f.SaveState()
 			}
 			if stop {
-				if err := play.Stop(ctx, a.Client(), start.ConversationID, ""); err != nil {
+				if err := play.Stop(ctx, a.Client(), start.ConversationID, "", ""); err != nil {
 					return err
 				}
 				if a.Out.JSON {

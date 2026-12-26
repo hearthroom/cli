@@ -152,11 +152,15 @@ func History(ctx context.Context, c *api.Client, conversationID string, page, si
 	return &out, nil
 }
 
-// Stop asks the provider to cancel the running generation.
-func Stop(ctx context.Context, c *api.Client, conversationID, streamID string) error {
+// Stop asks the provider to cancel a reply: the one streamID or, before the
+// stream has an ID, clientOperationID names. With neither, whichever is running.
+func Stop(ctx context.Context, c *api.Client, conversationID, streamID, clientOperationID string) error {
 	body := map[string]any{"conversationId": conversationID}
 	if streamID != "" {
 		body["streamId"] = streamID
+	}
+	if clientOperationID != "" {
+		body["clientOperationId"] = clientOperationID
 	}
 	if err := c.OpenPost(ctx, "/conversation/stop", body, nil); err != nil {
 		return fmt.Errorf("stop: %w", err)
@@ -374,7 +378,7 @@ func Turn(ctx context.Context, c *api.Client, opts TurnOptions) (*TurnResult, er
 		res.Error = "interrupted"
 		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		_ = Stop(stopCtx, c, opts.ConversationID, res.StreamID)
+		_ = Stop(stopCtx, c, opts.ConversationID, res.StreamID, opts.ClientOperationID)
 		return res, ctx.Err()
 	}
 	dropped, err := s.read(ctx, conn)

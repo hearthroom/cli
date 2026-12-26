@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `play`: interrupting a turn before its reply starts arriving names that turn, so a stop that reaches the server late no longer ends the next reply.
+
 ## 0.13.49
 
 - `hearthroom docs stage` prints the Stage API offline: every function, event, error and limit a card can use on the chat page. Give it a topic (`saves`), a function (`sdk.save.set`) or an event (`message:done`); `--all` prints everything, and `--json` works too.

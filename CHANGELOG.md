@@ -5,7 +5,7 @@
 - `card push`, its `--dry-run` and `card check` say that the display rules are cleared when `rules.json` has an empty `rules` list and still holds page settings. They were cleared without a message.
 - Messages about keeping or clearing `rules.json` name the page settings as well as the display rules.
 - `card push --dry-run` on an owned card lists only the sections that changed, and the ones it would skip. It listed every section in the folder.
-- After a push clears the opening page or `rules.json`, a card that opened on its page and has no page or opening choices left starts from the opening message again.
+- After a push clears the opening page or `rules.json`, a card that opened on its page starts from its opening message again, when it has one and no page or opening choice is left.
 
 ## 0.13.47
 

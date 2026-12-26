@@ -134,9 +134,10 @@ func (s storedAsset) compare(f *card.Folder) (kept []string, cleared []card.Clea
 
 // resetsOpeningMode: the card opens on its page, this push clears that page or the settings that
 // chose it, and no page or opening choice is left to open on. The chat then starts from the
-// opening message again. An openingMode written in rules.json is the author's and stays.
-func (s storedAsset) resetsOpeningMode(f *card.Folder, cleared []card.ClearedFile, choices []string) bool {
-	if s.OpeningMode != "page" || f.HasOpeningPage() || f.Rules != nil && f.Rules.OpeningMode != "" {
+// opening message again. An openingMode written in rules.json is the author's and stays, and so
+// does the mode of a card whose message is blank: only a card that opens on its page may have none.
+func (s storedAsset) resetsOpeningMode(f *card.Folder, cleared []card.ClearedFile, opening string, choices []string) bool {
+	if s.OpeningMode != "page" || strings.TrimSpace(opening) == "" || f.HasOpeningPage() || f.Rules != nil && f.Rules.OpeningMode != "" {
 		return false
 	}
 	if f.OpeningPage == nil && !f.State.OpeningPageSent && s.holds(card.OpeningFile) {
@@ -164,12 +165,17 @@ func (s storedAsset) resetsOpeningMode(f *card.Folder, cleared []card.ClearedFil
 	return false
 }
 
-// openingChoices are the choices the card has after this push: the folder's, or else its own.
-func openingChoices(p card.Payload, stored []string) []string {
-	if choices, ok := p.Welcome["prologue"].([]string); ok {
-		return choices
+// openingAfterPush is the opening message and the choices the card has after this push: the
+// folder's, or else its own.
+func openingAfterPush(p card.Payload, stored card.RemoteDetail) (string, []string) {
+	message, choices := stored.RoleWelcome, stored.RolePrologue
+	if v, ok := p.Welcome["roleWelcome"].(string); ok {
+		message = v
 	}
-	return stored
+	if v, ok := p.Welcome["prologue"].([]string); ok {
+		choices = v
+	}
+	return message, choices
 }
 
 // needsStoredAsset: the push has to know what the card holds, because a save without rules.json

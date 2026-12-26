@@ -58,6 +58,7 @@ type PushOptions struct {
 	remoteBookVersion int32
 	remoteBookBound   bool
 	checkedBindings   bool
+	newCardImage      bool // a card picture is uploaded by this push (in a preview: would be)
 	game              game.Authoring
 	gameManifest      game.AssetManifest
 	gameHosting       component.Hosting
@@ -449,6 +450,7 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		return nil, err
 	}
 	res.Assets = append(res.Assets, imageOutcomes...)
+	opts.newCardImage = slices.ContainsFunc(imageOutcomes, func(o media.Outcome) bool { return o.Uploaded })
 	payload, err := f.Build(urls)
 	if err != nil {
 		return nil, err
@@ -591,7 +593,8 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				cur.keepRules(wireAsset)
 			}
 			res.Kept, res.Cleared = cur.compare(f)
-			if res.OpeningModeReset = cur.resetsOpeningMode(f, res.Cleared, openingChoices(p, nil)); res.OpeningModeReset {
+			opening, choices := openingAfterPush(p, card.RemoteDetail{}) // p already carries the stored ones
+			if res.OpeningModeReset = cur.resetsOpeningMode(f, res.Cleared, opening, choices); res.OpeningModeReset {
 				wireAsset["openingMode"] = "greeting"
 			}
 		}
@@ -601,7 +604,7 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 	res.Unchanged = []string{}
 	if opts.DryRun {
 		for _, s := range present {
-			if opts.Force || f.State.LocalHashes[s] != digests[s] || f.State.RoleID == "" {
+			if opts.Force || f.State.LocalHashes[s] != digests[s] || f.State.RoleID == "" || s == card.SectionCard && opts.newCardImage {
 				res.Changed = append(res.Changed, s)
 			} else {
 				res.Unchanged = append(res.Unchanged, s)
@@ -756,7 +759,8 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				return nil, fmt.Errorf("read the card's display rules before push: %w", err)
 			}
 			res.Kept, res.Cleared = cur.compare(&look)
-			res.OpeningModeReset = cur.resetsOpeningMode(&look, res.Cleared, openingChoices(p, remote.RolePrologue))
+			opening, choices := openingAfterPush(p, remote)
+			res.OpeningModeReset = cur.resetsOpeningMode(&look, res.Cleared, opening, choices)
 		}
 		if coverChanged {
 			res.Changed = append(res.Changed, coverFlagHashKey)
@@ -766,8 +770,11 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 				continue
 			}
 			differs := f.State.LocalHashes[s] != OwnedDigest(f, digests, s)
-			if s == card.SectionAuthorAsset {
+			switch s {
+			case card.SectionAuthorAsset:
 				differs = sends
+			case card.SectionCard:
+				differs = differs || opts.newCardImage
 			}
 			if s == card.SectionWelcome && (newTarget || opts.Force || differs) {
 				readFrom := roleID
@@ -775,8 +782,10 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 					readFrom = ""
 				}
 				ok, err := welcomeAccepted(ctx, c, f, ownedWelcome(p, remote), remote, readFrom, func(asset card.RemoteAsset) bool {
-					cleared := slices.ContainsFunc(res.Cleared, func(x card.ClearedFile) bool { return x.File == card.OpeningFile })
-					return !res.OpeningModeReset && (asset.OpeningMode == "page" || strings.TrimSpace(asset.OpeningPage) != "" && !cleared)
+					if p.AuthorAsset != nil && sends {
+						asset = openingAfterSave(asset, f, res)
+					}
+					return asset.OpeningMode == "page" || strings.TrimSpace(asset.OpeningPage) != ""
 				})
 				if err != nil {
 					return nil, err
@@ -894,7 +903,8 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 					cur.keepRules(body)
 				}
 				res.Kept, cleared = cur.compare(f)
-				if res.OpeningModeReset = cur.resetsOpeningMode(f, cleared, openingChoices(p, remote.RolePrologue)); res.OpeningModeReset {
+				opening, choices := openingAfterPush(p, remote)
+				if res.OpeningModeReset = cur.resetsOpeningMode(f, cleared, opening, choices); res.OpeningModeReset {
 					body["openingMode"] = "greeting"
 				} else if _, ok := wire["openingMode"]; !ok {
 					delete(body, "openingMode")
@@ -1123,15 +1133,30 @@ func welcomeAccepted(ctx context.Context, c *api.Client, f *card.Folder, welcome
 			}
 		}
 	}
-	if roleID == "" {
-		return false, nil
-	}
 	var asset card.RemoteAsset
-	err := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &asset)
-	if err != nil && !api.IsStatus(err, 404) {
-		return false, fmt.Errorf("read opening settings before push: %w", err)
+	if roleID != "" {
+		err := c.OpenGet(ctx, "/role/author-asset", url.Values{"roleId": {roleID}}, &asset)
+		if err != nil && !api.IsStatus(err, 404) {
+			return false, fmt.Errorf("read opening settings before push: %w", err)
+		}
 	}
-	return err == nil && opensOnPage(asset), nil
+	return opensOnPage(asset), nil
+}
+
+// openingAfterSave is what the previewed save of the author settings leaves of how the card opens.
+func openingAfterSave(asset card.RemoteAsset, f *card.Folder, res *PushResult) card.RemoteAsset {
+	if slices.ContainsFunc(res.Cleared, func(x card.ClearedFile) bool { return x.File == card.OpeningFile }) {
+		asset.OpeningPage = ""
+	}
+	switch {
+	case res.OpeningModeReset:
+		asset.OpeningMode = "greeting"
+	case f.Rules != nil && f.Rules.OpeningMode != "":
+		asset.OpeningMode = f.Rules.OpeningMode
+	case asset.Version == 0 && f.Rules != nil && f.Rules.CardFormat == "fengyue": // the first save picks the mode by format
+		asset.OpeningMode = "page"
+	}
+	return asset
 }
 
 type bindingsOutput struct {

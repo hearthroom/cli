@@ -47,6 +47,9 @@ func (p *partialProvider) save(in map[string]any) {
 	if in["openingPageClear"] == true {
 		next["openingPage"] = ""
 	}
+	if _, ok := next["openingMode"]; !ok && p.version == 0 && next["cardFormat"] == "fengyue" {
+		next["openingMode"] = "page"
+	}
 	p.asset = next
 	p.version++
 	p.bodies = append(p.bodies, in)
@@ -589,20 +592,22 @@ func TestClearingTheOpeningPageResetsTheOpeningMode(t *testing.T) {
 			remove      []string
 			after       string // rules.json after the first push, when it changes
 			choices     bool
+			opening     string // welcome.md after the first push, when it changes
 			want        string
 		}{
-			{"rules and page removed", withRule + `,"openingMode":"page"}`, []string{card.RulesFile, card.OpeningFile}, "", false, "greeting"},
-			{"page removed, mode chosen on the site", withRule + `}`, []string{card.OpeningFile}, "", false, "greeting"},
-			{"page stays", withRule + `,"openingMode":"page"}`, []string{card.RulesFile}, "", false, "page"},
-			{"mode still written", withRule + `,"openingMode":"page"}`, []string{card.OpeningFile}, "", false, "page"},
-			{"choices left", withRule + `}`, []string{card.OpeningFile}, "", true, "page"},
-			{"opens on the page by format", withRule + `,"cardFormat":"fengyue"}`, []string{card.OpeningFile}, "", false, "page"},
-			{"only the rule list emptied", withRule + `,"pageMode":"immersive","openingMode":"page"}`, nil, `{"rules":[],"pageMode":"immersive"}`, false, "page"},
+			{"rules and page removed", withRule + `,"openingMode":"page"}`, []string{card.RulesFile, card.OpeningFile}, "", false, "", "greeting"},
+			{"page removed, mode chosen on the site", withRule + `}`, []string{card.OpeningFile}, "", false, "", "greeting"},
+			{"page stays", withRule + `,"openingMode":"page"}`, []string{card.RulesFile}, "", false, "", "page"},
+			{"mode still written", withRule + `,"openingMode":"page"}`, []string{card.OpeningFile}, "", false, "", "page"},
+			{"choices left", withRule + `}`, []string{card.OpeningFile}, "", true, "", "page"},
+			{"opens on the page by format", withRule + `,"cardFormat":"fengyue"}`, []string{card.OpeningFile}, "", false, "", "page"},
+			{"only the rule list emptied", withRule + `,"pageMode":"immersive","openingMode":"page"}`, nil, `{"rules":[],"pageMode":"immersive"}`, false, "", "page"},
+			{"no opening message", withRule + `}`, []string{card.OpeningFile}, "", false, " \n", "page"},
 		} {
 			t.Run(target+"/"+tc.name, func(t *testing.T) {
 				p := &partialProvider{}
 				c := pushClient(p.serve(t))
-				files := map[string]string{card.RulesFile: tc.rules, card.OpeningFile: "<p>page</p>"}
+				files := map[string]string{card.RulesFile: tc.rules, card.OpeningFile: "<p>page</p>", card.WelcomeFile: "Hello."}
 				f := onlyFiles(t, files)
 				f.State = state
 				if tc.choices {
@@ -619,6 +624,11 @@ func TestClearingTheOpeningPageResetsTheOpeningMode(t *testing.T) {
 				}
 				if tc.after != "" {
 					if err := os.WriteFile(filepath.Join(f.Dir, card.RulesFile), []byte(tc.after), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if tc.opening != "" {
+					if err := os.WriteFile(filepath.Join(f.Dir, card.WelcomeFile), []byte(tc.opening), 0o644); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -686,5 +696,71 @@ func dryRunListsOnlyChangedSections(t *testing.T, opening string) {
 	}
 	if forced := push(PushOptions{DryRun: true, Force: true}).Changed; !reflect.DeepEqual(forced, all) {
 		t.Fatalf("--force sends everything: %v", forced)
+	}
+}
+
+// A blank opening is accepted or skipped by the mode the card has after the push, so the preview
+// follows rules.json before the card's own setting.
+func TestDryRunJudgesABlankOpeningByTheModeAfterThePush(t *testing.T) {
+	for _, tc := range []struct {
+		name, rules string
+		stored      *partialProvider
+		state       card.State
+		skipped     bool
+	}{
+		{"rules.json turns the page mode off", `{"rules":[],"pageMode":"immersive","openingMode":"greeting"}`,
+			&partialProvider{version: 2, asset: map[string]any{"openingMode": "page"}}, card.State{Target: "owned", RoleID: "r1", AuthorAssetVersion: 2}, true},
+		{"the site chose the page mode", `{"rules":[],"pageMode":"immersive"}`,
+			&partialProvider{version: 2, asset: map[string]any{"openingMode": "page"}}, card.State{Target: "owned", RoleID: "r1", AuthorAssetVersion: 2}, false},
+		{"new card that opens on its page by format", `{"rules":[],"cardFormat":"fengyue"}`, &partialProvider{}, card.State{}, false},
+		{"new card that opens on the message", `{"rules":[],"pageMode":"immersive"}`, &partialProvider{}, card.State{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := pushClient(tc.stored.serve(t))
+			f := onlyFiles(t, map[string]string{card.RulesFile: tc.rules, card.WelcomeFile: ""})
+			f.State = tc.state
+			for _, dry := range []bool{true, false} {
+				res, err := Push(context.Background(), c, f, PushOptions{SkipMedia: true, DryRun: dry, Create: tc.state.RoleID == ""})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if (len(res.Skipped) == 1) != tc.skipped || slices.Contains(res.Changed, card.SectionWelcome) == tc.skipped {
+					t.Errorf("dry run %v: skipped %v, changed %v", dry, res.Skipped, res.Changed)
+				}
+			}
+		})
+	}
+}
+
+// The address of a new card picture is known only after the upload, so the preview cannot see
+// the card fields change; the picture itself says they do.
+func TestDryRunListsTheCardForANewPicture(t *testing.T) {
+	for target, state := range map[string]card.State{
+		"owned": {Target: "owned", RoleID: "r1"},
+		"trial": {Target: "trial", RoleID: "r1", TrialKey: "k"},
+	} {
+		t.Run(target, func(t *testing.T) {
+			c := pushClient((&partialProvider{}).serve(t))
+			f := onlyFiles(t, nil)
+			f.State = state
+			if _, err := Push(context.Background(), c, f, PushOptions{SkipMedia: true}); err != nil {
+				t.Fatal(err)
+			}
+			f = reload(t, f)
+			if err := os.MkdirAll(filepath.Join(f.Dir, card.AssetsDir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(f.Dir, card.AssetsDir, "a.png"), []byte("png"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			f.Manifest.Media.Portrait = card.AssetsDir + "/a.png"
+			res, err := Push(context.Background(), c, f, PushOptions{DryRun: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(res.Changed, card.SectionCard) || slices.Contains(res.Unchanged, card.SectionCard) {
+				t.Errorf("changed %v, unchanged %v", res.Changed, res.Unchanged)
+			}
+		})
 	}
 }

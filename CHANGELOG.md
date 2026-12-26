@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.52
+
+- `card check` no longer warns that multiplayer rooms are not open: cards can use `sdk.room` now.
+- `hearthroom docs stage rooms` prints the multiplayer room guide, and `docs stage` finds single functions such as `sdk.room.create`.
+- `card check` accepts a `roomFunding` declaration on a card without AI contexts, so a messages-only card can open rooms.
+- The card folder and context guides describe `roomFunding` and `room`.
+
 ## 0.13.51
 
 - `game preview --players <n>` opens a card in a local multiplayer room with 2 to 32 simulated players. Credits, rate limits and content rules are not simulated; check those with an unlisted card.

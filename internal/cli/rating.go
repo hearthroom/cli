@@ -764,6 +764,14 @@ func submitError(err error, dir string) error {
 		return ratingError(err, dir)
 	case "visibility_operation_conflict":
 		return output.Exit(1, fmt.Errorf("%w: the card changed while it was being submitted; run `hearthroom card submit %s` again", err, dir))
+	case "visibility_restricted":
+		var detail struct {
+			Hint string `json:"hint"`
+		}
+		raw, _ := json.Marshal(ae.Detail)
+		if json.Unmarshal(raw, &detail) == nil && detail.Hint != "" {
+			return output.Exit(2, hintError{detail.Hint, err})
+		}
 	case "submission_pending":
 		return output.Exit(2, fmt.Errorf("%w: the card is already waiting for review", err))
 	case "weekly_quota_exceeded":

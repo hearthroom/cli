@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/hearthroom/cli/internal/api"
 	"github.com/hearthroom/cli/internal/auth"
 	"github.com/hearthroom/cli/internal/card"
+	"github.com/hearthroom/cli/internal/output"
 )
 
 func TestSubmitExplainsConfirmedFailureInTerminalLanguage(t *testing.T) {
@@ -63,6 +65,29 @@ func TestSubmitReportsLockedR18Rating(t *testing.T) {
 		err := submitError(remote, ".")
 		if err.Error() != tc.message || !errors.Is(err, remote) {
 			t.Fatalf("got %q, want %q with original API error", err, tc.message)
+		}
+	}
+}
+
+// The site says what to do when a card cannot be submitted as it is. The author reads that sentence,
+// not the JSON around it; --json still has the reason. Older sites send no hint.
+func TestSubmitShowsTheSitesHintForARestrictedCard(t *testing.T) {
+	hint := "Set the card public instead (hearthroom card visibility set public)."
+	remote := &api.Error{Status: http.StatusConflict, Code: "visibility_restricted",
+		Detail: map[string]any{"reason": "approved_content_unchanged", "hint": hint}}
+	err := submitError(remote, ".")
+	var exit *output.ExitError
+	if err.Error() != hint || !errors.As(err, &exit) || exit.Code != 2 {
+		t.Fatalf("got %#v", err)
+	}
+	var detail output.Detailer
+	if !errors.As(err, &detail) || !strings.Contains(fmt.Sprint(detail.ErrorDetail()), "approved_content_unchanged") {
+		t.Fatalf("--json lost the reason: %v", err)
+	}
+	for _, detail := range []any{nil, "restricted", map[string]any{"reason": "restricted"}} {
+		remote := &api.Error{Status: http.StatusConflict, Code: "visibility_restricted", Detail: detail}
+		if got := submitError(remote, "."); got != error(remote) {
+			t.Fatalf("without a hint the error changed: %v", got)
 		}
 	}
 }

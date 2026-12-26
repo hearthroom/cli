@@ -61,9 +61,42 @@ func TestNamesThatAreNotOpenYetAreAWarning(t *testing.T) {
 	}
 }
 
-// A group in which nothing is open is one warning for the script, whichever of
-// its functions and events are used; asking for the feature, or a comment, is none.
+// Multiplayer rooms and room AI are open (no warning); a group in which nothing is open
+// still emits one warning for the script, and a single unreleased function warns once.
 func TestAClosedGroupIsReportedOnce(t *testing.T) {
+	// Multiplayer rooms (including room.ai and room events) are now open.
+	for _, script := range []string{
+		`sdk.room.create({}); sdk.room.data.set("a", 1); sdk.room.ai.ask("advisor", {}); sdk.on("room:change", draw); sdk.on("room:ai", draw); sdk.on("room:end", stop)`,
+		`const r = sdk.room; r.create({}); sdk.room`,
+		`sdk.on("room:change", draw)`,
+		`const rooms = sdk.capabilities().rooms`,
+		`// sdk.room.create() later`,
+		`const m = sdk.message`,
+	} {
+		r := &report{}
+		scanScript(script, "script", true, r)
+		if len(r.findings) != 0 {
+			t.Errorf("%s: unexpected findings %+v", script, r.findings)
+		}
+	}
+
+	// Unreleased save.version still produces one warning.
+	r := &report{}
+	scanScript(`sdk.save.version("a"); sdk.save.version("b")`, "script", true, r)
+	if len(r.findings) != 1 || r.findings[0].Level != "warning" || !strings.Contains(r.findings[0].Msg, "sdk.save.version is not open yet") {
+		t.Fatalf("save.version findings = %+v", r.findings)
+	}
+
+	// Simulate a closed group (every capability in the group is unreleased): reported once.
+	orig := contract.Unreleased
+	t.Cleanup(func() { contract.Unreleased = orig })
+	var closed []string
+	for _, c := range contract.SDK.Capabilities {
+		if strings.HasPrefix(c, "room.") {
+			closed = append(closed, "method:"+c)
+		}
+	}
+	contract.Unreleased = append(append([]string{}, orig...), closed...)
 	rooms := []string{"this card uses multiplayer rooms (sdk.room), which are not open yet"}
 	for script, want := range map[string][]string{
 		`sdk.room.create({}); sdk.room.data.set("a", 1); sdk.on("room:change", draw); sdk.on("room:end", stop)`: rooms,
@@ -76,12 +109,12 @@ func TestAClosedGroupIsReportedOnce(t *testing.T) {
 		r := &report{}
 		scanScript(script, "script", true, r)
 		if len(r.findings) != len(want) {
-			t.Errorf("%s: %+v, want %d", script, r.findings, len(want))
+			t.Errorf("closed-group %s: %+v, want %d", script, r.findings, len(want))
 			continue
 		}
 		for i, text := range want {
 			if r.findings[i].Level != "warning" || !strings.Contains(r.findings[i].Msg, text) {
-				t.Errorf("%s: %+v, want %q", script, r.findings[i], text)
+				t.Errorf("closed-group %s: %+v, want %q", script, r.findings[i], text)
 			}
 		}
 	}

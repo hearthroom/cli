@@ -116,7 +116,7 @@ hearthroom game preview my-game
 
 `game test` needs Node.js. It replays a command log and recorded model tool calls against the game definition without a browser and prints the final state hash. The same log and replies give the same hash in Node, Phaser and Three.js. The log is a command array, or an object with a string `seed` and a `commands` array; each command has `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`.
 
-`game preview` renders the full-page game locally with a built-in synthetic SDK (zero credits, offline, mock AI replies), writes phone (`390x844`, touch emulated) and desktop (`1440x900`) screenshots plus `report.json` under `preview/game-shots/`, and exits non-zero if any console, exception or asset-request errors occurred. Pass `--serve` to keep an interactive local URL open.
+`game preview` renders the full-page game locally with a built-in synthetic SDK (zero credits, offline, mock AI replies), writes phone (`390x844`, touch emulated) and desktop (`1440x900`) screenshots plus `report.json` under `preview/game-shots/`, and exits non-zero if any console, exception or asset-request errors occurred. Pass `--serve` to keep an interactive local URL open, or `--players N` (`2..32`, with optional `--open`) to run the built-in local multiplayer room simulator (cannot be combined with `--check`).
 
 ## Publishing
 

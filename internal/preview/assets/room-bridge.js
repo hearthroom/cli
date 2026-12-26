@@ -55,7 +55,7 @@
       send: failAsync, forward: failAsync, messages: failAsync,
       data: { get: fail, keys: fail, version: fail, set: failAsync, remove: failAsync, write: failAsync },
       lead: { get: fail, claim: failAsync, release: failAsync, pass: failAsync },
-      ai: { status: fail, running: fail, run: failAsync },
+      ai: { status: fail, running: fail, paying: fail, run: failAsync, ask: failAsync },
     }, { rooms: false, roomAi: () => false });
     return;
   }
@@ -254,12 +254,14 @@
     ai: {
       status: () => state.aiStatus,
       running: () => clone(state.aiRunning),
+      paying: () => false,
       run: (context, vars, options) => {
         const opts = options && typeof options === 'object' ? { ...options } : {};
         const signal = opts.signal || null;
         delete opts.signal;
         return call('ai.run', [context, vars, opts], { signal });
       },
+      ask: () => Promise.reject(makeClientError({ code: 'NOT_SUPPORTED', message: 'room.ai.ask is not simulated in local preview' })),
     },
   };
 

@@ -39,7 +39,7 @@ func emptyObject(raw json.RawMessage) bool {
 func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []string {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
-	hostPays := false
+	roomPays := false
 	if s := string(bytes.TrimSpace(funding)); s != "" && s != "null" && !emptyObject(funding) {
 		var f struct {
 			Modes         []string `json:"modes"`
@@ -51,7 +51,7 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 		if err := strictJSON(funding, &f); err != nil {
 			add(`%s accepts only modes, spendingShown, seated and freeFallback`, where)
 		} else {
-			hostPays = slices.Contains(f.Modes, "host")
+			roomPays = slices.Contains(f.Modes, "host") || slices.Contains(f.Modes, "split")
 			modes := slices.Clone(f.Modes)
 			slices.Sort(modes)
 			if len(modes) == 0 || len(slices.Compact(modes)) != len(f.Modes) || slices.ContainsFunc(modes, func(m string) bool { return m != "host" && m != "split" }) {
@@ -106,12 +106,15 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 			add(`%s.role must be "shared", "personal" or "triggered"`, where)
 		}
 	}
-	if len(problems) == 0 && hostPays {
-		if !shared {
+	if len(problems) == 0 && roomPays {
+		// A card with no AI contexts may still declare roomFunding.modes to open
+		// a messages-only room on the site; when contexts exist, at least one must
+		// be marked shared for room funding to cover them.
+		if len(contexts) > 0 && !shared {
 			add(`%s: roomFunding needs at least one context with "room": {"role": "shared"}`, ManifestFile)
 		}
 		if len(needed) > 0 {
-			add(`contexts %s are paid by the member who uses them, which is not available yet; add "optional": true to room if the game can be finished without them`, strings.Join(needed, ", "))
+			add(`contexts %s are not covered by host/split room funding; add "optional": true to room if the game can be finished without them`, strings.Join(needed, ", "))
 		}
 	}
 	return problems

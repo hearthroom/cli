@@ -687,27 +687,32 @@
       ...Object.fromEntries(['create', 'join', 'open', 'next', 'spectate', 'leave', 'update', 'remove', 'end', 'send', 'forward', 'messages'].map((name) => [name, later])),
       data: { get: refuse, keys: refuse, version: refuse, set: later, remove: later, write: later },
       lead: { get: refuse, claim: later, release: later, pass: later },
-      ai: { status: refuse, running: refuse, run: later },
+      ai: { status: refuse, running: refuse, paying: refuse, run: later, ask: later },
     };
   }
 
   const sdk = {
     version: '1',
-    capabilities: () => ({
-      contexts: contextsOn,
-      runningBubble: contextsOn,
-      channels: contextsOn,
-      // The preview has no player model picker; cards fall back to their own list.
-      modelPicker: false,
-      saves: true,
-      saveGuard,
-      archive: true,
-      send: true,
-      edit: true,
-      shared: true,
-      rooms: roomAttached,
-      roomAi: roomAttached && Boolean(roomAiCheck()),
-    }),
+    capabilities: () => {
+      const caps = {
+        contexts: contextsOn,
+        runningBubble: contextsOn,
+        channels: contextsOn,
+        // The preview has no player model picker; cards fall back to their own list.
+        modelPicker: false,
+        saves: true,
+        saveGuard,
+        archive: true,
+        send: true,
+        edit: true,
+        shared: true,
+        rooms: roomAttached,
+        roomAi: roomAttached && Boolean(roomAiCheck()),
+      };
+      // Non-enumerable when unavailable, matching the sandbox contract.
+      Object.defineProperty(caps, 'roomAsk', { value: false, enumerable: false });
+      return caps;
+    },
     on(event, fn) {
       if (typeof fn !== 'function') return () => {};
       if (!listeners.has(event)) listeners.set(event, new Set());

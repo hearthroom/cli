@@ -140,6 +140,8 @@ test('room-bridge.js fails clearly when SharedWorker is unavailable (no hanging 
     () => tab.sdk.room.create({ capacity: 4 }),
     (err) => err?.code === 'NOT_SUPPORTED' && /SharedWorker/i.test(err?.message ?? ''),
   );
+  assert.throws(() => tab.sdk.room.ai.paying(), (err) => err?.code === 'NOT_SUPPORTED');
+  await assert.rejects(() => tab.sdk.room.ai.ask('advisor', {}, { step: 's1' }), (err) => err?.code === 'NOT_SUPPORTED');
 });
 
 test('shipped room-bridge.js + hub: seating, spectator=1, tab close disconnect/handover/reconnect, isolated aborts, AI & text controls', async () => {
@@ -157,6 +159,11 @@ test('shipped room-bridge.js + hub: seating, spectator=1, tab close disconnect/h
 
     assert.equal(p1.sdk.capabilities().rooms, true);
     assert.equal(p1.sdk.capabilities().roomAi, true);
+    assert.equal(p1.sdk.room.ai.paying(), false);
+    await assert.rejects(
+      () => p1.sdk.room.ai.ask('advisor', {}, { step: 's1' }),
+      (err) => err?.code === 'NOT_SUPPORTED',
+    );
     assert.equal(p1.sdk.room.members().length, 2);
 
     // 2. Spectator tab reads ?spectator=1 and joins as spectator automatically

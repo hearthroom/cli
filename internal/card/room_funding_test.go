@@ -18,8 +18,13 @@ func TestCheckRoomFunding(t *testing.T) {
 		{"taken back", `{}`, []string{ctx("a", ``)}, ""},
 		{"taken back formatted", "{\r\n }", []string{ctx("a", ``)}, ""},
 		{"host pays", `{"modes":["host"],"spendingShown":"each_call","seated":true,"freeFallback":"skip"}`, []string{shared}, ""},
+		{"host and split", `{"modes":["host","split"]}`, []string{shared}, ""},
+		{"messages only split", `{"modes":["split"]}`, nil, ""},
+		{"messages only host", `{"modes":["host"]}`, nil, ""},
+		{"split only with shared", `{"modes":["split"]}`, []string{shared, ctx("tip", `,"room":{"role":"personal","optional":true}`)}, ""},
 		{"an optional helper", `{"modes":["host"]}`, []string{shared, ctx("tip", `,"room":{"role":"personal","optional":true}`)}, ""},
-		{"split only, reserved", `{"modes":["split"]}`, []string{ctx("tip", `,"room":{"role":"personal"}`)}, ""},
+		{"split only without shared", `{"modes":["split"]}`, []string{ctx("tip", `,"room":{"role":"personal","optional":true}`)}, "at least one context"},
+		{"split with needed personal", `{"modes":["split"]}`, []string{shared, ctx("tip", `,"room":{"role":"personal"}`)}, `optional`},
 		{"no modes", `{"seated":true}`, []string{shared}, "modes"},
 		{"repeated mode", `{"modes":["host","host"]}`, []string{shared}, "modes"},
 		{"unknown mode", `{"modes":["free"]}`, []string{shared}, "modes"},
@@ -51,6 +56,11 @@ func TestCheckRoomFunding(t *testing.T) {
 		}
 		if tc.want != "" && (len(got) != 1 || !strings.Contains(got[0], tc.want)) {
 			t.Errorf("%s: %v, want one naming %q", tc.name, got, tc.want)
+		}
+		for _, p := range got {
+			if strings.Contains(p, "not available yet") {
+				t.Errorf("%s: stale message %q", tc.name, p)
+			}
 		}
 	}
 }

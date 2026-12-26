@@ -78,14 +78,15 @@ Single play ignores this section. In a room, a context can be called only when i
 `roomFunding` in `card.json` says who may cover the AI credits of its shared contexts:
 
 ```json
-"roomFunding": { "modes": ["host"], "spendingShown": "after_room" }
+"roomFunding": { "modes": ["host", "split"], "spendingShown": "after_room" }
 ```
 
-- `modes`: `"host"` lets one member cover them for everyone. `"split"` is reserved.
+- `modes`: `"host"` lets one member cover shared AI credits for everyone; `"split"` lets participating members split them. List one or both.
 - `spendingShown`: `"after_room"` (default) lists the charges once the room ends, `"each_call"` as they happen. The times of single charges tell everyone who just acted, so keep the default for games with hidden actions.
-- `seated` (`true` or `false`) and `freeFallback` (`"skip"` or `"custom"`) are accepted and not used yet.
+- `seated` (`true` or `false`): set `true` for cards with assigned seats.
+- `freeFallback` (`"skip"` or `"custom"`): `"custom"` lets the card handle play without shared AI.
 
-`personal` contexts cannot be used yet. A card whose personal context lacks `"optional": true` cannot have its credits covered by one member, because the game could not be finished; `card check` reports it. Leaving `roomFunding` out of a push keeps the saved setting; write `"roomFunding": {}` to clear it.
+`host`, `split` and `personal` are all open (`triggered` is accepted and reserved). A messages-only card with no `contexts/` may still declare `roomFunding.modes` to open rooms on the site. When a card declares contexts and uses `host` or `split` room funding, at least one context must declare `"room": {"role": "shared"}`, and every `personal` (or `triggered`) context must still declare `"optional": true` so the game can be finished even if members skip personal calls; otherwise room funding is not enabled and `card check` reports it. Leaving `roomFunding` out of a push keeps the saved setting; write `"roomFunding": {}` to clear it.
 
 ## Tools
 

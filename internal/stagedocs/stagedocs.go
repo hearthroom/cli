@@ -32,9 +32,12 @@ type Item struct {
 }
 
 var (
-	indexLine = regexp.MustCompile(`(?m)^- \[(.+?)\]\((https://\S+/stage/([a-z-]+))\.md\): (.+)$`)
-	heading   = regexp.MustCompile("(?m)^#{2,3} .*$")
-	itemName  = regexp.MustCompile("^### `([^`]+)`$")
+	indexLine   = regexp.MustCompile(`(?m)^- \[(.+?)\]\((https://\S+/stage/([a-z-]+))\.md\): (.+)$`)
+	heading     = regexp.MustCompile("(?m)^#{2,3} .*$")
+	itemName    = regexp.MustCompile("^### `([^`]+)`$")
+	tableRow    = regexp.MustCompile("^\\| `([^`]+)` \\| (.+) \\|$")
+	tableMethod = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$`)
+	tableEvent  = regexp.MustCompile(`^[a-z][a-zA-Z0-9]*:[a-zA-Z0-9:]+$`)
 )
 
 func read(name string) string {
@@ -68,7 +71,10 @@ func Page(topic string) string {
 // Items lists every function and event that has an entry.
 var Items = sync.OnceValue(func() []Item {
 	var out []Item
-	for _, t := range Topics() {
+	seen := map[string]bool{}
+	topics := Topics()
+	// Pass 1: dedicated `### ` sections across all topics take precedence.
+	for _, t := range topics {
 		text := read(t.Name)
 		at := heading.FindAllStringIndex(text, -1)
 		for i, h := range at {
@@ -80,7 +86,58 @@ var Items = sync.OnceValue(func() []Item {
 			if i+1 < len(at) {
 				end = at[i+1][0]
 			}
+			seen[m[1]] = true
 			out = append(out, Item{Name: m[1], Topic: t.Name, URL: t.URL, Content: strings.TrimSpace(text[h[0]:end]) + "\n"})
+		}
+	}
+	// Pass 2: topics that document methods and events concisely in `| Name | Meaning |`
+	// tables (for example `room.create` as shorthand for `sdk.room.create`).
+	for _, t := range topics {
+		lines := strings.Split(read(t.Name), "\n")
+		inNameTable := false
+		for i, line := range lines {
+			if line == "| Name | Meaning |" && i+1 < len(lines) && strings.HasPrefix(lines[i+1], "|--") {
+				inNameTable = true
+				continue
+			}
+			if inNameTable && strings.HasPrefix(line, "|--") {
+				continue
+			}
+			if !strings.HasPrefix(line, "|") {
+				inNameTable = false
+				continue
+			}
+			if !inNameTable {
+				continue
+			}
+			m := tableRow.FindStringSubmatch(line)
+			if m == nil {
+				continue
+			}
+			rawName, meaning := m[1], strings.TrimSpace(m[2])
+			var name string
+			switch {
+			case tableMethod.MatchString(rawName):
+				if strings.HasPrefix(rawName, "sdk.") {
+					name = rawName
+				} else {
+					name = "sdk." + rawName
+				}
+			case tableEvent.MatchString(rawName):
+				name = rawName
+			default:
+				continue
+			}
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			out = append(out, Item{
+				Name:    name,
+				Topic:   t.Name,
+				URL:     t.URL,
+				Content: "### `" + name + "`\n\n" + meaning + "\n",
+			})
 		}
 	}
 	return out

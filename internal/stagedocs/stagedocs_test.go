@@ -73,6 +73,26 @@ func TestEntryIsOnlyThatFunction(t *testing.T) {
 	}
 }
 
+func TestTableMethodAndEventEntries(t *testing.T) {
+	create, ok := Entry("sdk.room.create")
+	if !ok || create.Topic != "rooms" || !strings.HasPrefix(create.Content, "### `sdk.room.create`\n") || !strings.Contains(create.Content, "capacity") {
+		t.Fatalf("sdk.room.create = %+v, ok=%v", create, ok)
+	}
+	ev, ok := Entry("room:ai")
+	if !ok || ev.Topic != "rooms" || !strings.HasPrefix(ev.Content, "### `room:ai`\n") {
+		t.Fatalf("room:ai = %+v, ok=%v", ev, ok)
+	}
+	if _, ok := Entry("sdk.room.nonexistent"); ok {
+		t.Fatal("found entry for nonexistent room method")
+	}
+	if _, ok := Entry("ROOM_UNAVAILABLE"); ok {
+		t.Fatal("error code should be matched by Row, not Entry")
+	}
+	if row, ok := Row("ROOM_UNAVAILABLE"); !ok || row.Topic != "rooms" {
+		t.Fatalf("Row(ROOM_UNAVAILABLE) = %+v, ok=%v", row, ok)
+	}
+}
+
 func TestRowFindsNamesThatStandInTables(t *testing.T) {
 	it, ok := Row("BUSY")
 	if !ok || it.Topic != "errors" || !strings.Contains(it.Content, "| `BUSY` | ") || !strings.Contains(it.Content, "| errors |") {

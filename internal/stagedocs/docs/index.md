@@ -25,6 +25,7 @@ Everything a Hearthroom card's scripts and styles can use. Read the topic you ne
 - [Share links](https://sukisuki.ai/en/developers/stage/share.md): Make a link that tells the card what a friend has chosen, draw a QR code for it, and collect the friends' answers.
 - [Votes, counters and rankings](https://sukisuki.ai/en/developers/stage/shared.md): Numbers that all players of a card share, such as a vote, a common goal, or a list of the best.
 - [Extensions](https://sukisuki.ai/en/developers/stage/workshop.md): Read which extensions are active in the conversation, switch the author's own DLC, and switch groups of its Lorebook.
+- [Multiplayer rooms](https://sukisuki.ai/en/developers/stage/rooms.md): Use sdk.room to connect two players, exchange messages, share private data, hand over control and call room AI.
 - [Error codes](https://sukisuki.ai/en/developers/stage/errors.md): Every `error.code` that `sdk` gives, what it means, and which ones are worth another try.
 - [Limits](https://sukisuki.ai/en/developers/stage/limits.md): All sizes and numbers in one place.
 

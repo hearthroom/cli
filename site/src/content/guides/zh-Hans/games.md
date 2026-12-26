@@ -116,7 +116,7 @@ hearthroom game preview my-game
 
 `game test` 需要 Node.js。它不经过浏览器，直接按游戏定义重放命令日志和录制的模型工具调用，并输出最终状态的哈希。同一份日志和回复，在 Node、Phaser 和 Three.js 中得到的哈希相同。命令日志可以是命令数组，也可以是包含字符串 `seed` 和 `commands` 数组的对象；每条命令包含 `name`、`args`，`source` 可选。录制的工具调用包含 `name`、`args` 和 `valid: true`。
 
-`game preview` 用内置的合成 SDK 在本地离线运行全页游戏（AI 调用走本地假响应，不花点数），在 `preview/game-shots/` 输出手机（`390x844`，模拟触控）和桌面（`1440x900`）截图及 `report.json`，并列出控制台错误、未捕获异常和素材请求失败；加上 `--serve` 会保留可交互的本地网址。
+`game preview` 用内置的合成 SDK 在本地离线运行全页游戏（AI 调用走本地假响应，不花点数），在 `preview/game-shots/` 输出手机（`390x844`，模拟触控）和桌面（`1440x900`）截图及 `report.json`，并列出控制台错误、未捕获异常和素材请求失败；加上 `--serve` 会保留可交互的本地网址，加上 `--players N`（`2..32`，可配 `--open`）则启用内置本地多人房间模拟器（不可与 `--check` 同时使用）。
 
 ## 发布
 

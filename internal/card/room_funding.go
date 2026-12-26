@@ -29,13 +29,18 @@ func emptyList(raw json.RawMessage) bool {
 	return len(raw) == 0 || json.Unmarshal(raw, &list) == nil && len(list) == 0
 }
 
+func emptyObject(raw json.RawMessage) bool {
+	var obj map[string]json.RawMessage
+	return json.Unmarshal(raw, &obj) == nil && len(obj) == 0
+}
+
 // CheckRoomFunding returns the problems in the payment settings of card.json and contexts/.
 // {} and null take the setting back.
 func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []string {
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 	hostPays := false
-	if s := string(bytes.TrimSpace(funding)); s != "" && s != "null" && s != "{}" {
+	if s := string(bytes.TrimSpace(funding)); s != "" && s != "null" && !emptyObject(funding) {
 		var f struct {
 			Modes         []string `json:"modes"`
 			SpendingShown string   `json:"spendingShown"`

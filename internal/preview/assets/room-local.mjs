@@ -1656,11 +1656,11 @@ export function createLocalRooms(options = {}) {
           if (!isPlainObject(opts)) throw roomError('INVALID_ARGS', 'invalid set options');
           if (value === undefined) throw roomError('INVALID_ARGS', 'value is required');
           const res = await roomApi.data.write([{ key, value, ...opts }]);
-          return res[0];
+          return { version: res.versions[key] };
         },
         async remove(key, opts = {}) {
           if (!isPlainObject(opts)) throw roomError('INVALID_ARGS', 'invalid remove options');
-          await roomApi.data.write([{ key, delete: true, ...opts }]);
+          await roomApi.data.write([{ key, remove: true, ...opts }]);
         },
         async write(changes = []) {
           const startRoom = win.room;
@@ -1673,7 +1673,7 @@ export function createLocalRooms(options = {}) {
             if (!isPlainObject(ch) || typeof ch.key !== 'string' || !KEY_RE.test(ch.key)) {
               throw roomError('INVALID_ARGS', 'invalid key');
             }
-            const deleting = ch.delete === true;
+            const deleting = ch.remove === true;
             let value;
             if (!deleting) {
               if (ch.value === undefined) throw roomError('INVALID_ARGS', 'value is required');
@@ -1784,10 +1784,11 @@ export function createLocalRooms(options = {}) {
                 key,
                 version: readableNow ? version : null,
                 value: readableNow ? clone(entry.value) : undefined,
+                removed: !readableNow,
               });
             }
           }
-          return applied.map(({ key, version }) => ({ key, version }));
+          return { versions: Object.fromEntries(applied.map(({ key, version }) => [key, version])) };
         },
       },
       lead: {

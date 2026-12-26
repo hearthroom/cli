@@ -16,6 +16,7 @@ func TestCheckRoomFunding(t *testing.T) {
 	}{
 		{"nothing", ``, []string{ctx("a", ``)}, ""},
 		{"taken back", `{}`, []string{ctx("a", ``)}, ""},
+		{"taken back formatted", "{\r\n }", []string{ctx("a", ``)}, ""},
 		{"host pays", `{"modes":["host"],"spendingShown":"each_call","seated":true,"freeFallback":"skip"}`, []string{shared}, ""},
 		{"an optional helper", `{"modes":["host"]}`, []string{shared, ctx("tip", `,"room":{"role":"personal","optional":true}`)}, ""},
 		{"split only, reserved", `{"modes":["split"]}`, []string{ctx("tip", `,"room":{"role":"personal"}`)}, ""},

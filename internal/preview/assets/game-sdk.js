@@ -1456,7 +1456,7 @@
   if (cfg.multiplayer) {
     window.__HR_GAME_PREVIEW_ATTACH_ROOM__ = function (roomApi, meta) {
       sdk.room = roomApi;
-      roomAttached = true;
+      roomAttached = meta && typeof meta.rooms === 'boolean' ? meta.rooms : true;
       roomAiCheck = meta && typeof meta.roomAi === 'function' ? meta.roomAi : () => false;
       return emit;
     };

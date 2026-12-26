@@ -44,6 +44,7 @@ function openBridgeTab(hub, { search = '?player=1&name=Alice', hasSharedWorker =
   const listeners = new Map();
   const winListeners = new Map();
   let roomApi = null;
+  let roomAttached = false;
   let roomAiCheck = () => false;
   let detachHub = null;
 
@@ -67,6 +68,7 @@ function openBridgeTab(hub, { search = '?player=1&name=Alice', hasSharedWorker =
     __HR_GAME_PREVIEW_CONFIG__: { cardKey: 'test-card', theme: 'dark', locale: 'zh-Hant', multiplayer: { players: 4, workerUrl: '/__hr_preview/room-worker.mjs' } },
     __HR_GAME_PREVIEW_ATTACH_ROOM__(api, meta) {
       roomApi = api;
+      roomAttached = meta && typeof meta.rooms === 'boolean' ? meta.rooms : true;
       roomAiCheck = meta?.roomAi ?? (() => false);
       return emit;
     },
@@ -92,7 +94,7 @@ function openBridgeTab(hub, { search = '?player=1&name=Alice', hasSharedWorker =
   vm.runInNewContext(BRIDGE_SRC, sandbox, { filename: 'room-bridge.js' });
 
   const sdk = {
-    capabilities: () => ({ rooms: true, roomAi: Boolean(roomAiCheck()) }),
+    capabilities: () => ({ rooms: roomAttached, roomAi: roomAttached && Boolean(roomAiCheck()) }),
     room: roomApi,
     on(ev, fn) {
       if (!listeners.has(ev)) listeners.set(ev, new Set());
@@ -133,6 +135,7 @@ test('embedded room-local.mjs exports only createLocalRooms with all null limits
 test('room-bridge.js fails clearly when SharedWorker is unavailable (no hanging fallback)', async () => {
   const hub = createRoomHub(roomLocal.createLocalRooms);
   const tab = openBridgeTab(hub, { search: '?player=1&name=Alice', hasSharedWorker: false });
+  assert.equal(tab.sdk.capabilities().rooms, false);
   await assert.rejects(
     () => tab.sdk.room.create({ capacity: 4 }),
     (err) => err?.code === 'NOT_SUPPORTED' && /SharedWorker/i.test(err?.message ?? ''),
@@ -167,16 +170,33 @@ test('shipped room-bridge.js + hub: seating, spectator=1, tab close disconnect/h
     spec.closeTab();
     await flush(hub);
 
-    // 3. Hidden data isolation + data.keys() / data.remove()
-    await p1.sdk.room.data.set('publicState', { round: 1 });
+    // 3. Hidden data isolation + data.version() / data.write({ remove: true }) / room:data removed
+    const p2DataEvents = [];
+    p2.sdk.on('room:data', (ev) => p2DataEvents.push(ev));
+    assert.equal(p1.sdk.room.data.version('publicState'), null, 'missing key version must be null');
+    const setRes = await p1.sdk.room.data.set('publicState', { round: 1 }, { ifVersion: p1.sdk.room.data.version('publicState') });
+    assert.equal(typeof setRes.version, 'string');
     await p1.sdk.room.data.set('leadSecret', { wolf: 'Bob' }, { readers: 'lead' });
     await flush(hub);
     assert.deepEqual([...p1.sdk.room.data.keys()], ['leadSecret', 'publicState']);
     assert.deepEqual([...p2.sdk.room.data.keys()], ['publicState']);
     assert.equal(p2.sdk.room.data.get('leadSecret'), undefined);
-    await p1.sdk.room.data.remove('publicState');
+    assert.equal(p2.sdk.room.data.version('leadSecret'), null, 'unreadable key version must be null');
+    assert.equal(p2DataEvents.at(-1)?.key, 'publicState');
+    assert.equal(p2DataEvents.at(-1)?.removed, false);
+    const writeRes = await p1.sdk.room.data.write([
+      { key: 'publicState', remove: true, ifVersion: setRes.version },
+      { key: 'phase', value: 'night' },
+    ]);
+    assert.equal(writeRes.versions.publicState, null);
+    assert.equal(typeof writeRes.versions.phase, 'string');
     await flush(hub);
     assert.equal(p2.sdk.room.data.get('publicState'), undefined);
+    assert.equal(p2.sdk.room.data.version('publicState'), null);
+    assert.equal(p2DataEvents.find((e) => e.key === 'publicState' && e.removed === true)?.removed, true);
+    await p1.sdk.room.data.remove('phase');
+    await flush(hub);
+    assert.equal(p2.sdk.room.data.get('phase'), undefined);
 
     // 4. Closing P1's tab disconnects P1 -> advancing timers turns P1 offline and hands lead & host to P2 -> reopening P1 gets pending()='rejoin' and rejoins via join()
     p1.closeTab();

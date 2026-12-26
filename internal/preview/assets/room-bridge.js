@@ -56,7 +56,7 @@
       data: { get: fail, keys: fail, version: fail, set: failAsync, remove: failAsync, write: failAsync },
       lead: { get: fail, claim: failAsync, release: failAsync, pass: failAsync },
       ai: { status: fail, running: fail, run: failAsync },
-    }, { roomAi: () => false });
+    }, { rooms: false, roomAi: () => false });
     return;
   }
 
@@ -236,7 +236,7 @@
       version: (key) => {
         requireVisited();
         const k = assertRoomKey(key);
-        return hasOwn(state.versions, k) ? state.versions[k] : 0;
+        return hasOwn(state.versions, k) ? state.versions[k] : null;
       },
       set: (key, value, options) => call('data.set', options === undefined ? [key, value] : [key, value, options]),
       remove: (key, options) => call('data.remove', options === undefined ? [key] : [key, options]),

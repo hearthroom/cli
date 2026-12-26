@@ -34,6 +34,10 @@ func TestCheckRoomFunding(t *testing.T) {
 		{"optional shared", ``, []string{ctx("a", `,"room":{"role":"shared","optional":true}`)}, "room.optional"},
 		{"takeover personal", ``, []string{ctx("a", `,"room":{"role":"personal","allowTakeover":true}`)}, "room.allowTakeover"},
 		{"personal with history", ``, []string{`{"id":"a","history":"append","room":{"role":"personal"}}`}, `"history": "none"`},
+		{"shared channel history", `{"modes":["host"]}`, []string{`{"id":"wolf","history":{"from":"channel","select":{"audience":["public"]},"render":"{{speaker}}: {{text}}"},"room":{"role":"shared"}}`}, ""},
+		{"personal channel history", ``, []string{`{"id":"a","history":{"from":"channel","select":{"audience":["public"]},"render":"{{speaker}}: {{text}}"},"room":{"role":"personal"}}`}, `"history": "none"`},
+		{"include left empty", ``, []string{ctx("a", `,"include":[ ],"room":{"role":"personal"}`)}, ""},
+		{"include that is not a list", ``, []string{ctx("a", `,"include":{"from":"main"},"room":{"role":"personal"}`)}, "no include"},
 		{"personal that reads", ``, []string{ctx("a", `,"include":[{"from":"main","turns":1}],"room":{"role":"personal"}`)}, "no include"},
 	} {
 		var contexts []json.RawMessage

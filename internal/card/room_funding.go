@@ -24,6 +24,11 @@ func strictJSON(raw json.RawMessage, into any) error {
 	return dec.Decode(into)
 }
 
+func emptyList(raw json.RawMessage) bool {
+	var list []json.RawMessage
+	return len(raw) == 0 || json.Unmarshal(raw, &list) == nil && len(list) == 0
+}
+
 // CheckRoomFunding returns the problems in the payment settings of card.json and contexts/.
 // {} and null take the setting back.
 func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []string {
@@ -58,11 +63,13 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 	shared := false
 	var needed []string
 	for _, raw := range contexts {
+		// history and include have several shapes; one this struct cannot hold would hide the
+		// whole context from the checks below.
 		var c struct {
-			ID      string            `json:"id"`
-			History string            `json:"history"`
-			Include []json.RawMessage `json:"include"`
-			Room    json.RawMessage   `json:"room"`
+			ID      string          `json:"id"`
+			History json.RawMessage `json:"history"`
+			Include json.RawMessage `json:"include"`
+			Room    json.RawMessage `json:"room"`
 		}
 		if json.Unmarshal(raw, &c) != nil || len(c.Room) == 0 || string(c.Room) == "null" {
 			continue
@@ -84,7 +91,7 @@ func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []str
 				add(`%s.allowTakeover applies only to "shared"`, where)
 			}
 			// Its answer belongs to one member, so it keeps and reads nothing shared.
-			if room.Role == "personal" && (c.History != "none" || len(c.Include) > 0) {
+			if room.Role == "personal" && (string(c.History) != `"none"` || !emptyList(c.Include)) {
 				add(`%s: a "personal" context needs "history": "none" and no include`, where)
 			}
 			if !room.Optional {

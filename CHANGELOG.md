@@ -8,6 +8,7 @@
 - After a push clears the opening page or `rules.json`, a card that opened on its page starts from its opening message again, when it has one and no page or opening choice is left.
 - `card visibility set public` on a card that is already public says so and changes nothing. It answered "review_required" for some public cards, although nothing was wrong with them.
 - When a card does need a review first, `card visibility set public` says why and what to run next.
+- For a card entered in an event, `card visibility set` and `card submit` explain what the event holds back. They showed only the error code.
 - `card submit` no longer asks for a second submission after it finishes one that an older version started. The second one was not needed.
 
 ## 0.13.47

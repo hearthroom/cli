@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hearthroom/cli/internal/api"
 )
 
 func visibilityBody(fields string) string {
@@ -17,6 +19,7 @@ func TestVisibilitySetPublicOnAPublicCardSaysSo(t *testing.T) {
 		{"approved before access records", `"access":"public","effectiveAccess":"public","revisionState":"unknown","actions":["set_private","set_unlisted","submit_update"]`, ""},
 		{"unchanged", `"access":"public","effectiveAccess":"public","revisionState":"same","actions":["set_private","set_unlisted","restore_public"]`, ""},
 		{"edited after approval", `"access":"public","effectiveAccess":"public","revisionState":"changed","actions":["set_private","set_unlisted","submit_update"]`, "hearthroom card submit"},
+		{"update waiting for review", `"access":"public","effectiveAccess":"public","update":"pending","revisionState":"changed","actions":["set_private","set_unlisted","cancel_review"]`, "update is waiting for review"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fail := func(http.ResponseWriter, *http.Request) { t.Error("a public card was sent another change") }
@@ -26,6 +29,9 @@ func TestVisibilitySetPublicOnAPublicCardSaysSo(t *testing.T) {
 				t.Fatalf("%s %v", out, err)
 			}
 			text, _, err := runCLI(t, "card", "visibility", "set", "public", dir, "--api", srv.URL, "--site", srv.URL, "--config-dir", cfg)
+			if strings.Contains(tc.hint, "waiting") && strings.Contains(out+text, "card submit") {
+				t.Fatalf("a waiting update was sent to review again: %s %s", out, text)
+			}
 			if err != nil || !strings.Contains(text, "already public") || !strings.Contains(text, tc.hint) {
 				t.Fatalf("%s %v", text, err)
 			}
@@ -76,5 +82,29 @@ func TestVisibilityReviewRequiredNamesTheNextStep(t *testing.T) {
 				t.Fatalf("submit advice: %v", err)
 			}
 		})
+	}
+}
+
+// An event card's access is held by the event. Submitting it again does not open it, and updates
+// may be paused, so the message must not send the author there.
+func TestVisibilityOfAnEventCardIsNotSentToReview(t *testing.T) {
+	for target, want := range map[string]string{"public": "try again later", "unlisted": "cannot be shared by link"} {
+		t.Run(target, func(t *testing.T) {
+			srv, dir, cfg := visibilityFixture(t, func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(409)
+				_, _ = w.Write([]byte(`{"error":"event_entry_locked"}`))
+			}, func(http.ResponseWriter, *http.Request) { t.Error("definitive rejection read as unknown") })
+			_, err := visibilityRun(t, srv, dir, cfg, "set", target)
+			if err == nil || !strings.Contains(err.Error(), "event_entry_locked") || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "card submit") {
+				t.Fatalf("%v", err)
+			}
+		})
+	}
+}
+
+func TestSubmitDuringAnEventPauseNamesTheNextStep(t *testing.T) {
+	err := submitError(&api.Error{Status: 409, Code: "event_content_locked"}, "card")
+	if !strings.Contains(err.Error(), "event_content_locked") || !strings.Contains(err.Error(), "until updates resume") {
+		t.Fatalf("%v", err)
 	}
 }

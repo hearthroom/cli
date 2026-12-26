@@ -757,6 +757,8 @@ func submitError(err error, dir string) error {
 		if json.Unmarshal(raw, &detail) == nil && detail.Hint != "" {
 			return output.Exit(2, hintError{detail.Hint, err})
 		}
+	case "event_content_locked":
+		return output.Exit(2, fmt.Errorf("%w: the card is entered in an event whose updates are paused. Wait until updates resume, or ask an event administrator for an exception", err))
 	case "submission_pending":
 		return output.Exit(2, fmt.Errorf("%w: the card is already waiting for review", err))
 	case "weekly_quota_exceeded":

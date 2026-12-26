@@ -145,6 +145,12 @@ func (a *App) runVisibility(cmd *cobra.Command, args []string, target string) er
 					if remote.Code == "review_required" {
 						return reviewRequiredError(err, latest.WorkVisibility, dir)
 					}
+					if remote.Code == "event_entry_locked" {
+						if pending.TargetAccess == "unlisted" {
+							return output.Exit(2, fmt.Errorf("%w: a card entered in an event cannot be shared by link", err))
+						}
+						return output.Exit(2, fmt.Errorf("%w: the card is entered in an event and cannot be made public now. If it was already public before, try again later. If not, it becomes public with the event after it passes review", err))
+					}
 					if remote.Code == "cover_required" {
 						return output.Exit(2, fmt.Errorf("%w: restoring public access requires a portrait cover, and the approved version has none. Set media.portrait (or media.background) in card.json, push with `hearthroom card push %s`, and submit the updated card with `hearthroom card submit %s`", err, dir, dir))
 					}
@@ -265,7 +271,9 @@ func (a *App) runVisibility(cmd *cobra.Command, args []string, target string) er
 // review_required when the card was approved without an access record or edited since,
 // which reads as if a public card had lost its approval.
 func (a *App) alreadyPublic(r visibilityResult, dir string) error {
-	if visibilityString(r.WorkVisibility, "revisionState") == "changed" {
+	if visibilityString(r.WorkVisibility, "update") == "pending" {
+		r.Hint = "Players see the approved version. Your update is waiting for review."
+	} else if visibilityString(r.WorkVisibility, "revisionState") == "changed" {
 		r.Hint = fmt.Sprintf("Players see the approved version. To publish later changes, run `hearthroom card submit %s`.", dir)
 	}
 	if a.Out.JSON {

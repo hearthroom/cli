@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hearthroom/cli/internal/cardtools"
 )
@@ -132,5 +133,59 @@ func TestToolNumbersFollowProviderRange(t *testing.T) {
 	}
 	if got := set.ValidateCall("measure", `{"value":1e300}`); !got.Valid {
 		t.Fatalf("in-range number = %+v", got)
+	}
+}
+
+// Exact-number checks (integer, minimum, multipleOf, enum) expand the number
+// text into an arbitrary-precision value. Numbers outside float64 range or with
+// very long text would make one check take minutes, so they are rejected as
+// invalid JSON before validation.
+func TestArgumentNumbersStayInFloatRange(t *testing.T) {
+	set, err := cardtools.Compile([]cardtools.Definition{{Name: "count", Schema: json.RawMessage(`{"type":"object","properties":{"a":{"type":"array","items":{"type":"integer","minimum":0}}}}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	many := `{"a":[` + strings.Repeat("1e300,", 1000) + `1e300]}`
+	for _, args := range []string{`{"a":[1e999999]}`, `{"a":[1e-999999]}`, `{"a":[` + strings.Repeat("9", 400) + `]}`, many} {
+		start := time.Now()
+		got := set.ValidateCall("count", args)
+		if got.Valid || got.Error != "invalid_json" {
+			t.Fatalf("%.20s… accepted: %+v", args, got)
+		}
+		if d := time.Since(start); d > time.Second {
+			t.Fatalf("%.20s… took %v", args, d)
+		}
+	}
+	if got := set.ValidateCall("count", `{"a":[0,1,12345678901234567890,1e300]}`); !got.Valid {
+		t.Fatalf("ordinary numbers rejected: %+v", got)
+	}
+}
+
+// Stored tool results cannot hold NUL, so a result carrying one is rejected and
+// its inert original text has NUL replaced.
+func TestCallResultsNeverCarryNUL(t *testing.T) {
+	set, err := cardtools.Compile([]cardtools.Definition{{Name: "report", Schema: json.RawMessage(`{"type":"object"}`)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		label, name, args, code string
+	}{
+		{"value", "report", `{"text":"a\u0000b"}`, "invalid_json"},
+		{"key", "report", `{"a\u0000b":1}`, "invalid_json"},
+		{"nested", "report", `{"list":[{"text":"\u0000"}]}`, "invalid_json"},
+		{"raw byte", "report", "{\"text\":\"a\x00b\"}", "invalid_json"},
+		{"tool name", "rep\x00ort", `{}`, "unknown_tool"},
+	} {
+		got := set.ValidateCall(tc.name, tc.args)
+		if got.Valid || got.Error != tc.code {
+			t.Errorf("%s: valid=%v code=%s", tc.label, got.Valid, got.Error)
+		}
+		if args, ok := got.Args.(string); !ok || strings.ContainsRune(args, 0) || strings.ContainsRune(got.Name, 0) {
+			t.Errorf("%s: the inert original still carries NUL", tc.label)
+		}
+	}
+	if got := set.ValidateCall("report", `{"text":"a\\u0000b"}`); !got.Valid {
+		t.Errorf("an escaped backslash is ordinary text: %s", got.Error)
 	}
 }

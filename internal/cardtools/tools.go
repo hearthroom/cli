@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/hearthroom/cli/internal/jsonnum"
 )
 
 var ErrDeclaration = errors.New("invalid_card_tools")
@@ -130,7 +132,10 @@ func (s *Set) Definition(name string) (Definition, bool) {
 }
 
 func (s *Set) ValidateCall(name, args string) Result {
-	out := Result{Name: name, Args: args, Error: "invalid_schema"}
+	// A rejected call keeps its original text, which is stored as jsonb too: a
+	// raw NUL byte there would fail the terminal write and the call would never
+	// end.
+	out := Result{Name: withoutNUL(name), Args: withoutNUL(args), Error: "invalid_schema"}
 	if len(args) > MaxArgumentsBytes {
 		out.Args = ""
 		out.Error = "arguments_limit"
@@ -152,10 +157,19 @@ func (s *Set) ValidateCall(name, args string) Result {
 	return out
 }
 
-// decode rejects duplicate keys, trailing JSON, invalid UTF-8 and excessive
-// nesting. A duplicate must not acquire different meanings in two consumers.
-func decode(raw []byte) (any, error) {
-	if !utf8.Valid(raw) {
+func withoutNUL(text string) string { return strings.ReplaceAll(text, "\x00", "\uFFFD") }
+
+// decode rejects duplicate keys, trailing JSON, invalid UTF-8, excessive
+// nesting and NUL. A duplicate must not acquire different meanings in two
+// consumers, and PostgreSQL jsonb cannot store \u0000.
+func decode(raw []byte) (any, error) { return decodeText(raw, false) }
+
+// decodeText is decode with a choice about NUL, so a caller can tell an answer
+// that is refused only for NUL from one that is malformed.
+func decodeText(raw []byte, allowNUL bool) (any, error) {
+	// Exact-number keywords expand the text into an arbitrary-precision value;
+	// 1e999999 alone costs milliseconds and a 64 KiB list of them minutes.
+	if !utf8.Valid(raw) || !jsonnum.Bounded(raw) {
 		return nil, ErrDeclaration
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
@@ -178,7 +192,7 @@ func decode(raw []byte) (any, error) {
 					return nil, e
 				}
 				k, ok := key.(string)
-				if !ok {
+				if !ok || !allowNUL && strings.ContainsRune(k, 0) {
 					return nil, ErrDeclaration
 				}
 				if _, exists := m[k]; exists {
@@ -212,17 +226,13 @@ func decode(raw []byte) (any, error) {
 		case json.Delim('}'), json.Delim(']'):
 			return nil, ErrDeclaration
 		default:
-			// Exact-number keywords expand the text into an arbitrary-precision
-			// value; 1e999999 alone costs milliseconds and a 64 KiB list of them
-			// minutes. Accept only short numbers within float64 range.
+			if text, ok := t.(string); ok && !allowNUL && strings.ContainsRune(text, 0) {
+				return nil, ErrDeclaration
+			}
+			// Accept only short numbers within float64 range.
 			if n, ok := t.(json.Number); ok {
 				if len(n) > 64 {
 					return nil, ErrDeclaration
-				}
-				if i := strings.IndexAny(string(n), "eE"); i >= 0 {
-					if exp, e := strconv.Atoi(string(n[i+1:])); e != nil || exp > 308 || exp < -324 {
-						return nil, ErrDeclaration
-					}
 				}
 				if f, e := strconv.ParseFloat(string(n), 64); e != nil || math.IsInf(f, 0) {
 					return nil, ErrDeclaration

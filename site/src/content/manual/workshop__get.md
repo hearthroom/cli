@@ -12,7 +12,13 @@ Read your extension draft as JSON, including its revision
 ## Usage
 
 ```
-hearthroom workshop get <workshopId>
+hearthroom workshop get <workshopId> [flags]
+```
+
+## Options
+
+```
+      --universal   read your private universal extension (requires chat.play)
 ```
 
 ## Global options

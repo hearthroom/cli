@@ -23,7 +23,7 @@ An original author can add openings, response formatting rules and Lorebook entr
 as DLC. Other creators can add Lorebook entries only. The provider derives the kind
 from ownership and checks the original author's opt-in (closed by default).
 
-Writes require role.write; reads require role.read. These commands read your own
+Card-bound writes require role.write. Reads require role.read. These commands read your own
 extension drafts, never the original agent configuration's private instructions,
 rules or Lorebook. Publication has no content review or revenue share.
 
@@ -33,7 +33,7 @@ Updates and publication actions require --expected-revision to
 protect concurrent edits. Publication returns a provider receipt; community-site
 projection may become available later. Every command accepts --json.`,
 	}
-	c.AddCommand(a.workshopList(), a.workshopCreate(), a.workshopGet(), a.workshopUpdate(), a.workshopAction("publish"), a.workshopAction("unpublish"), a.workshopPolicy(false), a.workshopPolicy(true))
+	c.AddCommand(a.workshopList(), a.workshopCreate(), a.workshopGet(), a.workshopUpdate(), a.workshopDelete(), a.workshopAction("publish"), a.workshopAction("unpublish"), a.workshopPolicy(false), a.workshopPolicy(true))
 	return c
 }
 
@@ -99,18 +99,25 @@ func (a *App) workshopCreate() *cobra.Command {
 }
 
 func (a *App) workshopGet() *cobra.Command {
-	return &cobra.Command{Use: "get <workshopId>", Short: "Read your extension draft as JSON, including its revision", Args: cobra.ExactArgs(1),
+	var universal bool
+	c := &cobra.Command{Use: "get <workshopId>", Short: "Read your extension draft as JSON, including its revision", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := a.RequireAuth(); err != nil {
 				return err
 			}
 			var raw json.RawMessage
-			if err := a.Client().OpenGet(cmd.Context(), "/workshop/draft", url.Values{"workshopId": {args[0]}}, &raw); err != nil {
+			path, key := "/workshop/draft", "workshopId"
+			if universal {
+				path, key = "/workshop/universal/draft", "id"
+			}
+			if err := a.Client().OpenGet(cmd.Context(), path, url.Values{key: {args[0]}}, &raw); err != nil {
 				return err
 			}
 			return a.workshopResult(raw)
 		},
 	}
+	c.Flags().BoolVar(&universal, "universal", false, "read your private universal extension (requires chat.play)")
+	return c
 }
 
 var workshopEditableFields = map[string]bool{
@@ -143,7 +150,7 @@ func workshopSaveBody(data []byte, workshopID string, revision int64, operationI
 			if json.Unmarshal(value, &n) != nil || n != revision {
 				return nil, output.Exitf(2, "draft revision differs from --expected-revision; read the current draft before editing")
 			}
-		case "kind", "card", "published", "changedSincePublish":
+		case "kind", "card", "published", "changedSincePublish", "playerShare":
 		default:
 			return nil, output.Exitf(2, "unsupported Workshop draft field %q; use extension content fields only", key)
 		}
@@ -295,5 +302,53 @@ func (a *App) workshopPolicy(write bool) *cobra.Command {
 		c.Flags().BoolVar(&allowNew, "allow-new", false, "allow new extensions; original-author access required")
 		c.Flags().Int64Var(&revision, "expected-revision", 0, "require this policy revision (required; zero is valid)")
 	}
+	return c
+}
+
+func (a *App) workshopDelete() *cobra.Command {
+	var revision int64
+	var version int32
+	var confirm bool
+	var privateRevision string
+	c := &cobra.Command{Use: "delete <workshopId>", Short: "Permanently delete your own workshop extension",
+		Long: `Delete your extension and its draft. It disappears from discovery and cannot be restored.
+Existing saves and players who already acquired the extension retain access.
+Use workshop get to check the name, revision and published.version before confirming.
+To keep the draft of your own DLC, use workshop unpublish.
+For a private universal extension, check workshop get <workshopId> --universal,
+then use --universal-revision with its revision and --confirm (requires chat.play).
+Existing saves retain the entries. New saves will no longer inherit them.`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("universal-revision") {
+				if !confirm || strings.TrimSpace(privateRevision) == "" || cmd.Flags().Changed("expected-revision") || cmd.Flags().Changed("published-version") {
+					return output.Exitf(2, "private deletion requires --confirm and --universal-revision only")
+				}
+				if err := a.RequireAuth(); err != nil {
+					return err
+				}
+				var raw json.RawMessage
+				if err := a.Client().OpenPost(cmd.Context(), "/workshop/universal/delete", map[string]any{"id": args[0], "revision": privateRevision}, &raw); err != nil {
+					return err
+				}
+				return a.workshopResult(raw)
+			}
+			if !confirm || revision < 1 || version < 0 {
+				return output.Exitf(2, "check workshop get before deletion, then pass --confirm --expected-revision N --published-version V (0 if unpublished)")
+			}
+			if err := a.RequireAuth(); err != nil {
+				return err
+			}
+			var raw json.RawMessage
+			body := map[string]any{"workshopId": args[0], "expectedRevision": revision, "expectedPublishedVersion": version, "confirmDelete": true}
+			if err := a.Client().OpenPost(cmd.Context(), "/workshop/delete", body, &raw); err != nil {
+				return err
+			}
+			return a.workshopResult(raw)
+		}}
+	c.Flags().StringVar(&privateRevision, "universal-revision", "", "private revision from workshop get --universal (use instead of both version flags)")
+	c.Flags().BoolVar(&confirm, "confirm", false, "confirm permanent deletion of this extension")
+	c.Flags().Int64Var(&revision, "expected-revision", 0, "draft revision from workshop get (required)")
+	c.Flags().Int32Var(&version, "published-version", -1, "published.version from workshop get, or 0 if unpublished (required)")
 	return c
 }

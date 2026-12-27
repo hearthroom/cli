@@ -1057,6 +1057,7 @@
     "parent": "hearthroom",
     "children": [
       "workshop/create",
+      "workshop/delete",
       "workshop/get",
       "workshop/list",
       "workshop/policy",
@@ -1070,6 +1071,12 @@
     "slug": "workshop/create",
     "command": "hearthroom workshop create",
     "short": "Create an empty extension draft for an agent configuration",
+    "parent": "workshop"
+  },
+  {
+    "slug": "workshop/delete",
+    "command": "hearthroom workshop delete",
+    "short": "Permanently delete your own workshop extension",
     "parent": "workshop"
   },
   {

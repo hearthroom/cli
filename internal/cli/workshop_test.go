@@ -212,3 +212,70 @@ func TestWorkshopRequiresAuthentication(t *testing.T) {
 		t.Fatalf("requests without auth=%d", calls)
 	}
 }
+
+func TestWorkshopDeleteRequiresExplicitConfirmation(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var body map[string]any
+		if r.Method != "POST" || r.Header.Get("Authorization") != "Bearer tok" || json.NewDecoder(r.Body).Decode(&body) != nil {
+			t.Error("missing authenticated POST")
+		}
+		if r.URL.Path != "/open/v1/workshop/delete" || body["workshopId"] != "mine" || body["confirmDelete"] != true || body["expectedRevision"] != float64(4) || body["expectedPublishedVersion"] != float64(2) {
+			t.Errorf("wrong request %s %+v", r.URL.Path, body)
+		}
+		_, _ = w.Write([]byte(`{"deleted":true}`))
+	}))
+	defer srv.Close()
+	run := func(flags ...string) error {
+		args := []string{"workshop", "delete", "mine", "--api", srv.URL, "--config-dir", cfg, "--json"}
+		_, _, err := runCLI(t, append(args, flags...)...)
+		return err
+	}
+	if run("--expected-revision", "4", "--published-version", "2") == nil || run("--confirm", "--expected-revision", "4") == nil || run("--confirm", "--published-version", "2") == nil || calls != 0 {
+		t.Fatal("missing confirmation or version sent request")
+	}
+	if err := run("--confirm", "--expected-revision", "4", "--published-version", "2"); err != nil || calls != 1 {
+		t.Fatalf("delete: %v calls=%d", err, calls)
+	}
+}
+
+func TestWorkshopPrivateDelete(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		switch r.URL.Path {
+		case "/open/v1/workshop/universal/draft":
+			if r.URL.Query().Get("id") != "mine" {
+				t.Error("missing private target")
+			}
+			_, _ = w.Write([]byte(`{"id":"mine","revision":"own-revision"}`))
+		case "/open/v1/workshop/universal/delete":
+			var body map[string]any
+			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&body) != nil || body["id"] != "mine" || body["revision"] != "own-revision" || len(body) != 2 {
+				t.Error("wrong delete target")
+			}
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		default:
+			t.Error("wrong private route")
+		}
+	}))
+	defer srv.Close()
+	run := func(args ...string) error {
+		_, _, err := runCLI(t, append([]string{"workshop", "--api", srv.URL, "--config-dir", cfg, "--json"}, args...)...)
+		return err
+	}
+	if run("delete", "mine", "--universal-revision", "own-revision") == nil || run("delete", "mine", "--universal-revision", "own-revision", "--confirm", "--published-version", "1") == nil || calls != 0 {
+		t.Fatal("unsafe private confirmation")
+	}
+	if err := run("get", "mine", "--universal"); err != nil {
+		t.Fatal(err)
+	}
+	if err := run("delete", "mine", "--universal-revision", "own-revision", "--confirm"); err != nil || calls != 2 {
+		t.Fatalf("delete %v calls %d", err, calls)
+	}
+}

@@ -12,7 +12,7 @@ An original author can add openings, response formatting rules and Lorebook entr
 as DLC. Other creators can add Lorebook entries only. The provider derives the kind
 from ownership and checks the original author's opt-in (closed by default).
 
-Writes require role.write; reads require role.read. These commands read your own
+Card-bound writes require role.write. Reads require role.read. These commands read your own
 extension drafts, never the original agent configuration's private instructions,
 rules or Lorebook. Publication has no content review or revenue share.
 
@@ -25,6 +25,7 @@ projection may become available later. Every command accepts --json.
 ## Commands
 
 - [`hearthroom workshop create`](/manual/workshop/create/) — Create an empty extension draft for an agent configuration
+- [`hearthroom workshop delete`](/manual/workshop/delete/) — Permanently delete your own workshop extension
 - [`hearthroom workshop get`](/manual/workshop/get/) — Read your extension draft as JSON, including its revision
 - [`hearthroom workshop list`](/manual/workshop/list/) — List your own Workshop drafts and publications
 - [`hearthroom workshop policy`](/manual/workshop/policy/) — Read an agent configuration's Workshop opt-in policy

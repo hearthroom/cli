@@ -118,6 +118,26 @@ hearthroom workshop unpublish <workshopId> \
 This withdraws the publication while retaining the draft. It does not delete
 the original agent configuration or rewrite past conversations.
 
+## Delete your extension
+
+Run `hearthroom workshop get <workshopId> --json` and verify the name. Use
+`revision` and `published.version` from that response. Use 0 for the published
+version when `published` is null.
+
+```sh
+hearthroom workshop delete <workshopId> --expected-revision <revision> --published-version <version> --confirm --json
+```
+
+Deletion permanently removes your draft from editing and stops new installs.
+Community listings update asynchronously. Existing saves and players who
+already acquired the extension retain access. If the version changed, read
+the draft again and review it before deciding whether to delete it.
+
+For a private universal extension, read its name and revision using
+`hearthroom workshop get <workshopId> --universal --json`. With `chat.play`,
+use `hearthroom workshop delete <workshopId> --universal-revision <revision> --confirm`.
+Existing saves retain the entries. New saves no longer inherit them.
+
 ## Original-author opt-in
 
 ```sh

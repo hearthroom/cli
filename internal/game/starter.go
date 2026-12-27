@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/hearthroom/cli/internal/card"
@@ -174,7 +176,32 @@ type ReplayResult struct {
 }
 
 func Replay(ctx context.Context, dir, log, replies string) (ReplayResult, error) {
+	return ReplayWithTrace(ctx, dir, log, replies, "", nil)
+}
+
+// ReplayWithTrace keeps the established game test result separate from the
+// optional projection, even when the command uses --json.
+func ReplayWithTrace(ctx context.Context, dir, log, replies, trace string, paths []string) (ReplayResult, error) {
 	var result ReplayResult
+	fields := ""
+	if trace == "" && len(paths) > 0 {
+		return result, errors.New("--trace-value requires --trace")
+	}
+	if trace != "" {
+		if _, err := os.Lstat(trace); !errors.Is(err, os.ErrNotExist) {
+			return result, errors.New("trace_create: choose a new trace file")
+		}
+		selected := append([]string{}, paths...)
+		for _, p := range selected {
+			if p == "" || !pointer.MatchString(p) {
+				return result, errors.New("--trace-value needs a JSON pointer such as /stats/score")
+			}
+		}
+		slices.Sort(selected)
+		encoded, _ := json.Marshal(slices.Compact(selected))
+		fields = string(encoded)
+	}
+
 	lock, err := component.LoadLock(dir)
 	if err != nil {
 		return result, err
@@ -191,14 +218,28 @@ func Replay(ctx context.Context, dir, log, replies string) (ReplayResult, error)
 	if core == "" {
 		return result, errors.New("install official/game-core (or community/game-core) before running game test")
 	}
-	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-", dir, core, log, replies)
+	cmd := exec.CommandContext(ctx, "node", "--input-type=module", "-", dir, core, log, replies, fields)
 	cmd.Stdin = bytes.NewReader(replayScript)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
+	cmd.Stderr = io.Discard
 	raw, err := cmd.Output()
 	if err != nil {
-		return result, fmt.Errorf("game test requires Node.js and a game definition: %w %s", err, strings.TrimSpace(stderr.String()))
+		return result, fmt.Errorf("game test requires Node.js: %w", err)
 	}
-	err = json.Unmarshal(raw, &result)
-	return result, err
+	var response struct {
+		ReplayResult
+		Diagnostic string          `json:"diagnostic"`
+		Trace      json.RawMessage `json:"trace"`
+	}
+	if err := json.Unmarshal(raw, &response); err != nil {
+		return result, errors.New("invalid game test output: check the definition for writes to stdout")
+	}
+	if response.Diagnostic != "" {
+		return result, errors.New(response.Diagnostic)
+	}
+	if trace != "" {
+		if err := writeTrace(trace, response.Trace); err != nil {
+			return result, err
+		}
+	}
+	return response.ReplayResult, nil
 }

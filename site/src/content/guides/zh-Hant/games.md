@@ -118,6 +118,18 @@ hearthroom game preview my-game
 
 `game preview` 用內建的合成 SDK 在本機離線跑起全頁遊戲（AI 呼叫走本機假回應，不花點數），在 `preview/game-shots/` 產出手機（`390x844`，模擬觸控）與桌機（`1440x900`）截圖及 `report.json`，並列出 console 錯誤、未捕捉例外與素材請求失敗；加上 `--serve` 會保留可互動的本機網址，加上 `--players N`（`2..32`，可搭 `--open`）則啟用內建本機多人房間模擬器（不可與 `--check` 併用）。
 
+### 找出第一個不同的步驟
+
+在 `assets/game/definition.mjs` 用 `export default` 匯出遊戲定義。改規則前跑第一行，改完跑第二行。兩次都用同一份合成操作紀錄，輸出檔名要選還沒用過的。
+
+```sh
+hearthroom game test my-game --log commands.json --trace before.json
+hearthroom game test my-game --log commands.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+紀錄按步序列出指令名、事件名和改動的欄位路徑。如果每一步的 `score` 都是數字，想看分數差多少，兩次測試都加 `--trace-value /score`。名稱、欄位鍵和資料都只用可公開的內容。`game compare` 只讀本機檔案，不執行卡片、不呼叫 AI。交給 AI 助手讀時可加 `--json`。
+
 ## 發布
 
 ```sh

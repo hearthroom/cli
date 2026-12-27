@@ -18,8 +18,10 @@ hearthroom game test [dir] [flags]
 ## Options
 
 ```
-      --log string       JSON command array or object with seed and commands
-      --replies string   JSON array of recorded valid tool calls
+      --log string                JSON command array or object with seed and commands
+      --replies string            JSON array of recorded valid tool calls
+      --trace string              Write a new local comparison file with command names, event names and changed paths
+      --trace-value stringArray   Also record a public numeric state field, e.g. /stats/score (repeatable)
 ```
 
 ## Global options

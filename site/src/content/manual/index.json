@@ -415,6 +415,7 @@
     "parent": "hearthroom",
     "children": [
       "game/check",
+      "game/compare",
       "game/init",
       "game/preview",
       "game/test"
@@ -424,6 +425,12 @@
     "slug": "game/check",
     "command": "hearthroom game check",
     "short": "Check a game's declaration, installed component files and promotion images",
+    "parent": "game"
+  },
+  {
+    "slug": "game/compare",
+    "command": "hearthroom game compare",
+    "short": "Find the first difference between two local traces without running a card",
     "parent": "game"
   },
   {

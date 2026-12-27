@@ -118,6 +118,18 @@ hearthroom game preview my-game
 
 `game preview` renders the full-page game locally with a built-in synthetic SDK (zero credits, offline, mock AI replies), writes phone (`390x844`, touch emulated) and desktop (`1440x900`) screenshots plus `report.json` under `preview/game-shots/`, and exits non-zero if any console, exception or asset-request errors occurred. Pass `--serve` to keep an interactive local URL open, or `--players N` (`2..32`, with optional `--open`) to run the built-in local multiplayer room simulator (cannot be combined with `--check`).
 
+### Find the first changed step
+
+Use `export default` in `assets/game/definition.mjs`. Run the first command before editing the rule and the second after editing it. Use the same synthetic inputs and new file names.
+
+```sh
+hearthroom game test my-game --log commands.json --trace before.json
+hearthroom game test my-game --log commands.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+The trace lists command names, event names and changed paths in step order. To compare amounts too, add `--trace-value /score` to both tests if `score` is always numeric. Only use public names, keys and data. `game compare` reads local files without running the card or calling AI. Add `--json` for an agent.
+
 ## Publishing
 
 ```sh

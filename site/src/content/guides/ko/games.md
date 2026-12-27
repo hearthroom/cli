@@ -118,6 +118,18 @@ hearthroom game preview my-game
 
 `game preview`는 내장된 합성 SDK로 전체 화면 게임을 로컬 오프라인 환경에서 실행하고(AI 호출은 로컬 모의 응답으로 크레딧 미사용), `preview/game-shots/`에 모바일(`390x844`, 터치 에뮬레이션)과 데스크톱(`1440x900`) 스크린샷 및 `report.json`을 저장하며 콘솔 오류·예외·에셋 요청 실패를 출력합니다. `--serve`를 붙이면 직접 열어볼 수 있는 로컬 URL을 유지하고, `--players N`(`2..32`, `--open` 병용 가능)을 붙이면 내장 로컬 멀티플레이 방 시뮬레이터로 다인 동작을 확인할 수 있습니다(`--check`와 함께 사용 불가).
 
+### 처음 달라진 단계 찾기
+
+`assets/game/definition.mjs`에서 `export default`로 게임 정의를 내보내세요. 규칙을 바꾸기 전에 첫 줄을, 바꾼 뒤에 둘째 줄을 실행하세요. 두 번 모두 같은 가상 입력을 사용하고 새 파일 이름을 지정하세요.
+
+```sh
+hearthroom game test my-game --log commands.json --trace before.json
+hearthroom game test my-game --log commands.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+단계별로 명령 이름, 이벤트 이름, 변경된 필드 경로를 기록합니다. 매 단계에서 `score`가 숫자라면 두 테스트에 모두 `--trace-value /score`를 추가해 점수도 비교할 수 있습니다. 이름과 키, 데이터는 공개 가능한 것만 사용하세요. `game compare`는 로컬 파일만 읽으며 카드를 실행하거나 AI를 호출하지 않습니다. AI 도우미에게는 `--json` 출력을 전달하세요.
+
 ## 공개
 
 ```sh

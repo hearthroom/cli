@@ -124,6 +124,93 @@ To open a pull request, follow the target source's contribution notes and run `c
 
 Run `hearthroom game test my-game --log commands.json --replies tool-calls.json` with Node.js installed. The log can be a command array or an object with a string `seed` and a `commands` array. Each command has a `name`, `args` and optionally `source`. A recorded tool call has `name`, `args` and `valid: true`. The command runs the card's local game definition and returns the final state hash.
 
+Put the game definition in `assets/game/definition.mjs` and use `export default`.
+Test runs your local JavaScript. Use trusted code and synthetic inputs. The runner
+dispatches all log commands first, then the recorded tool calls with source
+`model`. Put model commands directly in the log with `source: "model"` when
+order matters. The preview replies object is a different format.
+
+### Find the first difference
+
+Run the same operations before and after editing a rule. Keep traces outside the
+card. Each trace needs a new file name.
+
+```sh
+hearthroom game test my-game --log moves.json --trace before.json
+# Edit the rule.
+hearthroom game test my-game --log moves.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+For example, both versions might clear their counters at the end of a round.
+The final hashes match, but the report can still show a difference earlier.
+
+```text
+Step 4 (applied): the changed paths differ at "/counters/full" and "/counters/partial". State values were not recorded.
+```
+
+The default trace records each applied command's position, name, event names
+and changed paths. A path can change in both runs by different amounts. To see
+that difference, add `--trace-value /counters/full` to **both** tests. Repeat
+the flag for more paths. Use a JSON Pointer to a numeric field that exists after
+every step. Array indices start at zero. Escape a slash as `~1` and a tilde as
+`~0`. An added or removed subtree is reported at its root.
+
+Only use public names and keys. A dynamic object key can reveal a person's
+identity even if the value is omitted. Do not use private logs, real player
+identifiers, hidden settings or conversation text. The CLI cannot determine
+whether a name or number is safe to share.
+
+`game compare` only reads two local files. It never loads a card, runs Node,
+calls AI or updates progress. Use `--json` for an agent. Check `status` even on
+exit code zero. File and format errors exit nonzero.
+
+- `firstDifference` identifies a one-based step in `received` or `applied`, the
+  field, and the two recorded summaries. Check the command at that step in the
+  original fixture. Missing reasons stay unknown.
+- `equal` covers the recorded fields only. The default trace cannot establish
+  arrival order, rejected inputs or equality of unrecorded values.
+- `incompatible` reports a different baseline, projection, rules or visibility,
+  or insufficient evidence. With game-core the rules label uses the definition
+  ID and save version. The starting fingerprint covers the seed and initial state.
+
+### Bring your own summaries
+
+Any engine can export ordered JSON. For example, record receipt and selection
+separately when a decision can arrive too late.
+
+```json
+{
+  "version": 1, "rules": "v1", "start": "fixture7", "scope": "public",
+  "profile": "controls.v1", "alignment": "id", "complete": true,
+  "received": [{"id":"a","at":[8,1],"source":"driver","kind":"brake"}],
+  "applied": [{"id":"a","at":null,"choice":"skip","reason":"expired"}]
+}
+```
+
+Use the same rules compatibility label, initial fixture (including seed),
+visibility scope and field/code dictionary version (`profile`) on both sides.
+Reserve `game-core` for CLI traces. Optional `model` and `build` labels report
+version differences without blocking a comparison. Mark partial captures
+`complete: false`. Never let a recording failure affect a move or a save.
+
+- Choose one or both arrays. Array order is authoritative, even on rewind.
+  Each `at` is a unique nonnegative [tick, sequence within tick] pair in that
+  phase, or `null` for an explicit rejection. Use a stable local action `id`.
+  To represent a repeated action, add a positive `occurrence` (default 1).
+  Without stable IDs use `alignment: "position"` and one array without IDs.
+- Receipt fields in comparison order are `at`, `source`, `kind`, `input`.
+  Applied fields are `at`, `command`, `choice`, `events`, `reason`, `before`,
+  `after`, `changes`, `values`. Both can add `branch` and `clocks`.
+  The first difference in each phase is kept. Receipt is shown first.
+  With IDs, related rows come from the other phase by ID and occurrence.
+- Use short public codes (letters, digits, underscore, then also dot, colon
+  or dash). Use flat maps of codes, numbers or booleans for `input`, `before`
+  and `after`, and nonnegative integers in `clocks`. Use arrays of event codes
+  for `events` and changed JSON Pointers for `changes`. For `values`, declare
+  a top-level `paths` array and provide exactly those numeric fields.
+  Exclude raw arguments, free text and private data.
+
 ## Local preview
 
 Run `hearthroom game preview my-game` to render a full-page game card locally with a built-in synthetic SDK (offline, zero credits, no push required), capture phone (`390x844`, mobile touch emulated) and desktop (`1440x900`) screenshots under `preview/game-shots/`, and list console, exception and asset-request errors in `report.json`. Pass `--serve` to keep an interactive local URL open, `--players N` (`2..32`, optionally with `--open`) to run the built-in local multiplayer room simulator across multiple seats (cannot be combined with `--check`), `--theme both` for dark and light shots, or `--replies <file>` to supply custom mock AI replies (otherwise schema-valid mock replies are synthesized from `card.json` `tools`, taking the next option of a list each time a context uses the same tool). The preview keeps the [shared event stream](card-contexts.md#shared-event-stream), so `sdk.context.list` shows what each seat was sent; it lasts for one browser tab, and moving the stream back with the main chat is not simulated.

@@ -118,6 +118,18 @@ hearthroom game preview my-game
 
 `game preview` は内蔵の合成 SDK でフルページゲームをローカルオフライン実行し（AI 呼び出しはローカルモック応答でクレジット消費なし）、`preview/game-shots/` にスマートフォン（`390x844`・タッチ擬似）とデスクトップ（`1440x900`）のスクリーンショットおよび `report.json` を出力し、コンソールエラー・未処理例外・アセット取得エラーを一覧表示します。`--serve` を付けると対話できるローカル URL を開いたまま保ち、`--players N`（`2..32`、`--open` 併用可）を付けると内蔵のローカルマルチプレイルームシミュレーターで複数人動作を確認できます（`--check` とは併用不可）。
 
+### 最初に違いが出た手順を探す
+
+`assets/game/definition.mjs` でゲーム定義を `export default` します。ルールの変更前に 1 行目、変更後に 2 行目を実行します。同じテスト用の架空の入力を使い、出力先には未使用のファイル名を指定してください。
+
+```sh
+hearthroom game test my-game --log commands.json --trace before.json
+hearthroom game test my-game --log commands.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+コマンド名、イベント名、変更された項目のパスが手順ごとに記録されます。毎回 `score` が数値なら、両方のテストに `--trace-value /score` を付けると点数も比較できます。名前、キー、データは公開できるものだけを使ってください。`game compare` はローカルファイルだけを読み、カードの実行や AI の呼び出しは行いません。AI アシスタントには `--json` の出力を渡せます。
+
 ## 公開
 
 ```sh

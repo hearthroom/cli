@@ -118,6 +118,18 @@ hearthroom game preview my-game
 
 `game preview` 用内置的合成 SDK 在本地离线运行全页游戏（AI 调用走本地假响应，不花点数），在 `preview/game-shots/` 输出手机（`390x844`，模拟触控）和桌面（`1440x900`）截图及 `report.json`，并列出控制台错误、未捕获异常和素材请求失败；加上 `--serve` 会保留可交互的本地网址，加上 `--players N`（`2..32`，可配 `--open`）则启用内置本地多人房间模拟器（不可与 `--check` 同时使用）。
 
+### 找到第一个不同的步骤
+
+在 `assets/game/definition.mjs` 用 `export default` 导出游戏定义。改规则前运行第一行，改完运行第二行。两次都用同一份合成操作记录，输出文件名要选没用过的。
+
+```sh
+hearthroom game test my-game --log commands.json --trace before.json
+hearthroom game test my-game --log commands.json --trace after.json
+hearthroom game compare before.json after.json
+```
+
+记录按步骤列出命令名、事件名和改动的字段路径。如果每一步的 `score` 都是数字，想看分数差多少，两次测试都加 `--trace-value /score`。名称、字段键和数据都只用可公开的内容。`game compare` 只读本地文件，不执行卡片、不调用 AI。交给 AI 助手读时可加 `--json`。
+
 ## 发布
 
 ```sh

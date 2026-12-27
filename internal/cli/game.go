@@ -24,7 +24,7 @@ func init() {
 
 func (a *App) gameCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "game", Short: "Create, check, test and preview Hearthroom game cards"}
-	cmd.AddCommand(a.gameInit(), a.gameTest(), a.gamePreview())
+	cmd.AddCommand(a.gameInit(), a.gameTest(), a.gameCompare(), a.gamePreview())
 	var offline bool
 	var sourceDir string
 	checkCmd := &cobra.Command{
@@ -158,13 +158,14 @@ func (a *App) gameInit() *cobra.Command {
 }
 
 func (a *App) gameTest() *cobra.Command {
-	var log, replies string
+	var log, replies, trace string
+	var values []string
 	cmd := &cobra.Command{
 		Use:   "test [dir]",
 		Short: "Replay commands and recorded tool calls in Node.js and print the state hash",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			result, err := game.Replay(cmd.Context(), dirArg(args), log, replies)
+			result, err := game.ReplayWithTrace(cmd.Context(), dirArg(args), log, replies, trace, values)
 			if err != nil {
 				return err
 			}
@@ -176,6 +177,33 @@ func (a *App) gameTest() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&log, "log", "", "JSON command array or object with seed and commands")
+	cmd.Flags().StringVar(&trace, "trace", "", "Write a new local comparison file with command names, event names and changed paths")
+	cmd.Flags().StringArrayVar(&values, "trace-value", nil, "Also record a public numeric state field, e.g. /stats/score (repeatable)")
 	cmd.Flags().StringVar(&replies, "replies", "", "JSON array of recorded valid tool calls")
 	return cmd
+}
+
+func (a *App) gameCompare() *cobra.Command {
+	return &cobra.Command{
+		Use:     "compare before.json after.json",
+		Short:   "Find the first difference between two local traces without running a card",
+		Example: "  hearthroom game test my-game --log moves.json --trace before.json\n  # Edit the rules, then run the same log again.\n  hearthroom game test my-game --log moves.json --trace after.json\n  hearthroom game compare before.json after.json --json",
+		Args:    cobra.ExactArgs(2),
+		// Bypass root setup, including config access and the update check.
+		PersistentPreRunE: func(*cobra.Command, []string) error { a.Out.JSON = a.jsonOut; return nil },
+		RunE: func(_ *cobra.Command, args []string) error {
+			c, err := game.Compare(args[0], args[1])
+			if err != nil {
+				return err
+			}
+			if a.Out.JSON {
+				return a.Out.JSONValue(c)
+			}
+			a.Out.Line("%s", c.Summary)
+			for _, line := range c.Details() {
+				a.Out.Line("%s", line)
+			}
+			return nil
+		},
+	}
 }

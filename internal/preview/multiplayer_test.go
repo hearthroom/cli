@@ -293,16 +293,9 @@ func TestMultiplayerPreviewInChrome(t *testing.T) {
 	if _, err := chromedp.Run(ctlCtx, chromedp.Evaluate[bool](`(() => { const b = document.querySelector('button[data-adv="600000"]'); if (!b) return false; b.click(); return true; })()`)); err != nil {
 		t.Fatalf("advance clock on control page: %v", err)
 	}
-	if err := waitFor(p2Ctx, `window.sdk.room.lead.get().self === true`, 5*time.Second); err != nil {
-		t.Fatalf("P2 did not become lead after P1 closed tab and clock advanced: %v", err)
-	}
 
-	type p2State struct {
-		P1Presence string `json:"p1Presence"`
-		P2IsLead   bool   `json:"p2IsLead"`
-		P2IsHost   bool   `json:"p2IsHost"`
-	}
-	after, err := chromedp.Run(p2Ctx, chromedp.Evaluate[p2State](`(() => {
+	// The bridge can deliver room:lead before the room:change that transfers host.
+	const p2Snapshot = `(() => {
 		const info = window.sdk.room.info();
 		const p1 = window.sdk.room.members().find((m) => m.name === 'Alice');
 		return {
@@ -310,9 +303,22 @@ func TestMultiplayerPreviewInChrome(t *testing.T) {
 			p2IsLead: window.sdk.room.lead.get().self === true,
 			p2IsHost: info.host === info.self,
 		};
-	})()`))
+	})()`
+	const handoverReady = `(({p1Presence, p2IsLead, p2IsHost}) =>
+		p1Presence === 'offline' && p2IsLead && p2IsHost)(` + p2Snapshot + `)`
+	waitErr := waitFor(p2Ctx, handoverReady, 5*time.Second)
+
+	type p2State struct {
+		P1Presence string `json:"p1Presence"`
+		P2IsLead   bool   `json:"p2IsLead"`
+		P2IsHost   bool   `json:"p2IsHost"`
+	}
+	after, err := chromedp.Run(p2Ctx, chromedp.Evaluate[p2State](p2Snapshot))
 	if err != nil {
 		t.Fatalf("inspect P2 after P1 closed tab: %v", err)
+	}
+	if waitErr != nil {
+		t.Fatalf("P1 disconnect and P2 handover did not complete: %v; got %+v", waitErr, after)
 	}
 	if after.P1Presence != "offline" || !after.P2IsLead || !after.P2IsHost {
 		t.Fatalf("expected P1 offline and P2 lead+host after closing P1 tab and advancing clock, got %+v", after)

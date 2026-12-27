@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -35,7 +34,7 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 	if meta.Game == nil && !meta.ClearGame && meta.Hosting == nil && !meta.HasLock {
 		return false, nil
 	}
-	manifest := opts.gameManifest
+	manifest := meta.Manifest
 	lock := meta.Lock
 	if lock.Version == 0 {
 		lock = component.EmptyLock()
@@ -56,7 +55,7 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 	// An ordinary rules write replaces the previous bootstrap. Restore it
 	// even when the game fields and asset bytes did not change.
 	if opts.DryRun {
-		return f.State.LocalHashes[gameAssetHashKey] != sourceHash, nil
+		return opts.needGameUpload || f.State.LocalHashes[gameAssetHashKey] != sourceHash, nil
 	}
 
 	var current card.RemoteAsset
@@ -66,14 +65,15 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 	}
 	alreadyBootstrapped := len(manifest.Assets) == 0 || manifestHasURLs(current.Rules)
 	remoteSame := gameAuthoringMatches(current, meta, lock, hosting, &f.State)
-	if !opts.Force && alreadyBootstrapped && remoteSame && f.State.LocalHashes[gameAssetHashKey] == sourceHash {
+	if !opts.needGameUpload && !opts.Force && alreadyBootstrapped && remoteSame && f.State.LocalHashes[gameAssetHashKey] == sourceHash {
 		return false, nil
 	}
+	done := map[string]card.Asset{}
 	if gitHubAssets(meta) {
 		if err := signGameAssets(ctx, c, roleID, &manifest, *hosting.GitHub); err != nil {
 			return false, err
 		}
-	} else if err := libraryGameAssets(ctx, c, f, &manifest, opts.SkipMedia); err != nil {
+	} else if err := libraryGameAssets(ctx, c, f, &manifest, opts.SkipMedia, done); err != nil {
 		return false, err
 	}
 
@@ -95,7 +95,7 @@ func saveGameAuthoring(ctx context.Context, c *api.Client, f *card.Folder, roleI
 		d := *meta.Game
 		d.PromoImages = slices.Clone(d.PromoImages)
 		for i, name := range d.PromoImages {
-			addr, err := uploadGameAsset(ctx, c, f, name, opts.SkipMedia)
+			addr, err := uploadGameAsset(ctx, c, f, name, opts.SkipMedia, done)
 			if err != nil {
 				return false, err
 			}
@@ -242,10 +242,10 @@ func signGameAssets(ctx context.Context, c *api.Client, roleID string, manifest 
 	return nil
 }
 
-func libraryGameAssets(ctx context.Context, c *api.Client, f *card.Folder, manifest *game.AssetManifest, skip bool) error {
+func libraryGameAssets(ctx context.Context, c *api.Client, f *card.Folder, manifest *game.AssetManifest, skip bool, done map[string]card.Asset) error {
 	for _, key := range signedFileOrder(*manifest) {
 		a := manifest.Assets[key]
-		address, err := uploadGameAsset(ctx, c, f, "assets/"+a.Path, skip)
+		address, err := uploadGameAsset(ctx, c, f, "assets/"+a.Path, skip, done)
 		if err != nil {
 			return err
 		}
@@ -255,14 +255,20 @@ func libraryGameAssets(ctx context.Context, c *api.Client, f *card.Folder, manif
 	return nil
 }
 
-func uploadGameAsset(ctx context.Context, c *api.Client, f *card.Folder, name string, skip bool) (string, error) {
+func uploadGameAsset(ctx context.Context, c *api.Client, f *card.Folder, name string, skip bool, done map[string]card.Asset) (string, error) {
 	local := filepath.Join(f.Dir, filepath.FromSlash(name))
 	sum, err := card.FileDigest(local)
 	if err != nil {
 		return "", err
 	}
 	key := "game/" + name
+	remote := game.GamePath(name, sum)
+	if saved, ok := done[remote]; ok {
+		f.State.GameAssets[key] = saved
+		return saved.URL, nil
+	}
 	if prior := f.State.GameAssets[key]; prior.SHA256 == sum && prior.URL != "" {
+		done[remote] = prior
 		return prior.URL, nil
 	}
 	if skip {
@@ -270,8 +276,7 @@ func uploadGameAsset(ctx context.Context, c *api.Client, f *card.Folder, name st
 	}
 	// Address by file hash so an interrupted retry sends the same bytes to
 	// the same path and cannot change a different card's existing media.
-	ext := strings.ToLower(path.Ext(name))
-	upload, err := media.Upload(ctx, c, local, "game-assets/"+sum+ext, "")
+	upload, err := media.Upload(ctx, c, local, remote, "")
 	if err != nil {
 		return "", fmt.Errorf("upload %s: %w", name, err)
 	}
@@ -282,6 +287,7 @@ func uploadGameAsset(ctx context.Context, c *api.Client, f *card.Folder, name st
 		f.State.GameAssets = map[string]card.Asset{}
 	}
 	f.State.GameAssets[key] = card.Asset{SHA256: sum, URL: upload.ImageURL, StorageScope: "library"}
+	done[remote] = f.State.GameAssets[key]
 	return upload.ImageURL, f.SaveState()
 }
 

@@ -458,3 +458,27 @@ fetch('/gh/does-not-exist.png').catch(() => {});
 		t.Fatalf("expected console + network errors for broken card, got %+v", badRep)
 	}
 }
+
+func TestEnginePreviewValidatesBeforeRange(t *testing.T) {
+	dir := t.TempDir()
+	h := gameAssetsHandler(dir)
+	for _, valid := range []bool{false, true} {
+		body := "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n\x10\x10\x10"
+		if valid {
+			body += "\x80"
+		}
+		if err := os.WriteFile(filepath.Join(dir, "sky.hdr"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("GET", "/sky.hdr", nil)
+		req.Header.Set("Range", "bytes=0-2")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if !valid && w.Code < 400 {
+			t.Errorf("served invalid range %d", w.Code)
+		}
+		if valid && (w.Code != 206 || w.Body.String() != "#?R" || w.Header().Get("Content-Type") != "application/octet-stream" || w.Header().Get("X-Content-Type-Options") != "nosniff") {
+			t.Errorf("response %d %v", w.Code, w.Header())
+		}
+	}
+}

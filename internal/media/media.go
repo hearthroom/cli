@@ -27,23 +27,28 @@ import (
 
 // Capabilities is the subset of GET /open/v1/image/list the CLI relies on.
 type Capabilities struct {
-	RelativePaths bool
-	Moves         bool // renaming or moving a folder or file moves its path and URL
-	Overwrite     bool
-	LibraryPrefix string
-	MaxFileBytes  int64
-	Formats       []string
+	UsedBytes, ByteQuota int64
+	EngineAssetWrites    map[string]bool
+	RelativePaths        bool
+	Moves                bool // renaming or moving a folder or file moves its path and URL
+	Overwrite            bool
+	LibraryPrefix        string
+	MaxFileBytes         int64
+	Formats              []string
 }
 
 type listResponse struct {
 	Code int `json:"code"`
 	Data struct {
+		UsedBytes    int64 `json:"usedBytes"`
+		ByteQuota    int64 `json:"byteQuota"`
 		Capabilities struct {
-			RelativePaths bool     `json:"relativePaths"`
-			Moves         bool     `json:"moves"`
-			Overwrite     bool     `json:"overwrite"`
-			MaxFileBytes  int64    `json:"maxFileBytes"`
-			Formats       []string `json:"formats"`
+			EngineAssetWrites map[string]bool `json:"engineAssetWrites"`
+			RelativePaths     bool            `json:"relativePaths"`
+			Moves             bool            `json:"moves"`
+			Overwrite         bool            `json:"overwrite"`
+			MaxFileBytes      int64           `json:"maxFileBytes"`
+			Formats           []string        `json:"formats"`
 		} `json:"capabilities"`
 		LibraryPrefix string `json:"libraryPrefix"`
 	} `json:"data"`
@@ -52,17 +57,20 @@ type listResponse struct {
 // Probe reads the library capabilities with one small list request.
 func Probe(ctx context.Context, c *api.Client) (Capabilities, error) {
 	var resp listResponse
-	q := url.Values{"pageSize": {"1"}}
+	q := url.Values{"kind": {"all"}, "pageSize": {"1"}}
 	if err := c.OpenGet(ctx, "/image/list", q, &resp); err != nil {
 		return Capabilities{}, fmt.Errorf("read media library capabilities: %w", err)
 	}
 	return Capabilities{
-		RelativePaths: resp.Data.Capabilities.RelativePaths,
-		Moves:         resp.Data.Capabilities.Moves,
-		Overwrite:     resp.Data.Capabilities.Overwrite,
-		LibraryPrefix: strings.TrimRight(resp.Data.LibraryPrefix, "/"),
-		MaxFileBytes:  resp.Data.Capabilities.MaxFileBytes,
-		Formats:       resp.Data.Capabilities.Formats,
+		UsedBytes:         resp.Data.UsedBytes,
+		ByteQuota:         resp.Data.ByteQuota,
+		EngineAssetWrites: resp.Data.Capabilities.EngineAssetWrites,
+		RelativePaths:     resp.Data.Capabilities.RelativePaths,
+		Moves:             resp.Data.Capabilities.Moves,
+		Overwrite:         resp.Data.Capabilities.Overwrite,
+		LibraryPrefix:     strings.TrimRight(resp.Data.LibraryPrefix, "/"),
+		MaxFileBytes:      resp.Data.Capabilities.MaxFileBytes,
+		Formats:           resp.Data.Capabilities.Formats,
 	}, nil
 }
 
@@ -89,6 +97,15 @@ type uploadResponse struct {
 // with growing pauses; a named upload replaces the same library path, so
 // sending it again after a lost reply does no harm.
 func Upload(ctx context.Context, c *api.Client, localPath, relativePath, roleID string) (UploadResult, error) {
+	if EngineFormat(localPath) != "" || EngineFormat(relativePath) != "" {
+		caps, err := Probe(ctx, c)
+		if err != nil {
+			return UploadResult{}, err
+		}
+		if _, err := CheckUploads([]string{localPath}, relativePath, roleID, caps); err != nil {
+			return UploadResult{}, err
+		}
+	}
 	result, err := uploadViaTicket(ctx, c, localPath, relativePath, roleID)
 	if !errors.Is(err, errUploadIntentUnavailable) {
 		return result, err
@@ -200,6 +217,12 @@ func Folder(f *card.Folder) (folder string, explicit, fresh bool) {
 	}
 	name, _ := f.LibraryFolder()
 	return name, false, true
+}
+
+// LibraryPath is the normalized target used for a named card reference.
+func LibraryPath(folder, rel string) (string, error) {
+	target := norm.NFC.String(path.Join(folder, strings.TrimPrefix(rel, card.AssetsDir+"/")))
+	return target, checkLibraryPath(target)
 }
 
 // FolderOf returns the library folder a served URL points into, or "" when
@@ -449,8 +472,8 @@ func Sync(ctx context.Context, c *api.Client, f *card.Folder, caps Capabilities,
 		}
 		remotePath := ""
 		if caps.RelativePaths {
-			remotePath = norm.NFC.String(path.Join(folder, strings.TrimPrefix(rel, card.AssetsDir+"/")))
-			if err := checkLibraryPath(remotePath); err != nil {
+			remotePath, err = LibraryPath(folder, rel)
+			if err != nil {
 				return nil, nil, fmt.Errorf("media %s: %w", rel, err)
 			}
 		}

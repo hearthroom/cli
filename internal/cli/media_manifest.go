@@ -4,6 +4,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/hearthroom/cli/internal/game"
+	"github.com/hearthroom/cli/internal/media"
 )
 
 func (a *App) mediaManifest() *cobra.Command {
@@ -13,9 +14,13 @@ func (a *App) mediaManifest() *cobra.Command {
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := dirArg(args)
-			manifest, err := game.Manifest(dir)
+			manifest, files, err := game.ScanAssets(dir, false)
 			if err != nil {
 				return err
+			}
+			if !a.Out.JSON && len(files) > 0 {
+				report, _ := media.Report(files, nil, 0, false)
+				a.Out.Note("%s", report)
 			}
 			if err := game.SaveAssets(dir, manifest); err != nil {
 				return err

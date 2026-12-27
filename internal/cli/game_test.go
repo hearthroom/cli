@@ -149,3 +149,34 @@ func TestSubmitClassicGame(t *testing.T) {
 		t.Fatalf("submit: %s %v", out, err)
 	}
 }
+
+func TestEngineGodotGitHubSetupAndMissingFile(t *testing.T) {
+	cfg := authTestEnv(t)
+	client := newComponentFixtureClient(t, starterFixtures())
+	dir := filepath.Join(t.TempDir(), "my-game")
+	if _, _, err := runCLIWithClient(t, client, cfg, "game", "init", dir, "--engine", "godot", "--hosting", "github", "--repo", "example/my-game", "--ref", "main", "--root", "assets"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "card.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "assets/sky.hdr"), engineHDR)
+	if _, _, err = runCLIWithClient(t, client, cfg, "media", "manifest", dir); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := runCLIWithClient(t, client, cfg, "game", "check", dir, "--offline", "--json")
+	if err != nil || !strings.Contains(out, "sky.hdr") {
+		t.Fatalf("check %s %v", out, err)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("changed card fields")
+	}
+	writeFile(t, filepath.Join(dir, "definition.md"), "Use assets/.hidden/world.glb")
+	out, _, err = runCLIWithClient(t, client, cfg, "game", "check", dir, "--offline", "--json")
+	if err == nil || !strings.Contains(out, "world.glb") {
+		t.Fatalf("missing reference accepted: %s", out)
+	}
+}

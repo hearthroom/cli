@@ -41,6 +41,16 @@ images, save it in one of those fields within 24 hours of upload completion.`,
 			if err != nil {
 				return err
 			}
+			if relPath != "" && len(args) != 1 {
+				return fmt.Errorf("--path requires one file")
+			}
+			report, err := media.CheckUploads(args, relPath, roleID, caps)
+			if err != nil {
+				return err
+			}
+			if !a.Out.JSON {
+				a.Out.Note("%s", report)
+			}
 			var results []map[string]any
 			failed := false
 			var batch media.Batch
@@ -85,7 +95,7 @@ images, save it in one of those fields within 24 hours of upload completion.`,
 				stopped = batch.Add(err)
 			}
 			if a.Out.JSON {
-				if err := a.Out.JSONValue(map[string]any{"uploads": results}); err != nil {
+				if err := a.Out.JSONValue(map[string]any{"uploads": results, "preflight": report}); err != nil {
 					return err
 				}
 			}

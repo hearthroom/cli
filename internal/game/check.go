@@ -18,6 +18,7 @@ import (
 	"github.com/hearthroom/cli/internal/check"
 	"github.com/hearthroom/cli/internal/component"
 	"github.com/hearthroom/cli/internal/gamecontract"
+	"github.com/hearthroom/cli/internal/media"
 	"github.com/hearthroom/cli/internal/preset"
 )
 
@@ -41,6 +42,10 @@ type Finding struct {
 func (f Finding) Error() string { return fmt.Sprintf("%s [%s]: %s", f.Path, f.Code, f.Message) }
 
 type Authoring struct {
+	Manifest   AssetManifest
+	Inventory  []media.FileCheck
+	References []media.FileCheck
+	Promos     []media.FileCheck
 	// DeclarationOnly keeps non-sandbox submissions independent of the sandbox bundle.
 	DeclarationOnly bool
 	Game            *Declaration
@@ -133,7 +138,7 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 		}
 	}
 	if meta.Game != nil {
-		checkDeclaration(folder.Dir, meta.Game, add)
+		checkDeclaration(folder.Dir, &meta, add)
 	}
 	if requireGame {
 		checkContextPresets(folder, add)
@@ -172,10 +177,14 @@ func Check(folder *card.Folder, requireGame bool) (Authoring, []Finding) {
 		}
 	}
 	if requireGame {
-		if err := CheckAssetManifest(folder.Dir); err != nil {
+		meta.Manifest, meta.Inventory, err = ScanAssets(folder.Dir, true)
+		if err == nil {
+			err = meta.CheckReferences(folder)
+		}
+		if err != nil {
 			add(AssetFile, "GAME_ASSET_MANIFEST", err.Error())
 		} else {
-			findings = append(findings, checkScripts(folder, meta.Hosting != nil && meta.Hosting.Assets == "github")...)
+			findings = append(findings, checkScripts(folder, meta.Manifest, meta.Hosting != nil && meta.Hosting.Assets == "github")...)
 		}
 	}
 	if meta.Hosting != nil && meta.Hosting.GitHub != nil && !gamecontract.RelativePath(meta.Hosting.GitHub.Root) {
@@ -215,7 +224,8 @@ func contextPresetFile(dir, id string) string {
 	return source.Preset
 }
 
-func checkDeclaration(dir string, declaration *Declaration, add func(string, string, string)) {
+func checkDeclaration(dir string, meta *Authoring, add func(string, string, string)) {
+	declaration := meta.Game
 	for i, id := range declaration.Tags {
 		if !knownTags[id] {
 			add(fmt.Sprintf("card.json/game/tags/%d", i), "GAME_TAG_UNKNOWN", fmt.Sprintf("Tag ID %d is not in the pinned game tag list.", id))
@@ -228,13 +238,16 @@ func checkDeclaration(dir string, declaration *Declaration, add func(string, str
 	}
 	defer root.Close()
 	for _, file := range declaration.PromoImages {
-		if err := checkPromo(root, file); err != nil {
+		item := media.FileCheck{Path: file, Group: "promotion"}
+		if err := checkPromo(root, file, &item); err != nil {
 			add(file, "GAME_IMAGE_INVALID", err.Error())
+		} else {
+			meta.Promos = append(meta.Promos, item)
 		}
 	}
 }
 
-func checkPromo(root *os.Root, path string) error {
+func checkPromo(root *os.Root, path string, item *media.FileCheck) error {
 	if !gamecontract.RelativePath(path) {
 		return fmt.Errorf("use a path relative to the card folder")
 	}
@@ -258,5 +271,9 @@ func checkPromo(root *os.Root, path string) error {
 	if !component.ImageFormat(path, header[:n]) {
 		return fmt.Errorf("use a PNG, JPEG or WebP image whose format matches the extension")
 	}
-	return nil
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	item.Inspect(f)
+	return item.Problem
 }

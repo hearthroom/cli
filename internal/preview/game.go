@@ -1,6 +1,7 @@
 package preview
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -21,6 +22,7 @@ import (
 	"github.com/hearthroom/cli/internal/card"
 	"github.com/hearthroom/cli/internal/game"
 	"github.com/hearthroom/cli/internal/gamecontract"
+	"github.com/hearthroom/cli/internal/media"
 )
 
 //go:embed assets/game-sdk.js
@@ -401,15 +403,9 @@ func LoadGameReplies(filePath string) (map[string]any, error) {
 }
 
 func buildLocalPreviewManifest(cardDir string) (game.AssetManifest, error) {
-	m, err := game.ReadAssets(cardDir)
+	m, _, err := game.ScanAssets(cardDir, false)
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			return game.AssetManifest{}, fmt.Errorf("read %s: %w", game.AssetFile, err)
-		}
-		m, err = game.Manifest(cardDir)
-		if err != nil {
-			return game.AssetManifest{}, fmt.Errorf("scan local assets: %w", err)
-		}
+		return game.AssetManifest{}, fmt.Errorf("scan local assets: %w", err)
 	}
 	out := game.AssetManifest{Version: 1, Assets: make(map[string]game.Asset, len(m.Assets))}
 	for k, a := range m.Assets {
@@ -511,6 +507,26 @@ func gameAssetsHandler(assetsDir string) http.Handler {
 			return
 		}
 		ext := strings.ToLower(path.Ext(rel))
+		if media.EngineFormat(rel) != "" {
+			if !st.Mode().IsRegular() || st.Size() > media.FileLimit {
+				http.Error(w, "Invalid asset size", http.StatusBadRequest)
+				return
+			}
+			data, err := io.ReadAll(io.LimitReader(f, st.Size()+1))
+			if err != nil || int64(len(data)) != st.Size() {
+				http.Error(w, "Cannot read asset", http.StatusBadRequest)
+				return
+			}
+			if _, err := media.ValidateEngine(rel, data); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			http.ServeContent(w, r, st.Name(), st.ModTime(), bytes.NewReader(data))
+			return
+		}
 		if ct, ok := gameAssetMIME[ext]; ok {
 			w.Header().Set("Content-Type", ct)
 		} else if ct := mime.TypeByExtension(ext); ct != "" {

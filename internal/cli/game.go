@@ -12,6 +12,7 @@ import (
 
 	"github.com/hearthroom/cli/internal/component"
 	"github.com/hearthroom/cli/internal/game"
+	"github.com/hearthroom/cli/internal/media"
 	"github.com/hearthroom/cli/internal/output"
 )
 
@@ -64,11 +65,23 @@ func (a *App) gameCommand() *cobra.Command {
 				}
 			}
 			meta, findings := game.Check(folder, true)
-			if !offline && len(findings) == 0 && meta.Hosting != nil && meta.Hosting.GitHub != nil {
-				manifest, err := game.Manifest(folder.Dir)
-				if err == nil {
-					_, err = game.VerifyGitHub(cmd.Context(), a.componentCatalog().GitHub, manifest, *meta.Hosting.GitHub)
+			var report string
+			if len(findings) == 0 && len(meta.Inventory)+len(meta.Promos) > 0 {
+				var caps *media.Capabilities
+				if !offline && a.RequireAuth() == nil {
+					current, e := media.Probe(cmd.Context(), a.Client())
+					if e != nil {
+						return e
+					}
+					caps = &current
 				}
+				report, _, err = game.Plan(cmd.Context(), a.Client(), folder, meta, false, caps)
+				if err != nil {
+					findings = append(findings, game.Finding{Path: game.AssetFile, Code: "GAME_ASSET_PREFLIGHT", Message: err.Error()})
+				}
+			}
+			if !offline && len(findings) == 0 && meta.Hosting != nil && meta.Hosting.GitHub != nil {
+				_, err = game.ResolveHosting(cmd.Context(), a.componentCatalog().GitHub, meta)
 				if err != nil {
 					findings = append(findings, game.Finding{Path: "card.json/hosting/github", Code: "GAME_GITHUB_ASSET", Message: err.Error()})
 				}
@@ -77,7 +90,8 @@ func (a *App) gameCommand() *cobra.Command {
 				if err := a.Out.JSONValue(struct {
 					OK       bool           `json:"ok"`
 					Findings []game.Finding `json:"findings"`
-				}{len(findings) == 0, findings}); err != nil {
+					Report   string         `json:"assetPreflight,omitempty"`
+				}{len(findings) == 0, findings, report}); err != nil {
 					return err
 				}
 			} else {
@@ -85,6 +99,9 @@ func (a *App) gameCommand() *cobra.Command {
 					a.Out.Line("%s", f.Error())
 				}
 				if len(findings) == 0 {
+					if report != "" {
+						a.Out.Line("%s", report)
+					}
 					a.Out.Line("Game checks passed.")
 				}
 			}

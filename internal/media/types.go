@@ -21,7 +21,9 @@ var extensionTypes = map[string]string{
 	".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg",
 	".js": "text/javascript", ".mjs": "text/javascript",
 	".wasm": "application/wasm",
+	".glb":  "model/gltf-binary", ".vrm": "application/x-vrm", ".ktx2": "image/ktx2", ".hdr": "image/vnd.radiance",
 	".pck":  "application/x-godot-pck",
+	".data": unityDataMIME,
 	".json": "application/json",
 }
 

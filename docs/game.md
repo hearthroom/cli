@@ -35,19 +35,53 @@ After editing your own files under `assets/`, run `hearthroom media manifest my-
 
 The starter includes a local game definition, a launch rule, a context preset and a card tool. The sample plays through local commands. Connecting a model call to the context is an author step.
 
-Set the card topic using the existing `card.json` tags and choose 1–20 distinct IDs for `game.tags`. The authored order is preserved. This build pins the shared catalog and schemas at the revision in [internal/gamecontract/REVISION](../internal/gamecontract/REVISION). The ID catalog is [internal/game/game-tags.json](../internal/game/game-tags.json).
+Set the card topic using the existing `card.json` tags and choose 1–20 distinct IDs for `game.tags`. The authored order is preserved. This build pins the game schemas from `hearthroom/components-community` at the revision in [internal/gamecontract/REVISION](../internal/gamecontract/REVISION). The ID catalog is [internal/game/game-tags.json](../internal/game/game-tags.json).
 
 `game.promoImages` optionally lists one to eight card-relative PNG, JPEG or WebP files, each up to 2 MiB. Push uploads promotion images to your media library for both hosting options. Omit `promoImages` to keep the current images. To withdraw the game declaration, set `"game": null` and push. When you submit again, omit `promoImages` to reuse the saved images in order, or supply a new list to replace them.
 
 ## Hosting
 
-Use `{"assets":"library"}` in `card.json` to host the game files in your media library. For GitHub hosting, use the repository, ref and pathname of the asset directory.
+For a sandbox game, put the runtime files under `assets/`. The CLI recognizes self-contained GLB models, VRM avatars, KTX2 textures, Radiance RGBE HDR environments and uncompressed Unity Web `.data` archives as data. For Unity Web, set **Compression Format** to **Disabled** in Publishing Settings and export again. Renaming a compressed archive will not convert it. Use a regular image for portraits, backgrounds, share images and game promotion. For each format, the provider controls both new uploads and new GitHub signatures with one setting. You can still check the files offline and preview them locally.
 
-```json
-{"assets":"github","github":{"repo":"owner/repo","ref":"main","root":"assets"}}
+### Media library
+
+Keep `"hosting": {"assets": "library"}` in `card.json`. For a single reusable library file, run `hearthroom media upload my-game/assets/sky.hdr`. To check and push the whole game, run these commands from the parent directory.
+
+```sh
+hearthroom media manifest my-game
+hearthroom game check my-game
+hearthroom card push my-game --dry-run
+hearthroom card push my-game
 ```
 
-Push compares the files to the pinned commit before requesting a signed URL for each hosted file. The game launch rule uses the asset manifest marker to receive those URLs. Keep runtime script entry points bundled to avoid relative imports on signed URLs. Pull restores the lock and the available library assets. For GitHub-hosted assets, pull reports the pinned repository, directory and commit you can check out.
+Check the list of relative paths, groups and byte sizes. Restore missing files and re-export invalid files. If you deliberately removed a dependency, remove its references and obsolete manifest entry too. A signed-in check reads the library quota. Available space is an estimate because pending uploads can reserve space. A push checks the provider again. Use `--skip-media` only when the required library files can be verified at their saved URLs. It still checks your local files.
+
+Confirm you have permission to redistribute the original files. For VRM metadata in either a GLB or a VRM, check the author, license and usage conditions shown locally. The CLI does not fetch license links or infer commercial use from card visibility. An explicit ban on redistribution blocks delivery. An omitted VRM 1.0 redistribution field defaults to false in the specification. Confirm your rights before sharing, including when terms are custom or missing.
+
+Keep each file at or below **100 MiB (104,857,600 bytes)** on either host. A file even one byte over needs a smaller export. Reduce texture dimensions or mesh detail when the estimated expansion exceeds 16,384 pixels per side, 512 MiB of textures or 256 MiB of geometry per file. Embed dependencies and remove unsupported extensions when exporting. Draco mesh compression (`KHR_draco_mesh_compression`) is not supported yet; turn off Draco when exporting, or switch to `EXT_meshopt_compression` (for example: `npx @gltf-transform/cli meshopt input.glb output.glb`). Renaming the file will not convert it.
+
+### Public GitHub repository
+
+For large files or a bundle that exceeds the remaining library space, you can host the game assets in a public repository. **Anyone can download them.** Publish only files you can share, keeping the same relative paths under `assets/`. Keep private card files and credentials out of the repository. The CLI does not create a repository, publish files or switch hosts for you. Game files served from GitHub use no library space. Promotion images still use the library.
+
+For a **new game**, replace `example/my-game` with your repository and run the following command.
+
+```sh
+hearthroom game init my-game --engine godot --hosting github --repo example/my-game --ref main --root assets
+```
+
+For an **existing sandbox game**, keep all other fields in `card.json` and add or update only the top-level `hosting` field. Replace the example repository with yours.
+
+```json
+{
+  "hosting": {
+    "assets": "github",
+    "github": { "repo": "example/my-game", "ref": "main", "root": "assets" }
+  }
+}
+```
+
+After publishing the assets yourself, run `hearthroom media manifest my-game` and `hearthroom game check my-game`, then try the dry run above. The CLI checks file sizes and SHA-256 digests against a fixed commit. If the saved commit no longer matches the export, the CLI resolves the configured ref again and checks every file before requesting signatures. A successful push records the commit in the component lock. Keep runtime script entry points bundled to avoid relative imports on signed URLs. Pull restores the lock and available library assets. For GitHub hosting, pull reports the pinned repository, directory and commit you can check out.
 
 ## Components
 

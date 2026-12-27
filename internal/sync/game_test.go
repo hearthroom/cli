@@ -235,10 +235,10 @@ func TestPushRefreshManifestFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, data := range map[string]string{
-		"card.json":                `{"formatVersion":1,"name":"Refresh game","language":"en","game":{"engine":"dom","tags":[19]},"hosting":{"assets":"library"}}`,
-		"rules.json":               `{"pageMode":"sandbox","rules":[{"id":"game-launch","name":"Launch","find":"⟦launch⟧","replace":"<script>/*hr:manifest*/{}/*/hr:manifest*/</script>","enabled":true}]}`,
-		"definition.md":            "A game",
-		"variables.json":           `{"convention":"plain","data":{"turn":0}}`,
+		"card.json":                  `{"formatVersion":1,"name":"Refresh game","language":"en","game":{"engine":"dom","tags":[19]},"hosting":{"assets":"library"}}`,
+		"rules.json":                 `{"pageMode":"sandbox","rules":[{"id":"game-launch","name":"Launch","find":"⟦launch⟧","replace":"<script>/*hr:manifest*/{}/*/hr:manifest*/</script>","enabled":true}]}`,
+		"definition.md":              "A game",
+		"variables.json":             `{"convention":"plain","data":{"turn":0}}`,
 		"assets/game/definition.mjs": "export const v = 1;\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
@@ -269,6 +269,8 @@ func TestPushRefreshManifestFlag(t *testing.T) {
 			response = `{"roleId":"role-refresh","created":true}`
 		case req.Method == "GET" && req.URL.Path == "/open/v1/role/author-asset":
 			response = `{"version":1,"pageMode":"sandbox","rules":[{"id":"game-launch","name":"Launch","find":"⟦launch⟧","replace":"<script>/*hr:manifest*/{}/*/hr:manifest*/</script>","enabled":true}]}`
+		case req.Method == "GET" && req.URL.Path == "/open/v1/image/list":
+			response = `{"data":{"byteQuota":2147483648}}`
 		case req.Method == "POST" && req.URL.Path == "/open/v1/image/uploadIntent":
 			response = `{"data":{"uploadId":"u1","uploadUrl":"https://provider.test/put-asset","contentType":"text/javascript"}}`
 		case req.Method == "PUT" && req.URL.Path == "/put-asset":

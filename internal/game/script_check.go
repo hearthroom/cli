@@ -19,7 +19,7 @@ var mainToolStep = regexp.MustCompile(`\bchannel\s*:\s*["']main["']`)
 
 var literalSave = regexp.MustCompile(`\bsdk\.save\.set\s*\(\s*(?:"[^"]+"|\x27[^\x27]+\x27)\s*,\s*`)
 
-func checkScripts(folder *card.Folder, github bool) []Finding {
+func checkScripts(folder *card.Folder, manifest AssetManifest, github bool) []Finding {
 	var out []Finding
 	facts := check.ContractFacts()
 	origins := map[string]bool{}
@@ -65,10 +65,6 @@ func checkScripts(folder *card.Folder, github bool) []Finding {
 		for i, rule := range folder.Rules.Rules {
 			inspect(fmt.Sprintf("rules.json/rules/%d/replace", i), rule.Replace)
 		}
-	}
-	manifest, err := Manifest(folder.Dir)
-	if err != nil {
-		return out
 	}
 	root, err := os.OpenRoot(folder.Dir)
 	if err != nil {

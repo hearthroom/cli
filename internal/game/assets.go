@@ -6,19 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/hearthroom/cli/internal/component"
 	"github.com/hearthroom/cli/internal/gamecontract"
+	"github.com/hearthroom/cli/internal/media"
 )
 
 const AssetFile = "assets/manifest.json"
-const AssetLimit = 100 << 20
+const AssetLimit = media.FileLimit
 
 type Asset struct {
 	Path        string `json:"path"`
@@ -53,30 +54,35 @@ func ReadAssets(dir string) (AssetManifest, error) {
 // Manifest walks the asset folder, retaining key names and author metadata for
 // files already in the manifest. URLs are filled during push.
 func Manifest(dir string) (AssetManifest, error) {
+	m, _, err := scanAssets(dir, false, true)
+	return m, err
+}
+
+// ScanAssets always walks the local directory, even before the first manifest.
+// A refresh may update bytes and keys but may not silently remove a dependency.
+func ScanAssets(dir string, check bool) (AssetManifest, []media.FileCheck, error) {
+	return scanAssets(dir, check, false)
+}
+func scanAssets(dir string, check, componentChange bool) (AssetManifest, []media.FileCheck, error) {
 	existing, err := ReadAssets(dir)
+	hasManifest := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return AssetManifest{}, err
+		return AssetManifest{}, nil, err
 	}
 	out := AssetManifest{Version: 1, Assets: map[string]Asset{}}
-	type named struct {
-		key   string
-		asset Asset
-	}
-	byPath := map[string]named{}
-	for key, asset := range existing.Assets {
-		if !gamecontract.RelativePath(asset.Path) {
-			return out, fmt.Errorf("%s: invalid path %q", AssetFile, asset.Path)
+	byPath := map[string]string{}
+	for key, a := range existing.Assets {
+		if !gamecontract.RelativePath(a.Path) || byPath[a.Path] != "" {
+			return out, nil, fmt.Errorf("%s: invalid or duplicate path %q", AssetFile, a.Path)
 		}
-		if _, ok := byPath[asset.Path]; ok {
-			return out, fmt.Errorf("%s: duplicate path %q", AssetFile, asset.Path)
-		}
-		byPath[asset.Path] = named{key, asset}
+		byPath[a.Path] = key
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	defer root.Close()
+	var files []media.FileCheck
 	err = fs.WalkDir(root.FS(), "assets", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -87,63 +93,71 @@ func Manifest(dir string) (AssetManifest, error) {
 			}
 			return nil
 		}
-		if name == AssetFile || entry.IsDir() {
+		if entry.IsDir() || name == AssetFile {
 			return nil
 		}
 		rel := strings.TrimPrefix(name, "assets/")
-		kind := assetKind(rel)
-		if kind == "" {
-			if _, tracked := byPath[rel]; tracked {
-				return fmt.Errorf("%s uses an unsupported game asset format", name)
-			}
+		key, tracked := byPath[rel]
+		// Installed component guides are local author documentation, not runtime assets.
+		if !tracked && strings.HasPrefix(rel, "components/") && strings.EqualFold(path.Ext(rel), ".md") {
 			return nil
 		}
-		size, digest, err := hashAsset(root, name, entry)
-		if err != nil {
-			return err
+		old := existing.Assets[key]
+		delete(byPath, rel)
+		if !tracked {
+			key = rel
 		}
-		key := rel
-		var asset Asset
-		if old, ok := byPath[rel]; ok {
-			key, asset = old.key, old.asset
+		a := old
+		if a.Group == "" {
+			a.Group = "default"
 		}
-		if asset.Group == "" {
-			asset.Group = "default"
+		a.Path, a.Kind, a.URL = rel, assetKind(rel), ""
+		f := media.FileCheck{Path: name, Group: a.Group}
+		if !gamecontract.RelativePath(name) || !entry.Type().IsRegular() {
+			f.Problem = errors.New("use a regular file with a portable relative name")
+		} else if file, e := root.Open(name); e != nil {
+			f.Problem = e
+		} else {
+			defer file.Close()
+			f.Inspect(file)
 		}
-		if _, taken := out.Assets[key]; taken {
-			return fmt.Errorf("%s: duplicate asset key %q", AssetFile, key)
+		a.Bytes, a.SHA256 = f.Bytes, f.SHA256
+		old.URL = ""
+		switch {
+		case a.Kind == "":
+			f.Problem = errors.Join(f.Problem, errors.New("unsupported game asset format. Export a supported runtime file or move the source outside assets/"))
+		case out.Assets[key].Path != "":
+			f.Problem = fmt.Errorf("duplicate asset key %q. Rename one entry", key)
+		case f.Problem == nil && check && hasManifest && (!tracked || a != old):
+			f.Problem = errors.New("differs from the manifest. Run hearthroom media manifest")
 		}
-		asset.Path, asset.Kind, asset.Bytes, asset.SHA256, asset.URL = rel, kind, size, digest, ""
-		out.Assets[key] = asset
+		files = append(files, f)
+		out.Assets[key] = a
 		return nil
 	})
-	if errors.Is(err, fs.ErrNotExist) && len(existing.Assets) == 0 {
-		err = nil
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return out, files, err
 	}
-	return out, err
-}
-
-func hashAsset(root *os.Root, name string, entry fs.DirEntry) (int64, string, error) {
-	if !gamecontract.RelativePath(name) || !entry.Type().IsRegular() {
-		return 0, "", fmt.Errorf("%s must be a regular file with a portable name", name)
+	for rel, key := range byPath {
+		if componentChange && strings.HasPrefix(rel, "components/") {
+			continue
+		}
+		a := existing.Assets[key]
+		files = append(files, media.FileCheck{Path: "assets/" + rel, Group: a.Group, Problem: fmt.Errorf("missing or ignored file (expected %d bytes). Restore it or remove its obsolete manifest entry", a.Bytes)})
 	}
-	f, err := root.Open(name)
-	if err != nil {
-		return 0, "", err
+	for _, f := range files {
+		if f.Problem != nil {
+			_, err := media.Report(files, nil, 0, false)
+			return out, files, err
+		}
 	}
-	defer f.Close()
-	hash := sha256.New()
-	size, err := io.Copy(hash, io.LimitReader(f, AssetLimit+1))
-	if err != nil {
-		return 0, "", err
-	}
-	if size > AssetLimit {
-		return 0, "", fmt.Errorf("%s exceeds 100 MiB", name)
-	}
-	return size, fmt.Sprintf("%x", hash.Sum(nil)), nil
+	return out, files, nil
 }
 
 func assetKind(name string) string {
+	if media.EngineFormat(name) != "" {
+		return "data"
+	}
 	switch strings.ToLower(path.Ext(name)) {
 	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg":
 		return "image"
@@ -203,45 +217,38 @@ func VerifyGitHub(ctx context.Context, gh component.GitHub, manifest AssetManife
 		return config, errors.New("hosting.github.root must be a portable relative path")
 	}
 	config.Repo = repo
+	for _, a := range manifest.Assets {
+		full := config.Root + "/" + a.Path
+		if len(full) > 1024 || slices.ContainsFunc(strings.Split(full, "/"), func(part string) bool { return len(part) > 255 }) {
+			return config, fmt.Errorf("%s is too long. Use at most 1024 bytes total and 255 per segment", full)
+		}
+		if a.Bytes > AssetLimit || a.Bytes < 0 || assetKind(a.Path) == "" || !gamecontract.RelativePath(a.Path) {
+			return config, fmt.Errorf("assets/%s (%d bytes): use a supported relative file within %d bytes", a.Path, a.Bytes, AssetLimit)
+		}
+	}
 	if config.Commit == "" {
 		config.Commit, err = gh.ResolveRef(ctx, repo, config.Ref)
 		if err != nil {
 			return config, fmt.Errorf("resolve hosting ref: %w", err)
 		}
 	}
+	var problems []error
 	for _, asset := range manifest.Assets {
 		name := config.Root + "/" + asset.Path
 		data, err := gh.File(ctx, repo, config.Commit, name, asset.Bytes)
 		if err != nil {
-			return config, err
+			problems = append(problems, fmt.Errorf("%s (%d bytes): %w. Publish the file at the pinned path and check the ref", name, asset.Bytes, err))
+			continue
 		}
 		if int64(len(data)) != asset.Bytes || fmt.Sprintf("%x", sha256.Sum256(data)) != asset.SHA256 {
-			return config, fmt.Errorf("%s differs from the local file at GitHub commit %s", name, config.Commit)
+			problems = append(problems, fmt.Errorf("%s differs from the local file at GitHub commit %s. Publish the matching file (%d bytes)", name, config.Commit, asset.Bytes))
 		}
 	}
-	return config, nil
+	slices.SortFunc(problems, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
+	return config, errors.Join(problems...)
 }
 
 func CheckAssetManifest(dir string) error {
-	stored, err := ReadAssets(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	actual, err := Manifest(dir)
-	if err != nil {
-		return err
-	}
-	if len(stored.Assets) != len(actual.Assets) {
-		return errors.New("asset files differ from the manifest; run hearthroom media manifest")
-	}
-	for key, known := range stored.Assets {
-		known.URL = ""
-		if actual.Assets[key] != known {
-			return fmt.Errorf("%s differs from the manifest; run hearthroom media manifest", known.Path)
-		}
-	}
-	return nil
+	_, _, err := ScanAssets(dir, true)
+	return err
 }

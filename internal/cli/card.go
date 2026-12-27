@@ -179,6 +179,7 @@ an owned configuration requires --prune; untracked books are kept.`,
 			if !a.Out.JSON {
 				progress = newUploadProgress(a.Out.Err, isTerminal(os.Stderr) && a.Out.Err == os.Stderr)
 				opts.Progress = progress.update
+				opts.AssetReport = func(report string) { a.Out.Note("%s", report) }
 			}
 			opts.GroupProgress = func(g sync.GroupedEntry) {
 				a.Out.Note("Lorebook entry %d (%s) has %d characters, exceeding the %d-character limit; split into %d upload parts", g.Index+1, g.Name, g.Characters, g.Limit, g.Parts)

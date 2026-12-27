@@ -45,7 +45,8 @@ type PushOptions struct {
 	// Concurrency is the number of parallel media uploads (0: the default).
 	Concurrency int
 	// Progress, when set, is told about every finished media upload.
-	Progress func(media.Progress)
+	Progress    func(media.Progress)
+	AssetReport func(string)
 	// GroupProgress reports entries split before any writes.
 	GroupProgress     func(GroupedEntry)
 	contextKey        string
@@ -60,7 +61,7 @@ type PushOptions struct {
 	checkedBindings   bool
 	newCardImage      bool // a card picture is uploaded by this push (in a preview: would be)
 	game              game.Authoring
-	gameManifest      game.AssetManifest
+	needGameUpload    bool
 	gameHosting       component.Hosting
 }
 
@@ -88,6 +89,7 @@ type PushResult struct {
 	// OpeningModeReset: the card opened on a page it no longer has, so chats start from the
 	// opening message again.
 	OpeningModeReset bool              `json:"openingModeReset,omitempty"`
+	AssetReport      string            `json:"assetPreflight,omitempty"`
 	Assets           []media.Outcome   `json:"assets,omitempty"`
 	MediaDir         string            `json:"mediaFolder,omitempty"`
 	Slots            map[string]any    `json:"slots,omitempty"`
@@ -199,49 +201,15 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		return nil, errors.Join(errs...)
 	}
 	if !opts.game.DeclarationOnly && (opts.game.Game != nil || opts.game.ClearGame || opts.game.Hosting != nil || opts.game.HasLock) {
-		var manifest game.AssetManifest
-		if opts.RefreshManifest {
-			var err error
-			manifest, err = game.Manifest(f.Dir)
-			if err != nil {
-				return nil, fmt.Errorf("prepare game asset manifest: %w", err)
-			}
-			if !opts.DryRun {
-				if err := game.SaveAssets(f.Dir, manifest); err != nil {
-					return nil, fmt.Errorf("save game asset manifest: %w", err)
-				}
-			}
-		} else {
-			if err := game.CheckAssetManifest(f.Dir); err != nil {
-				return nil, fmt.Errorf("verify game asset manifest: %w", err)
-			}
-			var err error
-			manifest, err = game.Manifest(f.Dir)
-			if err != nil {
-				return nil, fmt.Errorf("prepare game asset manifest: %w", err)
-			}
+		manifest, inventory, err := game.ScanAssets(f.Dir, !opts.RefreshManifest)
+		if err != nil {
+			return nil, fmt.Errorf("prepare game asset manifest: %w", err)
 		}
-		opts.gameManifest = manifest
+		opts.game.Inventory = inventory
+		opts.game.Manifest = manifest
 		opts.gameHosting = component.Hosting{Assets: "library"}
 		if opts.game.Hosting != nil {
 			opts.gameHosting = *opts.game.Hosting
-		}
-		if gitHubAssets(opts.game) {
-			config := *opts.gameHosting.GitHub
-			if old := opts.game.Lock.Hosting.GitHub; old != nil && strings.EqualFold(old.Repo, config.Repo) &&
-				old.Ref == config.Ref && old.Root == config.Root {
-				config.Commit = old.Commit
-			}
-			gh := component.NewGitHub(c.HTTP)
-			pin, err := game.VerifyGitHub(ctx, gh, manifest, config)
-			if err != nil && config.Commit != "" {
-				config.Commit = ""
-				pin, err = game.VerifyGitHub(ctx, gh, manifest, config)
-			}
-			if err != nil {
-				return nil, err
-			}
-			opts.gameHosting.GitHub = &pin
 		}
 	}
 	opts.limits.TrialMaxEntries = 1000
@@ -252,6 +220,9 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 
 	if f.State.API != "" && !c.MatchesAPI(f.State.API) && f.State.RoleID != "" {
 		return nil, errors.New("this folder is linked to a different provider; use a separate folder for another provider")
+	}
+	if err := prepareAssets(ctx, c, f, &opts, res); err != nil {
+		return nil, err
 	}
 	language := f.Manifest.Language
 	target := opts.To
@@ -363,6 +334,11 @@ func pushCard(ctx context.Context, c *api.Client, f *card.Folder, opts PushOptio
 		}
 	}
 
+	if opts.RefreshManifest && !opts.DryRun && opts.game.Manifest.Version != 0 {
+		if err := game.SaveAssets(f.Dir, opts.game.Manifest); err != nil {
+			return nil, fmt.Errorf("save game asset manifest: %w", err)
+		}
+	}
 	// A local card picture must have an owned source identity before upload.
 	target, err = ensureCardImageTarget(ctx, c, f, target, owned, opts, res)
 	if err != nil {
@@ -613,6 +589,11 @@ func pushTrial(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 		if p.StateRemoved && (opts.Force || f.State.LocalHashes[card.SectionState] != digests[card.SectionState]) {
 			res.Changed = append(res.Changed, card.SectionState)
 		}
+		if changed, err := saveGameAuthoring(ctx, c, f, f.State.RoleID, opts); err != nil {
+			return nil, err
+		} else if changed {
+			res.Changed = append(res.Changed, gameAssetHashKey)
+		}
 		res.RoleID = f.State.RoleID
 		return res, nil
 	}
@@ -800,6 +781,11 @@ func pushOwned(ctx context.Context, c *api.Client, f *card.Folder, p card.Payloa
 			} else {
 				res.Unchanged = append(res.Unchanged, s)
 			}
+		}
+		if changed, err := saveGameAuthoring(ctx, c, f, roleID, opts); err != nil {
+			return nil, err
+		} else if changed {
+			res.Changed = append(res.Changed, gameAssetHashKey)
 		}
 		res.RoleID = roleID
 		if p.Worldbook != nil && (newTarget || opts.Force || f.State.LocalHashes[card.SectionWorldbook] != digests[card.SectionWorldbook]) {

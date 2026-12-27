@@ -17,11 +17,11 @@ An author's tool can check the platform switch before it writes anything: `POST 
 A context call ends and is billed the way a main turn on the same model is. The final charge follows actual usage, including any compaction that ran. Prices are the main chat's for the same model and time; an off-peak price is fixed when the call is admitted.
 
 - A clean finish with thinking but no answer ends `interrupted`. A reply the output limit cuts off before any visible text is free.
-- An empty reply to a call that forced a tool is free.
+- When the model finishes normally with no text and no tool call—including on a call that forced a tool—it shares the player's daily free blank replies (resetting at 04:00 UTC+8 across main chat and context calls, reported in `blankReply`); once the day's free replies are used, later empty replies are charged.
 - A stop before any thinking or text appears is free. After that it bills the output written so far and the input, estimated from recent calls when the model has not reported it. A call that ends at its output limit bills any reported output above that limit at the limit. A failure whose usage report is cut short bills what streamed, by the platform's count.
 - A call that produces nothing for 2 minutes, before its first content or between two pieces, is stopped.
 
-A call that forced a tool and got no tool call, a different tool or several calls ends `failed` and costs nothing.
+A call that forced a tool and got plain text, a different tool or several calls ends `failed` with `reasonCode: "forced_tool_missing"` and is charged for what the model used. An empty reply ends the same way and follows the daily free blank-reply rule above. Other outcomes follow `charged`. Each retry is a new call with its own charge.
 
 One exception: when the context does not set `stream: true` and the whole reply is exactly the chosen tool's arguments as JSON, optionally in one code fence, it is taken as the tool call: `status: "complete"`, a valid `toolCall`, empty `text` and the normal charge. The tool's schema must have a required field and the reply may use only declared top-level fields. When the request carried several tools, only `{"name": <tool>, "arguments": {…}}` is taken.
 

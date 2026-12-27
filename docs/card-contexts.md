@@ -8,7 +8,11 @@ Contexts need a provider that has turned them on. Until then, push refuses a car
 
 ## Check before you push
 
-`hearthroom card push` calls the author-only preflight `POST /open/v1/role/context-preflight` (scope `role.write`) before it uploads anything. The server compiles every declared preset with the same compiler that will run it and returns, per context, the fixed-prefix size, the included materials and a provider-estimated credit range. Fixed material plus `maxOutputTokens` that does not fit `contextBudget` is an error; nothing is trimmed for you. The CLI shows the numbers as estimates and does not price anything itself. Workshop drafts use `POST /open/v1/workshop/context-preflight` through `hearthroom workshop update`.
+`hearthroom card push` calls the author-only preflight `POST /open/v1/role/context-preflight` (scope `role.write`) before it uploads anything. The provider compiles each preset and returns the fixed-prefix size, included materials and expected credits per call. If the fixed material plus `maxOutputTokens` exceeds `contextBudget`, the check fails without trimming anything.
+
+Both `card push --dry-run` and `card push` show the provider's estimate. For example, “about 8 credits per call” means actual usage can cost more or less than 8 credits. If the provider omits the estimate or returns `null`, the CLI shows “estimate unavailable”. Zero is a valid estimate.
+
+With `--json`, read `push.contextQuotes[].expectedCharge` for the estimate. The existing `maxCharge`, `requestMaxCharge` and `compactionMaxCharge` fields describe budget calculations. Keep them separate from the estimate and the final charge. Workshop drafts use `POST /open/v1/workshop/context-preflight` through `hearthroom workshop update`, which includes the original quotes in `contextPreflight.contextQuotes`.
 
 An author's tool can check the platform switch before it writes anything: `POST /open/v1/role/context-preflight` with `{"fields":{"contexts":[]}}` answers `200` when contexts are on, and `400` with `message: "card_contexts_disabled"` when they are off. It needs a signed-in author with the `role.write` scope. No card is needed, and nothing is saved or charged. Inside a card, use `sdk.capabilities().contexts`.
 

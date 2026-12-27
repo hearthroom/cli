@@ -150,7 +150,8 @@ Advanced configurations can declare contexts/ with private preset documents,
 main.assembly in card.json, and stable sources in lorebooks/<id>.json. When the
 provider supports and enables contexts, push asks it to validate declarations
 and estimate each context before uploading assets. Reports include fixed-prefix
-size, materials and estimated credits; final charges follow actual usage.
+size, materials and the expected credits per call when available. Actual charges
+can be higher or lower depending on usage.
 Named sources keep independent sync progress. Removing a tracked source from
 an owned configuration requires --prune; untracked books are kept.`,
 		Args: cobra.MaximumNArgs(1),
@@ -274,8 +275,21 @@ func (a *App) printPush(res *sync.PushResult) {
 	for _, context := range res.Contexts {
 		a.Out.Line("Context %s: fixed prefix %d tokens; materials: %s", context.ID, context.FixedPrefixTokens, strings.Join(context.Materials, ", "))
 	}
+	hasEstimate := false
 	for _, quote := range res.ContextQuotes {
-		a.Out.Line("  %s estimated admission: %d credits (%s; final charge follows usage)", quote.ID, quote.MaxCharge, quote.Model.Name)
+		if quote.ExpectedCharge == nil {
+			a.Out.Line("  %s (%s)  estimate unavailable", quote.ID, quote.Model.Name)
+			continue
+		}
+		unit := "credits"
+		if *quote.ExpectedCharge == 1 {
+			unit = "credit"
+		}
+		a.Out.Line("  %s (%s)  about %d %s per call", quote.ID, quote.Model.Name, *quote.ExpectedCharge, unit)
+		hasEstimate = true
+	}
+	if hasEstimate {
+		a.Out.Line("Actual charges can be higher or lower depending on usage.")
 	}
 	if len(res.Rules) > 0 {
 		a.Out.Line("Display rule replacement sizes after URL rewriting (UTF-8 bytes):")

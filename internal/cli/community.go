@@ -447,7 +447,8 @@ type modelGroup struct {
 			Value       string `json:"value"`
 			CostScore   int    `json:"costScore"`
 			BillingType string `json:"billingType"`
-			EstMinScore int    `json:"estMinScore"`
+			EstMinScore *int   `json:"estMinScore"`
+			EstSource   string `json:"estSource"`
 			EstMaxScore int    `json:"estMaxScore"`
 			IsMember    bool   `json:"isMember"`
 			Channel     string `json:"channel"`
@@ -475,6 +476,11 @@ func (a *App) modelsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "models",
 		Short: "List models the provider offers",
+		Long: `List models the provider offers. A tilde (~) marks an estimate in credits per turn.
+Actual charges can be higher or lower depending on usage. If the provider
+only gives a range without a typical cost, the estimate is unavailable.
+Use --json for the original catalog, including any pricing ranges.
+Use --author for model IDs and series without prices or lanes.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := a.RequireAuth(); err != nil {
 				return err
@@ -526,14 +532,22 @@ func (a *App) modelsCommand() *cobra.Command {
 						}
 						cost := strconv.Itoa(v.CostScore)
 						if v.BillingType == "dynamic" || v.CostScore == 0 && v.EstMaxScore > 0 {
-							cost = fmt.Sprintf("~%d–%d", v.EstMinScore, v.EstMaxScore)
+							cost = "unavailable"
+							// Tier quotes and sample medians use estMinScore for a typical
+							// turn. Formula and cache ranges only supply bounds.
+							switch v.EstSource {
+							case "model", "conversation", "agent", "role", "global":
+								if v.EstMinScore != nil {
+									cost = "~" + strconv.Itoa(*v.EstMinScore)
+								}
+							}
 						}
 						rows = append(rows, []string{v.Value, clip(v.Name, 28), g.Group, cost, member, v.Channel, status})
 					}
 				}
 			}
 			a.Out.Table([]string{"MODEL", "NAME", "GROUP", "COST/TURN", "PLAN", "LANE", "STATUS"}, rows)
-			a.Out.Line("Cost is in credits per turn; ~min–max is an estimate for usage-billed models.")
+			a.Out.Line("Costs are in credits per turn. A tilde (~) marks an estimate. Actual charges can be higher or lower depending on usage.")
 			return nil
 		},
 	}

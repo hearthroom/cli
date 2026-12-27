@@ -7,7 +7,11 @@ parent: "hearthroom"
 
 # hearthroom models
 
-List models the provider offers
+List models the provider offers. A tilde (~) marks an estimate in credits per turn.
+Actual charges can be higher or lower depending on usage. If the provider
+only gives a range without a typical cost, the estimate is unavailable.
+Use --json for the original catalog, including any pricing ranges.
+Use --author for model IDs and series without prices or lanes.
 
 ## Usage
 

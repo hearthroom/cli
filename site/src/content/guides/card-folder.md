@@ -460,13 +460,16 @@ the most recently bound book for a missing named source.
 | `maxOutputTokens` | Output allowance; default 2048, within the context budget |
 | `thinking` | `default` (omitted) keeps the model's own setting; `off` runs without thinking on models that can turn it off, and models that decide for themselves keep theirs |
 | `voice` | `dialogue` (default when omitted) injects the platform spoken-line guide (table talk, quips, NPC replies, judge verdicts; applies only to spoken fields and leaves JSON/tool arguments intact); `narrative` uses `main`'s default prose writing guide; `none` injects no platform voice guide (pure compute/JSON). Optional `{{voiceSlot}}` in the preset controls placement (empty when `none`); skipped when the preset includes `{{writingStyleSlot}}` |
-| `maxChargePerCall` | Optional admission-estimate ceiling in credits; not a guarantee of the final usage charge |
+| `maxChargePerCall` | Optional credit limit checked before a call starts. The final charge depends on usage |
 
 A configuration can declare up to 32 contexts and bind up to 64 named Lorebooks.
-Preflight reports each context's compiled fixed-prefix size, included materials and
-provider-estimated credits. It rejects fixed material that does not fit the budget.
-The estimate includes possible compaction; the final charge follows actual usage.
-The CLI does not calculate model prices. Enabling `playerLore: "allow"` also prints
+Preflight rejects fixed material that does not fit the budget. It reports each
+context's compiled fixed-prefix size, included materials and expected credits
+per call. Actual charges can be higher or lower depending on usage.
+For `card push --json`, read `push.contextQuotes[].expectedCharge`. A value of
+`null` means the estimate is unavailable. Keep `maxCharge` for budgeting.
+
+Enabling `playerLore: "allow"` also prints
 an author warning to keep high-value private material out of that context.
 
 For advanced main-history composition, add `"main": {"assembly": "client"}` to

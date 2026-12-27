@@ -65,7 +65,8 @@ Advanced configurations can declare contexts/ with private preset documents,
 main.assembly in card.json, and stable sources in lorebooks/<id>.json. When the
 provider supports and enables contexts, push asks it to validate declarations
 and estimate each context before uploading assets. Reports include fixed-prefix
-size, materials and estimated credits; final charges follow actual usage.
+size, materials and the expected credits per call when available. Actual charges
+can be higher or lower depending on usage.
 Named sources keep independent sync progress. Removing a tracked source from
 an owned configuration requires --prune; untracked books are kept.
 

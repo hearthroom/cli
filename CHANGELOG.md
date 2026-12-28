@@ -2,6 +2,7 @@
 
 ## 0.13.53
 
+- `card pull` no longer writes the provider's `roomFunding.personal` field into `card.json`, so a pulled card passes `card check` and pushes back.
 - Check GLB models, VRM avatars, KTX2 textures, Radiance HDR environments and uncompressed Unity Web `.data` files before uploading them. Run `media manifest`, `game check` or `card push --dry-run` to catch missing, invalid or oversized files. The 100 MiB limit per file applies to both the media library and public GitHub repositories pinned to a commit.
 - The new `workshop delete` command requires `--confirm` and the versions you reviewed with `workshop get`. Pass `--expected-revision` and `--published-version` (0 if unpublished). For a private universal extension, use `workshop get --universal` and pass `--universal-revision` in place of both version flags.
 - `models` shows estimated credits per turn and `card push` shows estimated credits per context call when available. Actual charges depend on usage.

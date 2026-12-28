@@ -472,7 +472,7 @@ func FromRemote(dir string, d RemoteDetail, lorebookID, lorebookName string, ent
 		f.Manifest.Main = d.Main
 	}
 	if len(d.RoomFunding) > 0 && string(d.RoomFunding) != "null" {
-		f.Manifest.RoomFunding = d.RoomFunding
+		f.Manifest.RoomFunding = authorRoomFunding(d.RoomFunding)
 	}
 	f.Definition = d.RoleDetailDesc
 	if strings.TrimSpace(d.RoleReadme) != "" {

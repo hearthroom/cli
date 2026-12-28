@@ -2,6 +2,9 @@ package card
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -90,5 +93,51 @@ func TestRoomFundingBuildAndPull(t *testing.T) {
 	saved, err := json.Marshal(m)
 	if err != nil || !strings.Contains(string(saved), `"roomFunding"`) {
 		t.Fatalf("%s %v", saved, err)
+	}
+}
+
+func TestRoomFundingPullDropsPersonal(t *testing.T) {
+	for _, tc := range []struct {
+		name, remote, want string
+	}{
+		{"keeps the author's settings", `{"modes":["host"],"spendingShown":"each_call","seated":true,"freeFallback":"skip","personal":{"free":true}}`, `{"modes":["host"],"spendingShown":"each_call","seated":true,"freeFallback":"skip"}`},
+		{"only personal is no setting", `{"personal":{"free":true}}`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			f := FromRemote(dir, RemoteDetail{RoleName: "Room", RoomFunding: json.RawMessage(tc.remote)}, "", "", nil, nil)
+			if problems := CheckRoomFunding(f.Manifest.RoomFunding, nil); len(problems) != 0 {
+				t.Fatalf("pulled card check: %v", problems)
+			}
+			if tc.want == "" {
+				if len(f.Manifest.RoomFunding) != 0 {
+					t.Fatalf("kept %s", f.Manifest.RoomFunding)
+				}
+			} else {
+				var got, want any
+				if err := json.Unmarshal(f.Manifest.RoomFunding, &got); err != nil {
+					t.Fatalf("pulled %s: %v", f.Manifest.RoomFunding, err)
+				}
+				if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
+					t.Fatal(err)
+				}
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("pulled %s, want %s", f.Manifest.RoomFunding, tc.want)
+				}
+			}
+			if err := f.Save(); err != nil {
+				t.Fatal(err)
+			}
+			saved, err := os.ReadFile(filepath.Join(dir, ManifestFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(saved), `"personal"`) {
+				t.Fatalf("saved card.json keeps personal: %s", saved)
+			}
+			if tc.want == "" && strings.Contains(string(saved), `"roomFunding"`) {
+				t.Fatalf("saved card.json keeps roomFunding: %s", saved)
+			}
+		})
 	}
 }

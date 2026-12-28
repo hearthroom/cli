@@ -34,6 +34,27 @@ func emptyObject(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &obj) == nil && len(obj) == 0
 }
 
+// authorRoomFunding drops the provider's "personal" field from roomFunding on pull,
+// keeping the author's fields as they were. With nothing left, the setting is absent.
+func authorRoomFunding(raw json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return raw
+	}
+	if _, ok := fields["personal"]; !ok {
+		return raw
+	}
+	delete(fields, "personal")
+	if len(fields) == 0 {
+		return nil
+	}
+	kept, err := json.Marshal(fields)
+	if err != nil {
+		return raw
+	}
+	return kept
+}
+
 // CheckRoomFunding returns the problems in the payment settings of card.json and contexts/.
 // {} and null take the setting back.
 func CheckRoomFunding(funding json.RawMessage, contexts []json.RawMessage) []string {

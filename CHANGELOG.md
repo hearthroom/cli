@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.55
 
 - `card pull` no longer writes the provider's `roomFunding.personal` field into `card.json`, so a pulled card passes `card check` and pushes back.
 
@@ -124,7 +124,7 @@
 
 - `review originality`, `review author`, `review author-cards`, `review card` and `review author-note` give the card-review key the evidence a human reviewer sees: overlap with other authors' cards with the matching passages, the author's history and pace, the author's other cards with how much of this setting each shares, a card's live version, and a private note per author (`--set` or `--file`, plain text). Every review command except `report` uses `HEARTHROOM_REVIEW_KEY`.
 
-## Unreleased
+## 0.13.55
 
 - `search` no longer prints a card's total length; its card stats column shows the retention rate once enough players qualify. `card view` lists the setting length, Lorebook entries and display rules instead of a total, and no opening count.
 - `card preview` keeps a display rule's `targets`, so a rule limited to AI, user or system messages stays off the others, as on the play page.

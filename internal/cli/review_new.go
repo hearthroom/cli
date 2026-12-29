@@ -117,12 +117,16 @@ func (a *App) reviewNewHandover() *cobra.Command {
 }
 
 func (a *App) reviewerCall(cmd *cobra.Command, method, path string, body any) error {
+	var raw json.RawMessage
+	if err := a.reviewerRequest(cmd, method, path, body, &raw); err != nil {
+		return err
+	}
+	return a.Out.JSONValue(raw)
+}
+
+func (a *App) reviewerRequest(cmd *cobra.Command, method, path string, body, out any) error {
 	if err := a.RequireAuth(); err != nil {
 		return err
 	}
-	var raw json.RawMessage
-	if err := a.Client().SiteDo(cmd.Context(), method, path, body, &raw); err != nil {
-		return withErrorField(err)
-	}
-	return a.Out.JSONValue(raw)
+	return withErrorField(a.Client().SiteDo(cmd.Context(), method, path, body, out))
 }

@@ -2,6 +2,7 @@
 
 ## 0.13.55
 
+- Signed-in reviewers can use `review complaints` to find player reports, inspect the reported edition without images, claim cases, request another review, propose an action and close a group. Reopening, proposing and closing require `--yes` to submit.
 - `card pull` no longer writes the provider's `roomFunding.personal` field into `card.json`, so a pulled card passes `card check` and pushes back.
 
 ## 0.13.53
@@ -126,6 +127,7 @@
 
 ## 0.13.55
 
+- Signed-in reviewers can use `review complaints` to find player reports, inspect the reported edition without images, claim cases, request another review, propose an action and close a group. Reopening, proposing and closing require `--yes` to submit.
 - `search` no longer prints a card's total length; its card stats column shows the retention rate once enough players qualify. `card view` lists the setting length, Lorebook entries and display rules instead of a total, and no opening count.
 - `card preview` keeps a display rule's `targets`, so a rule limited to AI, user or system messages stays off the others, as on the play page.
 - `play --help` describes `--model` the way the provider applies it: the flag sets the model for that turn only; without it a turn uses the card's saved model for the account, else the provider default. The earlier sentence said an omitted `--model` kept the previous model.

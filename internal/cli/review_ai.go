@@ -39,7 +39,8 @@ Suggestions do not decide a review. The server decides which accounts may use
 each command. Signed-in reviewers use review new, review updates, review manual,
 or review entries to decide submissions in the corresponding queue, review new
 originality to check a claimed new card for copied text, and review hold or
-review unhold to pause and resume decisions on a card.
+review unhold to pause and resume decisions on a card. Use review complaints
+to handle reports from players.
 
 Evidence for the automated reviewer: originality (overlap with other authors'
 cards), author (the author's history and pace), author-cards (the author's other
@@ -49,7 +50,7 @@ author).
 Every command prints JSON.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
-		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewRelay(),
+		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewComplaints(), a.reviewRelay(),
 		a.reviewRating(), a.reviewHold(), a.reviewUnhold())
 	for _, category := range reviewerCategories {
 		c.AddCommand(a.reviewerCategory(category))
@@ -345,7 +346,7 @@ func (a *App) reviewReport() *cobra.Command {
 	var criteria string
 	c := &cobra.Command{
 		Use:   "report",
-		Short: "Summarize suggestions by criteria version over a time range",
+		Short: "Summarize suggestions by criteria version (for player reports use review complaints)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if criteria != "" && !reviewCriteriaPattern.MatchString(criteria) {

@@ -51,7 +51,7 @@ Every command prints JSON.`,
 	}
 	c.AddCommand(a.reviewQueue(), a.reviewShow(), a.reviewOriginality(), a.reviewAuthor(), a.reviewAuthorCards(),
 		a.reviewCard(), a.reviewAuthorNote(), a.reviewSuggest(), a.reviewTag(), a.reviewReport(), a.reviewComplaints(), a.reviewRelay(),
-		a.reviewRating(), a.reviewHold(), a.reviewUnhold())
+		a.reviewRating(), a.reviewPropose(), a.reviewHold(), a.reviewUnhold())
 	for _, category := range reviewerCategories {
 		c.AddCommand(a.reviewerCategory(category))
 	}

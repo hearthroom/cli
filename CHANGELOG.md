@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.56
+
+- Signed-in reviewers can use `review propose <cardNumber> --action make_private` without a complaint. Preview first, then add `--yes` to submit. The card becomes private only after another reviewer approves the proposal.
+
 ## 0.13.55
 
 - Signed-in reviewers can use `review complaints` to find player reports, inspect the reported edition without images, claim cases, request another review, propose an action and close a group. Reopening, proposing and closing require `--yes` to submit.

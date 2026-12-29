@@ -165,6 +165,33 @@ current `hold`; read its reason before trying again. Both commands are safe to
 repeat after a timeout. If another reviewer put your own card on hold, someone
 else has to release it (`review_own_card`).
 
+## Propose making a card private (for reviewers)
+
+Sign in with your reviewer account using `hearthroom auth login`. Use the
+card number when you have no complaint to handle. For a player report, use
+[`review complaints propose`](#card-complaints) to keep the report attached.
+
+```sh
+hearthroom review propose <cardNumber> --action make_private --reason '<reviewers only>' --author-note '<message for the author>'
+```
+
+The preview shows public access, any open proposal and who sees each note.
+Only reviewers see `--reason` (required, up to 500 characters). On approval
+the author receives `--author-note` (up to 200 characters) or the site's
+default message if you leave it blank. Card text and images are omitted.
+
+To submit the edition you checked, add `--yes --operation-id <UUID>`,
+`--expected-version <expectedVersion>` and `--expected-epoch <expectedEpoch>`
+using the preview values. The last two flags stop submission if the version
+or visibility epoch changed. Without them, `--yes` targets the current edition.
+Image links hidden in the preview remain in the submitted notes. After a
+timeout, retry with the same account, card, flags and notes. If a proposal is already pending or being applied, the command
+shows its action and status without sending another request to create one.
+
+**The card becomes private only after another reviewer approves the proposal.**
+A pending proposal leaves access unchanged. Eligible existing players can
+continue playing after approval. This command supports only `make_private`.
+
 ## Card deletion and restoration (authorized reviewers)
 
 Sign in with your dashboard reviewer account using `hearthroom auth login`.

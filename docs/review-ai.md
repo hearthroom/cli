@@ -294,7 +294,7 @@ summary (or `null`), the card, its stats, and the codes the server accepts:
   "author": { "tier": "…", "batchSuspected": false },   // null once the card is decided
   "card": { },
   "stats": { },
-  "allowed": { "verdicts": [], "reasons": [], "flags": [], "handoffCauses": [] }
+  "allowed": { "verdicts": [], "reasons": [], "flags": [], "handoffCauses": [], "handoffReasons": [] }
 }
 ```
 
@@ -348,6 +348,12 @@ text is not kept (rejected versions are dropped).
 `handoffCause` and the usage fields are optional. The response is
 `{ "id", "verdict", "phase", "criteriaVersion" }`. Sending again for the same
 submission and criteria version replaces your earlier suggestion.
+
+For a handoff, the cause defaults to `unsure`. With that cause, supply exactly
+one reason from `allowed.handoffReasons` in `review show`. To request human
+review of the introduction or translations, use
+`--verdict handoff --handoff-cause unsure --reason introduction_content`.
+The server records a fixed note for this reason and leaves the rating to a reviewer.
 
 Build the body from flags, or pass a JSON object with `--file <path>` (`-`
 reads stdin). Flags given on the command line replace the matching fields of

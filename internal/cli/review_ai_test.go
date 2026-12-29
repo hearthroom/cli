@@ -108,6 +108,23 @@ func TestReviewSuggestFromFlags(t *testing.T) {
 	}
 }
 
+func TestReviewSuggestIntroductionHandoff(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	srv, got := reviewAIServer(t, 200, `{"verdict":"handoff"}`)
+	_, _, err := runCLI(t, reviewAIArgs(srv, cfg, "review", "suggest", "sub-1",
+		"--criteria", "v1", "--model", "m-1", "--verdict", "handoff",
+		"--handoff-cause", "unsure", "--reason", "introduction_content")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := (*got)[0].body
+	reasons, err := json.Marshal(body["reasons"])
+	if err != nil || body["verdict"] != "handoff" || body["handoffCause"] != "unsure" || string(reasons) != `["introduction_content"]` {
+		t.Fatalf("handoff body %v", body)
+	}
+}
+
 func TestReviewSuggestFromStdin(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")

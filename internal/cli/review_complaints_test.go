@@ -197,3 +197,18 @@ func TestComplaintsNoWarningWhenActionRecorded(t *testing.T) {
 		t.Fatalf("%s %s %v %+v", out, diag, err, *got)
 	}
 }
+
+func TestComplaintsOpeningPageMedia(t *testing.T) {
+	page := `<img alt="A > B" src="https://example.org/hidden"><video src="https://example.org/movie" poster="https://example.org/hidden"></video><audio><source src="https://example.org/music.mp3"></audio><picture><source srcset="https://example.org/hidden 2x"></picture><script>new URL('https://example.org/reference')</script><style>.hero{background: center URL(https://example.org/hidden)}</style>`
+	raw, _ := json.Marshal(map[string]any{"detail": map[string]any{"authorAsset": map[string]string{"openingPage": page}}})
+	srv, _ := reviewAIServer(t, 200, string(raw))
+	out, _, err := runComplaint(t, srv, "content", "group", "item")
+	if err != nil || strings.Contains(out, "hidden") {
+		t.Fatalf("%s %v", out, err)
+	}
+	for _, v := range []string{"A > B", "https://example.org/movie", "https://example.org/music.mp3", "new URL('https://example.org/reference')"} {
+		if !strings.Contains(out, v) {
+			t.Fatalf("missing %q in %s", v, out)
+		}
+	}
+}

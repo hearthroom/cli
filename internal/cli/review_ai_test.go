@@ -345,11 +345,41 @@ func TestReviewReadmeContinuation(t *testing.T) {
 	cfg := authTestEnv(t)
 	t.Setenv(auth.EnvToken, "tok")
 	srv, got := reviewAIServer(t, 200, `{"card":{"readme":{"text":"tail","imageCount":1,"externalLinks":["https://example.test"]}}}`)
-	for _, args := range [][]string{{"review", "show", "sub-1"}, {"review", "card", "100123"}} {
+	for _, args := range [][]string{{"review", "show", "sub-1"}, {"review", "card", "100123", "--readme-version", strings.Repeat("a", 64)}} {
 		*got = nil
 		out, _, err := runCLI(t, reviewAIArgs(srv, cfg, append(args, "--readme-offset", "12000")...)...)
 		if err != nil || len(*got) != 1 || (*got)[0].query.Get("readmeOffset") != "12000" || !strings.Contains(out, "tail") || !strings.Contains(out, "imageCount") || !strings.Contains(out, "https://example.test") {
 			t.Fatalf("%v: %v %s %+v", args, err, out, *got)
+		}
+	}
+}
+
+func TestReviewLiveReadmeVersion(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	version := strings.Repeat("a", 64)
+	args := []string{"review", "card", "100123", "--readme-offset", "12000", "--readme-version", version}
+	srv, got := reviewAIServer(t, 200, `{"card":{"readme":{"text":"tail"}}}`)
+	out, _, err := runCLI(t, reviewAIArgs(srv, cfg, args...)...)
+	if err != nil || len(*got) != 1 || (*got)[0].query.Get("readmeVersion") != version || (*got)[0].query.Get("readmeOffset") != "12000" || !strings.Contains(out, "tail") {
+		t.Fatalf("%v: %s %+v", err, out, *got)
+	}
+	changed, _ := reviewAIServer(t, 409, `{"error":"review_card_version_changed"}`)
+	_, _, err = runCLI(t, reviewAIArgs(changed, cfg, args...)...)
+	if err == nil || !strings.Contains(err.Error(), "first page") {
+		t.Fatalf("expected restart guidance, got %v", err)
+	}
+}
+
+func TestReviewLiveContinuationRequiresFirstVersion(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	srv, got := reviewAIServer(t, 200, "{}")
+	for _, extra := range [][]string{nil, {"--readme-version", " "}} {
+		args := append([]string{"review", "card", "100123", "--readme-offset", "12000"}, extra...)
+		_, _, err := runCLI(t, reviewAIArgs(srv, cfg, args...)...)
+		if err == nil || !strings.Contains(err.Error(), "--readme-version") || len(*got) != 0 {
+			t.Fatalf("unversioned continuation: %v, requests %d", err, len(*got))
 		}
 	}
 }

@@ -220,3 +220,28 @@ func TestComplaintReadmeReferences(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+func TestComplaintMarkdownImageTargets(t *testing.T) {
+	for _, image := range []string{
+		"![夏日][photo]\n\n- [photo]: https://image.test/summer",
+		"![風景 [夏日]][photo]\n\n[photo]: https://image.test/summer",
+		"![風景 [夏日]](https://image.test/summer)",
+		"![風景](https://image.test/a(b)c)",
+	} {
+		source := image + "\n\n[map](https://image.test/summer-map) [more][info]\n\n[info]: https://map.test/guide"
+		raw, _ := json.Marshal(map[string]any{"detail": map[string]any{"document": map[string]string{"roleReadme": source}}})
+		srv, _ := reviewAIServer(t, 200, string(raw))
+		out, _, err := runComplaint(t, srv, "content", "group", "item")
+		if err != nil || !strings.Contains(out, "[image omitted]") || !strings.Contains(out, "https://image.test/summer-map") || !strings.Contains(out, "https://map.test/guide") || strings.Contains(strings.ReplaceAll(out, "https://image.test/summer-map", ""), "image.test") || strings.Contains(out, "b)c)") {
+			t.Errorf("image %q: %v %s", image, err, out)
+		}
+	}
+}
+
+func TestComplaintReadmeInsideLiteralHTML(t *testing.T) {
+	// Card Markdown renders HTML tags as text. The Markdown between them is active.
+	src := "<div>\n![photo](https://image.test/photo)\n</div>\n\n[read](https://map.test)"
+	if out := withoutImageLinks(src); strings.Contains(out, "image.test") || !strings.Contains(out, "https://map.test") {
+		t.Fatal(out)
+	}
+}

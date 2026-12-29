@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -100,10 +101,31 @@ func (a *App) readReviewCard(cmd *cobra.Command, path string) error {
 	if err != nil {
 		return err
 	}
+	q := url.Values{}
 	if offset > 0 {
-		path += "?readmeOffset=" + strconv.FormatUint(uint64(offset), 10)
+		q.Set("readmeOffset", strconv.FormatUint(uint64(offset), 10))
 	}
-	return a.reviewCall(cmd, http.MethodGet, path, nil)
+	if cmd.Flags().Lookup("readme-version") != nil {
+		version, err := cmd.Flags().GetString("readme-version")
+		if err != nil {
+			return err
+		}
+		if offset > 0 && strings.TrimSpace(version) == "" {
+			return output.Exitf(2, "pass --readme-version with readmeVersion from the first page of review card")
+		}
+		if version != "" {
+			q.Set("readmeVersion", version)
+		}
+	}
+	if len(q) > 0 {
+		path += "?" + q.Encode()
+	}
+	err = a.reviewCall(cmd, http.MethodGet, path, nil)
+	var remote *api.Error
+	if errors.As(err, &remote) && remote.Status == http.StatusConflict && remote.Code == "review_card_version_changed" {
+		return fmt.Errorf("%w. The live card changed. Discard earlier pages and read the first page again without --readme-offset or --readme-version", err)
+	}
+	return err
 }
 
 func (a *App) reviewShow() *cobra.Command {
@@ -206,7 +228,8 @@ the submission you are judging. To read a submission itself, use show.`,
 			return a.readReviewCard(cmd, "/review-ai/cards/"+args[0])
 		},
 	}
-	cmd.Flags().Uint("readme-offset", 0, "continue each introduction from a returned nextOffset")
+	cmd.Flags().Uint("readme-offset", 0, "continue from nextOffset with the first page's --readme-version")
+	cmd.Flags().String("readme-version", "", "first page's readmeVersion, to check that the live card has not changed")
 	cmd.AddCommand(a.reviewCardRemoval("delete"), a.reviewCardRemoval("restore"), a.reviewDeletedCards())
 	return cmd
 }

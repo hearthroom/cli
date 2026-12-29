@@ -2,7 +2,13 @@ package cli
 
 import (
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // The queue, proposal and sealed edition use different media fields. Keep
@@ -15,7 +21,6 @@ var complaintMediaField = regexp.MustCompile(`(?i)^(?:role|card|author|user|repo
 var complaintImageLink = regexp.MustCompile(`(?i)(data:image/[^\s"'<>)]*|(?:https?:)?//[^\s"'<>)]*?\.(?:png|jpe?g|gif|webp|avif|svgz?|bmp|ico|tiff?|heic|apng|jxl)(?:[?#][^\s"'<>)]*)?\b)`)
 var complaintImageTag = regexp.MustCompile(`(?i)<(?:img|source|image|video)\b(?:"[^"]*"|'[^']*'|[^"'>])*>`)
 var complaintAttribute = regexp.MustCompile(`(?i)([\w:-]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s>]+)`)
-var complaintMarkdownImage = regexp.MustCompile(`(!\[[^\]]*\]\(\s*)(?:<[^>]*>|[^\s)]+)`)
 var complaintCSSImage = regexp.MustCompile(`(?i)(?:\b(?:background|border-image|list-style|mask|cursor|content)(?:-image|-source)?\s*:[^;{}<>]*|^\s*url\([^)]*\))`)
 var complaintCSSURL = regexp.MustCompile(`(?i)(\burl\(\s*)(?:"[^"]*"|'[^']*'|[^\s)]+)`)
 
@@ -36,40 +41,56 @@ func maskComplaintTag(tag string) string {
 	})
 }
 
-// Reference images may use extensionless URLs. Match full, collapsed and
-// shortcut labels while leaving unrelated link definitions intact.
-var complaintImageRef = regexp.MustCompile(`!\[([^\]]*)\](?:\[([^\]]*)\])?`)
-var complaintDefinition = regexp.MustCompile(`(?m)^([ \t>]*\[([^\]]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(?:<[^>\n]*>|\S+)`)
+// Like the card renderer, treat HTML tags as literal Markdown text.
+var complaintMarkdown = parser.NewParser(
+	parser.WithBlockParsers(slices.DeleteFunc(parser.DefaultBlockParsers(), func(p util.PrioritizedValue) bool {
+		return p.Value == parser.NewHTMLBlockParser()
+	})...),
+	parser.WithInlineParsers(slices.DeleteFunc(parser.DefaultInlineParsers(), func(p util.PrioritizedValue) bool {
+		return p.Value == parser.NewRawHTMLParser()
+	})...),
+	parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
+)
 
-func maskImageReferences(s string) string {
-	if !strings.Contains(s, "![") || !strings.Contains(s, "]:") {
+// Goldmark resolves inline and reference images (including definitions inside
+// lists). Its destinations are slices of the source. Only mask those spans:
+// replacing URL strings globally would also alter unrelated links and prose.
+func maskMarkdownImages(s string) string {
+	if !strings.Contains(s, "![") {
 		return s
 	}
-	normalize := func(label string) string { return strings.ToLower(strings.Join(strings.Fields(label), " ")) }
-	labels := make(map[string]bool)
-	for _, match := range complaintImageRef.FindAllStringSubmatch(s, -1) {
-		label := match[2]
-		if label == "" {
-			label = match[1]
+	src := []byte(s + "\n")
+	doc := complaintMarkdown.Parse(text.NewReader(src))
+	targets := make(map[*byte]int)
+	ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if image, ok := n.(*ast.Image); ok && entering && len(image.Destination) > 0 {
+			targets[&image.Destination[0]] = len(image.Destination)
 		}
-		labels[normalize(label)] = true
-	}
-	return complaintDefinition.ReplaceAllStringFunc(s, func(def string) string {
-		match := complaintDefinition.FindStringSubmatch(def)
-		if labels[normalize(match[2])] {
-			return match[1] + "[image omitted]"
-		}
-		return def
+		return ast.WalkContinue, nil
 	})
+	if len(targets) == 0 {
+		return s
+	}
+	var out strings.Builder
+	start := 0
+	for i := 0; i < len(s); i++ {
+		if size := targets[&src[i]]; size != 0 {
+			out.WriteString(s[start:i])
+			out.WriteString("[image omitted]")
+			start = i + size
+			i = start - 1
+		}
+	}
+	out.WriteString(s[start:])
+	return out.String()
 }
 
 func withoutImageLinks(s string) string {
-	s = maskImageReferences(s)
+	s = maskMarkdownImages(s)
 	s = complaintImageTag.ReplaceAllStringFunc(s, maskComplaintTag)
 	s = complaintCSSImage.ReplaceAllStringFunc(s, func(css string) string {
 		return complaintCSSURL.ReplaceAllString(css, "${1}[image omitted]")
 	})
-	s = complaintMarkdownImage.ReplaceAllString(s, "${1}[image omitted]")
 	return complaintImageLink.ReplaceAllString(s, "[image omitted]")
 }
 

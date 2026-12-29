@@ -14,7 +14,7 @@ const (
 	complaintBase     = "/v1/moderation/card-reports"
 	complaintEvidence = complaintBase + "/group/reports/item/detail"
 	complaintOp       = "12345678-1234-4123-8123-123456789abc"
-	complaintView     = `{"reportGroupId":"group","reportId":"item","cardId":42,"version":"sealed","expectedEpoch":0,"availability":"available","detail":{"document":{"roleAvatar":"private","roleBackground":"private","roleShareImage":"private","roleDetailDesc":"unchanged"}},"actions":["delete","make_private"]}`
+	complaintView     = `{"reportGroupId":"group","reportId":"item","cardId":42,"version":"sealed","expectedEpoch":0,"availability":"available","detail":{"document":{"roleAvatar":"private","roleBackground":"private","roleShareImage":"private","roleDetailDesc":"unchanged","roleReadme":"Start ![photo](https://image.test/sun)","readmeMedia":{"roleReadme":{"imageCount":1,"externalLinks":["https://map.test"]}}}},"actions":["delete","make_private"]}`
 )
 
 func runComplaint(t *testing.T, srv *httptest.Server, args ...string) (string, string, error) {
@@ -46,7 +46,7 @@ func TestComplaintsRead(t *testing.T) {
 			if r.method != "GET" || r.path != tc.path || r.query.Encode() != tc.query || r.body != nil {
 				t.Fatalf("request %+v", r)
 			}
-			if strings.Contains(out, "roleAvatar") || strings.Contains(out, "roleBackground") || strings.Contains(out, "roleShareImage") || !strings.Contains(out, "unchanged") {
+			if strings.Contains(out, "image.test") || !strings.Contains(out, "Start") || !strings.Contains(out, "imageCount") || !strings.Contains(out, "https://map.test") || strings.Contains(out, "roleAvatar") || strings.Contains(out, "roleBackground") || strings.Contains(out, "roleShareImage") || !strings.Contains(out, "unchanged") {
 				t.Fatal(out)
 			}
 		})
@@ -210,5 +210,13 @@ func TestComplaintsOpeningPageMedia(t *testing.T) {
 		if !strings.Contains(out, v) {
 			t.Fatalf("missing %q in %s", v, out)
 		}
+	}
+}
+
+func TestComplaintReadmeReferences(t *testing.T) {
+	src := "![photo][SUN] ![moon][] ![star] [read][info]\n\n[sun]: https://image.test/s\n[moon]: <https://image.test/m>\n[star]: https://image.test/x\n[info]: https://map.test"
+	out := withoutImageLinks(src)
+	if strings.Contains(out, "image.test") || !strings.Contains(out, "https://map.test") {
+		t.Fatal(out)
 	}
 }

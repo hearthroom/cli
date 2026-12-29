@@ -95,15 +95,28 @@ the --criteria version, when given). --count prints {"count": n} instead of item
 	return c
 }
 
+func (a *App) readReviewCard(cmd *cobra.Command, path string) error {
+	offset, err := cmd.Flags().GetUint("readme-offset")
+	if err != nil {
+		return err
+	}
+	if offset > 0 {
+		path += "?readmeOffset=" + strconv.FormatUint(uint64(offset), 10)
+	}
+	return a.reviewCall(cmd, http.MethodGet, path, nil)
+}
+
 func (a *App) reviewShow() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "show <submissionId>",
 		Short: "Read one review submission with its card and the allowed suggestion codes",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.reviewCall(cmd, http.MethodGet, "/review-ai/submissions/"+url.PathEscape(args[0]), nil)
+			return a.readReviewCard(cmd, "/review-ai/submissions/"+url.PathEscape(args[0]))
 		},
 	}
+	c.Flags().Uint("readme-offset", 0, "continue each introduction from a returned nextOffset")
+	return c
 }
 
 func (a *App) reviewOriginality() *cobra.Command {
@@ -190,9 +203,10 @@ the submission you are judging. To read a submission itself, use show.`,
 			if !reviewCardNumberPattern.MatchString(args[0]) {
 				return output.Exitf(2, "card number must be digits, e.g. 100123")
 			}
-			return a.reviewCall(cmd, http.MethodGet, "/review-ai/cards/"+args[0], nil)
+			return a.readReviewCard(cmd, "/review-ai/cards/"+args[0])
 		},
 	}
+	cmd.Flags().Uint("readme-offset", 0, "continue each introduction from a returned nextOffset")
 	cmd.AddCommand(a.reviewCardRemoval("delete"), a.reviewCardRemoval("restore"), a.reviewDeletedCards())
 	return cmd
 }

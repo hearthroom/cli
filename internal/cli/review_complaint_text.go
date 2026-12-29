@@ -36,7 +36,35 @@ func maskComplaintTag(tag string) string {
 	})
 }
 
+// Reference images may use extensionless URLs. Match full, collapsed and
+// shortcut labels while leaving unrelated link definitions intact.
+var complaintImageRef = regexp.MustCompile(`!\[([^\]]*)\](?:\[([^\]]*)\])?`)
+var complaintDefinition = regexp.MustCompile(`(?m)^([ \t>]*\[([^\]]+)\]:[ \t]*(?:\r?\n[ \t]*)?)(?:<[^>\n]*>|\S+)`)
+
+func maskImageReferences(s string) string {
+	if !strings.Contains(s, "![") || !strings.Contains(s, "]:") {
+		return s
+	}
+	normalize := func(label string) string { return strings.ToLower(strings.Join(strings.Fields(label), " ")) }
+	labels := make(map[string]bool)
+	for _, match := range complaintImageRef.FindAllStringSubmatch(s, -1) {
+		label := match[2]
+		if label == "" {
+			label = match[1]
+		}
+		labels[normalize(label)] = true
+	}
+	return complaintDefinition.ReplaceAllStringFunc(s, func(def string) string {
+		match := complaintDefinition.FindStringSubmatch(def)
+		if labels[normalize(match[2])] {
+			return match[1] + "[image omitted]"
+		}
+		return def
+	})
+}
+
 func withoutImageLinks(s string) string {
+	s = maskImageReferences(s)
 	s = complaintImageTag.ReplaceAllStringFunc(s, maskComplaintTag)
 	s = complaintCSSImage.ReplaceAllStringFunc(s, func(css string) string {
 		return complaintCSSURL.ReplaceAllString(css, "${1}[image omitted]")

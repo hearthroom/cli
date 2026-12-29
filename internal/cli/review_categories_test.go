@@ -74,7 +74,7 @@ func TestUpdateReviewShowIncludesDiffSummary(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var got []reviewAIRequest
-			fakeDetail := `{"submission":{"id":"submission-1","claimGeneration":"claim-1"},"detail":{"document":{"roleName":"Example"}},"card":` + tc.card + "}"
+			fakeDetail := `{"submission":{"id":"submission-1","claimGeneration":"claim-1"},"detail":{"document":{"roleName":"Example","roleReadme":"## Start","readmeMedia":{"roleReadme":{"imageCount":0,"externalLinks":[]}}}},"card":` + tc.card + "}"
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Header.Get("Authorization") != "Bearer tok" {
 					t.Error("missing reviewer bearer")
@@ -167,8 +167,8 @@ func TestReviewerShowLabelsAndReferences(t *testing.T) {
 		category, detail, event string
 		references              []string
 	}{
-		{"new", `{"submission":{"type":"resubmit","previous":{"status":"rejected","reasons":["other"],"note":"Prior rejection"}}}`, "", []string{"resubmit", "Prior rejection"}},
-		{"manual", `{"submission":{"type":"first"},"manualReview":{"transferId":"t1","by":"Reviewer","at":1,"reason":"Verify originality"}}`, "", []string{"Verify originality", "t1"}},
+		{"new", `{"submission":{"type":"resubmit","previous":{"status":"rejected","reasons":["other"],"note":"Prior rejection"}},"detail":{"document":{"roleReadme":"Start here"}}}`, "", []string{"resubmit", "Prior rejection", "Start here"}},
+		{"manual", `{"submission":{"type":"first"},"manualReview":{"transferId":"t1","by":"Reviewer","at":1,"reason":"Verify originality"},"detail":{"document":{"roleReadmeJa":"旅の始まり"}}}`, "", []string{"Verify originality", "t1", "旅の始まり"}},
 		{"entries", `{"submission":{"event":{"id":"spring","title":"Spring","intro":"Localized event requirements."}}}`, `{"event":{"intro":{"en":"Spring rules"}},"entries":[{"name":"unrelated entrant"}]}`, []string{"Spring", "Spring rules", "Localized event requirements.", "/review/events/spring"}},
 	} {
 		t.Run(tc.category, func(t *testing.T) {

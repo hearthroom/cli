@@ -323,3 +323,16 @@ func TestReviewKeyOnEvidenceCommands(t *testing.T) {
 		t.Fatalf("requests %d", len(seen))
 	}
 }
+
+func TestReviewReadmeContinuation(t *testing.T) {
+	cfg := authTestEnv(t)
+	t.Setenv(auth.EnvToken, "tok")
+	srv, got := reviewAIServer(t, 200, `{"card":{"readme":{"text":"tail","imageCount":1,"externalLinks":["https://example.test"]}}}`)
+	for _, args := range [][]string{{"review", "show", "sub-1"}, {"review", "card", "100123"}} {
+		*got = nil
+		out, _, err := runCLI(t, reviewAIArgs(srv, cfg, append(args, "--readme-offset", "12000")...)...)
+		if err != nil || len(*got) != 1 || (*got)[0].query.Get("readmeOffset") != "12000" || !strings.Contains(out, "tail") || !strings.Contains(out, "imageCount") || !strings.Contains(out, "https://example.test") {
+			t.Fatalf("%v: %v %s %+v", args, err, out, *got)
+		}
+	}
+}
